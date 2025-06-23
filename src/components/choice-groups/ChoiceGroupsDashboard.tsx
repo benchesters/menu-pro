@@ -1,6 +1,7 @@
 
 'use client';
 import { useState, useTransition, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import type { Restaurant, ToppingGroup, ToppingOption } from '@/lib/types';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,7 @@ interface ChoiceGroupsDashboardProps {
 }
 
 export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardProps) {
+    const router = useRouter();
     const choiceGroups = restaurantData.menu.toppings || [];
     const [selectedGroup, setSelectedGroup] = useState<ToppingGroup | null>(choiceGroups[0] || null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -70,10 +72,12 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             if (result?.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             } else {
+                router.refresh();
                 setUndoAction({
                     description: `Updated ${String(field)} for "${selectedGroup.name}"`,
                     execute: async () => {
                         await updateChoiceGroupAction(restaurantData.id, selectedGroup.id, { [field]: oldGroupData[field as keyof typeof oldGroupData] });
+                        router.refresh();
                     }
                 });
             }
@@ -91,10 +95,12 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             if (result?.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             } else {
+                router.refresh();
                 setUndoAction({
                     description: `Updated ${String(field)} for option in "${selectedGroup.name}"`,
                     execute: async () => {
                         await updateChoiceGroupOptionAction(restaurantData.id, selectedGroup.id, optionId, { [field]: oldOption[field as keyof typeof oldOption] });
+                        router.refresh();
                     }
                 });
             }
@@ -112,10 +118,12 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     const nextGroup = choiceGroups.find(g => g.id !== groupToDelete.id);
                     setSelectedGroup(nextGroup || null);
                 }
+                router.refresh();
                 setUndoAction({
                     description: `Deleted group "${groupToDelete.name}"`,
                     execute: async () => {
                         await restoreChoiceGroupAction(restaurantData.id, groupToDelete.id);
+                        router.refresh();
                     }
                 });
             }
