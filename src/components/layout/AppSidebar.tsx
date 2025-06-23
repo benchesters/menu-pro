@@ -1,6 +1,5 @@
-
 'use client';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Sidebar,
   SidebarHeader,
@@ -24,6 +23,13 @@ import {
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleNavigate = (path: string) => {
+    // Preserve existing query params
+    const currentParams = new URLSearchParams(window.location.search);
+    router.push(`${path}?${currentParams.toString()}`);
+  }
 
   return (
     <Sidebar>
@@ -35,49 +41,49 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton href="#" tooltip={{children: 'Dashboard', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: 'Dashboard', side:'right'}}>
               <LayoutDashboard />
               Dashboard
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton href="#" tooltip={{children: 'Reports', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: 'Reports', side:'right'}}>
               <BarChart />
               Reports
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton href="#" tooltip={{children: 'Orders', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: 'Orders', side:'right'}}>
               <Package />
               Orders
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton href="/" tooltip={{children: 'Menu Management', side:'right'}} isActive={pathname === '/'}>
+            <SidebarMenuButton onClick={() => handleNavigate('/')} tooltip={{children: 'Menu Management', side:'right'}} isActive={pathname === '/'}>
               <Settings />
               Menu Management
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton href="/choice-groups" tooltip={{children: 'Choice Groups', side:'right'}} isActive={pathname.startsWith('/choice-groups')}>
+            <SidebarMenuButton onClick={() => handleNavigate('/choice-groups')} tooltip={{children: 'Choice Groups', side:'right'}} isActive={pathname.startsWith('/choice-groups')}>
               <Boxes />
               Choice Groups
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton href="/trash" tooltip={{children: 'Trash', side:'right'}} isActive={pathname.startsWith('/trash')}>
+            <SidebarMenuButton onClick={() => handleNavigate('/trash')} tooltip={{children: 'Trash', side:'right'}} isActive={pathname.startsWith('/trash')}>
               <Trash />
               Trash
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton href="#" tooltip={{children: 'Request Changes', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: 'Request Changes', side:'right'}}>
               <MessageSquare />
               Request Changes
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton href="#" tooltip={{children: 'Opening Times', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: 'Opening Times', side:'right'}}>
               <Clock />
               Opening Times
             </SidebarMenuButton>
@@ -87,7 +93,7 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton href="#" tooltip={{children: 'Refresh', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: 'Refresh', side:'right'}}>
               <RefreshCcw />
               Refresh
             </SidebarMenuButton>
