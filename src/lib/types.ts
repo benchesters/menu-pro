@@ -54,6 +54,11 @@ export interface MenuCategory {
 export interface MenuSection {
   name: string;
   visible: boolean;
+  hide_reason?: {
+    reason: string;
+    notes?: string;
+    timestamp: Date;
+  };
 }
 
 export interface Restaurant {

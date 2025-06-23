@@ -8,6 +8,7 @@ import { Eye, EyeOff, Settings } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
 import { updateSectionVisibilityAction } from '@/lib/actions';
 import { cn } from '@/lib/utils';
+import { HideSectionDialog } from './HideSectionDialog';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
@@ -19,12 +20,13 @@ interface SectionManagementProps {
 
 export function SectionManagement({ sections, visibleSections, activeSectionName, onSectionSelect, restaurantId }: SectionManagementProps) {
     const [isVisibilityMode, setIsVisibilityMode] = useState(false);
+    const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
 
-    const handleVisibilityChange = (sectionName: string, visible: boolean) => {
+    const handleVisibilityChange = (sectionName: string, visible: boolean, reason?: string, notes?: string) => {
         startTransition(async () => {
-            const result = await updateSectionVisibilityAction(restaurantId, sectionName, visible);
+            const result = await updateSectionVisibilityAction(restaurantId, sectionName, visible, reason, notes);
             if (result?.error) {
                 toast({
                     variant: 'destructive',
@@ -36,8 +38,17 @@ export function SectionManagement({ sections, visibleSections, activeSectionName
                     title: 'Visibility updated',
                     description: `${sectionName} is now ${visible ? 'visible' : 'hidden'}.`,
                 });
+                setHidingSection(null);
             }
         });
+    };
+
+    const onSwitchChange = (sectionName: string, checked: boolean) => {
+        if (checked) {
+            handleVisibilityChange(sectionName, true);
+        } else {
+            setHidingSection(sectionName);
+        }
     };
 
     const sectionsToDisplay = isVisibilityMode ? sections : visibleSections;
@@ -71,7 +82,7 @@ export function SectionManagement({ sections, visibleSections, activeSectionName
                                 <div className='flex items-center gap-2'>
                                     <Switch
                                         checked={section.visible}
-                                        onCheckedChange={(checked) => handleVisibilityChange(section.name, checked)}
+                                        onCheckedChange={(checked) => onSwitchChange(section.name, checked)}
                                         disabled={isPending}
                                         aria-label={`Toggle visibility for ${section.name}`}
                                     />
@@ -100,6 +111,15 @@ export function SectionManagement({ sections, visibleSections, activeSectionName
                         )
                     })}
                 </ul>
+            )}
+            {hidingSection && (
+                <HideSectionDialog
+                    isOpen={!!hidingSection}
+                    onOpenChange={() => setHidingSection(null)}
+                    sectionName={hidingSection}
+                    onConfirm={(reason, notes) => handleVisibilityChange(hidingSection, false, reason, notes)}
+                    isPending={isPending}
+                />
             )}
         </div>
     )

@@ -223,25 +223,48 @@ export async function updateMenuOrderAction(restaurantId: number, section: strin
   }
 }
 
-export async function updateSectionVisibilityAction(restaurantId: number, sectionName: string, visible: boolean) {
+export async function updateSectionVisibilityAction(restaurantId: number, sectionName: string, visible: boolean, reason?: string, notes?: string) {
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        
-        // First, try to update an existing element in the menu_sections array
+
+        const updateOperation: { [key: string]: any } = {};
+        const setPayload: { [key: string]: any } = { 'menu.menu_sections.$.visible': visible };
+
+        if (!visible && reason) {
+            setPayload['menu.menu_sections.$.hide_reason'] = {
+                reason,
+                notes: notes || '',
+                timestamp: new Date(),
+            };
+            updateOperation['$set'] = setPayload;
+        } else if (visible) {
+            updateOperation['$set'] = setPayload;
+            updateOperation['$unset'] = { 'menu.menu_sections.$.hide_reason': '' };
+        } else {
+            updateOperation['$set'] = setPayload;
+        }
+
         const result = await db.collection('restaurants').updateOne(
-          { id: restaurantId, 'menu.menu_sections.name': sectionName },
-          { $set: { 'menu.menu_sections.$.visible': visible } }
+            { id: restaurantId, 'menu.menu_sections.name': sectionName },
+            updateOperation
         );
 
-        // If no element was matched and updated, it means the section is not in the array, so add it.
         if (result.matchedCount === 0) {
-          await db.collection('restaurants').updateOne(
-            { id: restaurantId },
-            { $addToSet: { 'menu.menu_sections': { name: sectionName, visible: visible } } }
-          );
+            const newSectionData: any = { name: sectionName, visible: visible };
+            if (!visible && reason) {
+                newSectionData.hide_reason = {
+                    reason: reason,
+                    notes: notes || '',
+                    timestamp: new Date(),
+                };
+            }
+            await db.collection('restaurants').updateOne(
+                { id: restaurantId },
+                { $addToSet: { 'menu.menu_sections': newSectionData } }
+            );
         }
-        
+
         revalidatePath('/');
         return { success: true };
 
