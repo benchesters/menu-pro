@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useTransition } from 'react';
@@ -17,6 +18,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useToast } from '@/hooks/use-toast';
+import { useUndo } from '@/hooks/use-undo';
 import { updateMenuOrderAction } from '@/lib/actions';
 
 interface MenuListProps {
@@ -29,6 +31,7 @@ export function MenuList({ items, restaurantId, categories }: MenuListProps) {
   const [activeItems, setActiveItems] = useState(items);
   const [, startTransition] = useTransition();
   const { toast } = useToast();
+  const { setUndoAction } = useUndo();
 
   useEffect(() => {
     setActiveItems(items);
@@ -42,6 +45,7 @@ export function MenuList({ items, restaurantId, categories }: MenuListProps) {
     const { active, over } = event;
 
     if (over && active.id !== over.id) {
+      const oldOrderedIds = activeItems.map(item => item.id);
       const oldIndex = activeItems.findIndex((item) => item.id === active.id);
       const newIndex = activeItems.findIndex((item) => item.id === over.id);
       
@@ -63,10 +67,12 @@ export function MenuList({ items, restaurantId, categories }: MenuListProps) {
             });
             setActiveItems(items);
           } else {
-             toast({
-              title: 'Order updated!',
-              description: `The new order for ${section} has been saved.`,
-            });
+             setUndoAction({
+                description: `Reordered items in ${section}`,
+                execute: async () => {
+                    await updateMenuOrderAction(restaurantId, section, oldOrderedIds);
+                }
+             });
           }
         });
       }

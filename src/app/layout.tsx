@@ -4,6 +4,8 @@ import { Toaster } from "@/components/ui/toaster"
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { Header } from '@/components/layout/Header';
+import { UndoProvider } from '@/components/providers/UndoProvider';
+import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
 import { getRestaurants } from '@/lib/data';
 
@@ -27,14 +29,17 @@ export default async function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet" />
       </head>
       <body className={cn("font-body antialiased bg-muted/40")}>
-        <SidebarProvider>
-            <AppSidebar />
-            <SidebarInset>
-                <Header restaurants={restaurants} />
-                {children}
-            </SidebarInset>
-        </SidebarProvider>
-        <Toaster />
+        <UndoProvider>
+            <SidebarProvider>
+                <AppSidebar />
+                <SidebarInset>
+                    <Header restaurants={restaurants} />
+                    {children}
+                </SidebarInset>
+            </SidebarProvider>
+            <Toaster />
+            <UndoToast />
+        </UndoProvider>
       </body>
     </html>
   );

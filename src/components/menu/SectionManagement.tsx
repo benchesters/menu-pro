@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { useUndo } from '@/hooks/use-undo';
 import { Eye, EyeOff, Settings } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
 import { updateSectionVisibilityAction } from '@/lib/actions';
@@ -22,8 +23,10 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
     const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
+    const { setUndoAction } = useUndo();
 
     const handleVisibilityChange = (sectionName: string, visible: boolean, reason?: string, notes?: string) => {
+        const oldVisibility = !visible;
         startTransition(async () => {
             const result = await updateSectionVisibilityAction(restaurantId, sectionName, visible, reason, notes);
             if (result?.error) {
@@ -33,9 +36,11 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
                     description: result.error,
                 });
             } else {
-                toast({
-                    title: 'Visibility updated',
-                    description: `${sectionName} is now ${visible ? 'visible' : 'hidden'}.`,
+                setUndoAction({
+                    description: `Set section "${sectionName}" to ${visible ? 'visible' : 'hidden'}`,
+                    execute: async () => {
+                        await updateSectionVisibilityAction(restaurantId, sectionName, oldVisibility);
+                    }
                 });
                 setHidingSection(null);
             }

@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from '@/hooks/use-toast';
+import { useUndo } from '@/hooks/use-undo';
 import { Loader2, Trash2, UploadCloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -62,6 +63,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const { setUndoAction } = useUndo();
   
   const isEditMode = !!item;
 
@@ -112,24 +114,49 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
 
   const onSubmit = (data: ItemFormValues) => {
     startTransition(async () => {
-      const action = isEditMode
-        ? updateItemAction(item.id, restaurantId, data)
-        : createItemAction(restaurantId, data);
-        
-      const result = await action;
-
-      if (result?.error) {
-        toast({
-          variant: 'destructive',
-          title: 'An error occurred',
-          description: result.error,
-        });
+      if (isEditMode) {
+        const oldItemData = {
+            name: item.name,
+            name_th: item.name_th,
+            description: item.description,
+            description_th: item.description_th,
+            price: item.price,
+            categoryId: item.categoryId,
+            imageUrl: item.imageUrl,
+        };
+        const result = await updateItemAction(item.id, restaurantId, data);
+        if (result?.error) {
+            toast({
+                variant: 'destructive',
+                title: 'An error occurred',
+                description: result.error,
+            });
+        } else {
+            setUndoAction({
+                description: `Updated item "${data.name}"`,
+                execute: async () => {
+                    await updateItemAction(item.id, restaurantId, oldItemData);
+                }
+            });
+            onOpenChange(false);
+        }
       } else {
-        toast({
-          title: `Success!`,
-          description: `"${data.name}" has been ${isEditMode ? 'updated' : 'added'}.`,
-        });
-        onOpenChange(false);
+        const result = await createItemAction(restaurantId, data);
+        if (result?.error) {
+            toast({
+                variant: 'destructive',
+                title: 'An error occurred',
+                description: result.error,
+            });
+        } else if (result.success && result.newId) {
+            setUndoAction({
+                description: `Created item "${data.name}"`,
+                execute: async () => {
+                    await deleteItemAction(restaurantId, data.categoryId, String(result.newId!));
+                }
+            });
+            onOpenChange(false);
+        }
       }
     });
   };
@@ -146,9 +173,20 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
                     description: result.error,
                 });
             } else {
-                toast({
-                    title: 'Item deleted',
-                    description: `"${item.name}" has been removed from the menu.`,
+                const itemToRecreate = {
+                    name: item.name,
+                    name_th: item.name_th,
+                    description: item.description,
+                    description_th: item.description_th,
+                    price: item.price,
+                    categoryId: item.categoryId,
+                    imageUrl: item.imageUrl,
+                };
+                setUndoAction({
+                    description: `Deleted item "${item.name}"`,
+                    execute: async () => {
+                        await createItemAction(item.restaurantId, itemToRecreate, parseInt(item.id));
+                    }
                 });
                 onOpenChange(false);
             }

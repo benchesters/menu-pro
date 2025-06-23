@@ -10,8 +10,9 @@ import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
 import { ItemEditorDrawer } from './ItemEditorDrawer';
 import { EditableField } from './EditableField';
-import { updateItemAction, deleteItemAction } from '@/lib/actions';
+import { createItemAction, updateItemAction, deleteItemAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
+import { useUndo } from '@/hooks/use-undo';
 import { Button } from '../ui/button';
 import {
   AlertDialog,
@@ -35,6 +36,7 @@ export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardPro
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isDeleting, startDeleteTransition] = useTransition();
     const { toast } = useToast();
+    const { setUndoAction } = useUndo();
 
     const {
       attributes,
@@ -51,11 +53,19 @@ export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardPro
     };
     
     const handleFieldSave = async (field: keyof MenuItem, value: string | number) => {
+        const oldValue = item[field];
+        if (value === oldValue) return;
+
         const result = await updateItemAction(item.id, restaurantId, { [field]: value });
         if (result?.error) {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
         } else {
-            toast({ title: 'Success', description: `${field} updated.` });
+            setUndoAction({
+                description: `Updated ${field} for "${item.name}"`,
+                execute: async () => {
+                    await updateItemAction(item.id, restaurantId, { [field]: oldValue });
+                }
+            });
         }
     };
 
@@ -69,9 +79,20 @@ export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardPro
                     description: result.error,
                 });
             } else {
-                toast({
-                    title: 'Item deleted',
-                    description: `"${item.name}" has been removed from the menu.`,
+                const itemToRecreate = {
+                    name: item.name,
+                    name_th: item.name_th,
+                    description: item.description,
+                    description_th: item.description_th,
+                    price: item.price,
+                    categoryId: item.categoryId,
+                    imageUrl: item.imageUrl,
+                };
+                setUndoAction({
+                    description: `Deleted item "${item.name}"`,
+                    execute: async () => {
+                        await createItemAction(item.restaurantId, itemToRecreate, parseInt(item.id));
+                    }
                 });
             }
         });

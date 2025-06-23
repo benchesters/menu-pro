@@ -26,7 +26,7 @@ const UpdateItemSchema = z.object({
 });
 
 
-export async function createItemAction(restaurantId: number, data: z.infer<typeof ItemSchema>) {
+export async function createItemAction(restaurantId: number, data: z.infer<typeof ItemSchema>, existingId?: number) {
   const validatedFields = ItemSchema.safeParse(data);
 
   if (!validatedFields.success) {
@@ -40,7 +40,7 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
     const db = mongo.db('Deegwa');
     const { name, name_th, description, description_th, price, categoryId, imageUrl } = validatedFields.data;
     
-    const newProductId = Math.floor(Math.random() * 1000000000);
+    const newProductId = existingId ?? Math.floor(Math.random() * 1000000000);
 
     const newProduct = {
         id: newProductId,
@@ -80,7 +80,7 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
     }
 
     revalidatePath('/');
-    return { success: true };
+    return { success: true, newId: newProductId };
   } catch (error) {
     console.error(error);
     return { error: 'Failed to create item.' };
