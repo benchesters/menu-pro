@@ -24,9 +24,9 @@ interface MenuDashboardProps {
 export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const restaurantId = restaurantData.id;
     const allSections = restaurantData.menu.menu_categories || [];
-    const visibleSections = allSections.filter(s => s.visible);
 
-    const [activeSectionName, setActiveSectionName] = useState(visibleSections[0]?.name || '');
+    // Default to the first *visible* section, or the first section if none are visible
+    const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
 
     const activeSection = allSections.find(s => s.name === activeSectionName);
     const displayedItems = activeSection?.products || [];
@@ -61,7 +61,6 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 <aside>
                 <SectionManagement 
                     sections={allSections}
-                    visibleSections={visibleSections}
                     activeSectionName={activeSectionName}
                     onSectionSelect={setActiveSectionName}
                     restaurantId={restaurantId}

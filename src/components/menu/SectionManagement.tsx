@@ -12,13 +12,12 @@ import { HideSectionDialog } from './HideSectionDialog';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
-    visibleSections: MenuCategory[];
     activeSectionName: string;
     onSectionSelect: (sectionName: string) => void;
     restaurantId: number;
 }
 
-export function SectionManagement({ sections, visibleSections, activeSectionName, onSectionSelect, restaurantId }: SectionManagementProps) {
+export function SectionManagement({ sections, activeSectionName, onSectionSelect, restaurantId }: SectionManagementProps) {
     const [isVisibilityMode, setIsVisibilityMode] = useState(false);
     const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
@@ -50,8 +49,6 @@ export function SectionManagement({ sections, visibleSections, activeSectionName
             setHidingSection(sectionName);
         }
     };
-
-    const sectionsToDisplay = isVisibilityMode ? sections : visibleSections;
 
     return (
         <div className="border rounded-lg bg-white p-4 h-full">
@@ -94,17 +91,17 @@ export function SectionManagement({ sections, visibleSections, activeSectionName
                  </ul>
             ) : (
                 <ul className="space-y-1">
-                    {sectionsToDisplay.map((section) => {
+                    {sections.map((section) => {
                         const isActive = activeSectionName === section.name;
                         return (
                             <li key={section.id}>
                             <Button
                                     variant="ghost"
-                                    className={`w-full justify-start pl-2 font-normal h-10 ${isActive ? 'bg-blue-100 text-primary hover:bg-blue-100' : ''}`}
+                                    className={cn('w-full justify-start pl-2 font-normal h-10', isActive && 'bg-blue-100 text-primary hover:bg-blue-100')}
                                     onClick={() => onSectionSelect(section.name)}
                                 >
-                                    <span className={`h-2 w-2 rounded-full mr-3 ${isActive ? 'bg-green-500' : 'bg-gray-300'}`}></span>
-                                    <span className="flex-1 text-left text-sm">{section.name}</span>
+                                    <span className={cn('h-2 w-2 rounded-full mr-3', section.visible ? 'bg-green-500' : 'bg-red-500')}></span>
+                                    <span className={cn('flex-1 text-left text-sm', !section.visible && 'line-through')}>{section.name}</span>
                                     <span className="text-muted-foreground text-xs">{section.products.length}</span>
                                 </Button>
                             </li>
