@@ -63,7 +63,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     }, [isSearching, filteredItems, activeSection]);
 
     const schedules = restaurantData.schedules || [];
-    const firstSchedule = schedules[0];
+    const firstSchedule = schedules.length > 0 ? schedules[0] : null;
     const scheduleTime = firstSchedule ? `${firstSchedule.opening_time} - ${firstSchedule.closing_time}` : 'Not available';
 
     const handleSectionSelect = (sectionName: string) => {
