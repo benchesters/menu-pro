@@ -29,7 +29,6 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
     
     const newProductId = Math.floor(Math.random() * 1000000000);
 
-    // Construct the new product using the correct schema
     const newProduct = {
         id: newProductId,
         food_name: name,
@@ -105,4 +104,48 @@ export async function deleteItemAction(restaurantId: number, categoryId: string,
         console.error(e);
         return { error: 'Failed to delete item.' };
     }
+}
+
+export async function updateMenuOrderAction(restaurantId: number, section: string, orderedIds: string[]) {
+  try {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+
+    const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
+
+    if (!restaurant) {
+      return { error: 'Restaurant not found.' };
+    }
+    
+    const originalFoods = restaurant.menu.foods || [];
+    const foodMap = new Map(originalFoods.map((food: any) => [String(food.id), food]));
+    
+    const sectionsInOrder = [...new Set(originalFoods.map((f: any) => f.section))];
+
+    const newFoods: any[] = [];
+    sectionsInOrder.forEach(sectionName => {
+      if (sectionName === section) {
+        orderedIds.forEach(id => {
+          const foodItem = foodMap.get(id);
+          if (foodItem) {
+            newFoods.push(foodItem);
+          }
+        });
+      } else {
+        const sectionItems = originalFoods.filter((f: any) => f.section === sectionName);
+        newFoods.push(...sectionItems);
+      }
+    });
+
+    await db.collection('restaurants').updateOne(
+      { id: restaurantId },
+      { $set: { "menu.foods": newFoods } }
+    );
+
+    revalidatePath('/');
+    return { success: true };
+  } catch (error) {
+    console.error(error);
+    return { error: 'Failed to update menu order.' };
+  }
 }

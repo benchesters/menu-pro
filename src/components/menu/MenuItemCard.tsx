@@ -3,11 +3,13 @@
 import Image from 'next/image';
 import type { MenuItem } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { GripVertical } from 'lucide-react';
+import { GripVertical, Trash2 } from 'lucide-react';
 import { useTransition } from 'react';
 import { deleteItemAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Trash2 } from 'lucide-react';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { cn } from '@/lib/utils';
 
 interface MenuItemCardProps {
   item: MenuItem;
@@ -16,6 +18,20 @@ interface MenuItemCardProps {
 export function MenuItemCard({ item }: MenuItemCardProps) {
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
+
+    const {
+      attributes,
+      listeners,
+      setNodeRef,
+      transform,
+      transition,
+      isDragging,
+    } = useSortable({ id: item.id });
+
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+    };
 
     const handleDelete = () => {
         if (confirm(`Are you sure you want to delete "${item.name}"?`)) {
@@ -38,15 +54,21 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
     }
 
   return (
-    <div className="flex items-center p-4 hover:bg-muted/50 transition-colors group">
+    <div 
+        ref={setNodeRef}
+        style={style}
+        className={cn("flex items-center p-4 hover:bg-muted/50 transition-colors group", isDragging && "opacity-50 z-50 shadow-lg")}
+    >
         <div className="flex items-center gap-4 flex-1">
-            <GripVertical className="h-5 w-5 text-muted-foreground cursor-move" />
+            <button {...attributes} {...listeners} className="cursor-move p-2 -m-2">
+                <GripVertical className="h-5 w-5 text-muted-foreground" />
+            </button>
             <Image
                 src={item.imageUrl || 'https://placehold.co/100x100.png'}
                 alt={item.name}
-                width={50}
-                height={50}
-                className="rounded-md object-cover w-[50px] h-[50px]"
+                width={80}
+                height={80}
+                className="rounded-md object-cover w-[80px] h-[80px]"
                 data-ai-hint="food meal"
             />
             <div className="flex-1">
@@ -60,7 +82,7 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
                 ฿{item.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
              </div>
              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={handleDelete} disabled={isPending}>
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={handleDelete} disabled={isPending}>
                     <Trash2 className="h-4 w-4" />
                 </Button>
              </div>
