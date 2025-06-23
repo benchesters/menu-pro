@@ -55,19 +55,21 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         const sectionName = item.section;
         const sectionNameTh = item.section_th || sectionName;
         
-        const variations: ProductVariation[] = (item.variations || []).map((v: any) => ({
-            id: v.id,
-            name: v.name || '',
-            price: v.price ?? 0,
-            code: v.code || '',
-            remote_code: v.remote_code || '',
-            container_price: v.container_price ?? 0,
-            price_before_discount: v.price_before_discount ?? 0,
-            topping_ids: v.topping_ids || [],
-            topping_properties: v.topping_properties || [],
-            unit_pricing: v.unit_pricing || null,
-            total_price: v.total_price ?? 0,
-            dietary_attributes: v.dietary_attributes || {},
+        const variations: ProductVariation[] = (item.variations || [])
+            .filter(Boolean) // <-- IMPORTANT: Filter out null/undefined entries in the array
+            .map((v: any) => ({
+                id: v.id,
+                name: v.name || '',
+                price: v.price ?? 0,
+                code: v.code || '',
+                remote_code: v.remote_code || '',
+                container_price: v.container_price ?? 0,
+                price_before_discount: v.price_before_discount ?? 0,
+                topping_ids: v.topping_ids || [],
+                topping_properties: v.topping_properties || [],
+                unit_pricing: v.unit_pricing || null,
+                total_price: v.total_price ?? 0,
+                dietary_attributes: v.dietary_attributes || {},
         }));
 
         const allToppingIds = variations.flatMap(v => v.topping_ids || []);
@@ -96,7 +98,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         menuCategories.get(sectionName)!.push(menuItem);
     }
 
-    const originalFoods = restaurantDoc.menu?.foods?.filter(f => f && f.section) || [];
+    const originalFoods = (restaurantDoc.menu?.foods || []).filter((f:any) => f && f.section);
     const sectionsInOrder = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
     const visibilityMap = new Map(
       (restaurantDoc.menu?.menu_sections || [])
@@ -138,7 +140,8 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         quantity_minimum: group.quantity_minimum || 0,
         quantity_maximum: group.quantity_maximum ?? 1,
         options: (group.options || [])
-            .filter((opt: any) => opt && opt.id != null)
+            .filter(Boolean) // <-- IMPORTANT: Filter out null/undefined entries
+            .filter((opt: any) => opt.id != null)
             .map((opt: any) => ({
                 id: opt.id,
                 product_id: opt.product_id || 0,
