@@ -109,7 +109,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
               restaurantId: restaurantDoc.id,
               categoryId: sectionName,
               topping_ids: uniqueToppingIds,
-              deletedAt: item.deletedAt ? new Date(item.deletedAt).toISOString() : undefined,
+              deletedAt: item.deletedAt,
             };
             
             if (!foodItemsBySection.has(sectionName)) {
@@ -120,31 +120,22 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         
         const allDefinedSections = (restaurantDoc.menu?.menu_sections || []).filter(Boolean);
         
-        transformedMenuCategories = allDefinedSections
-          .map((section: any) => {
-              const products = foodItemsBySection.get(section.name) || [];
-              if (products.length === 0 && !options.includeDeleted && options.includeMenu) {
-                  // If we are fetching the menu, and a section is empty, still include it so it can be managed
-                   return {
-                      id: section.name,
-                      name: section.name,
-                      name_th: section.name_th || section.name,
-                      products: [],
-                      visible: section.visible ?? true,
-                  };
-              }
-              if (products.length > 0) {
-                 return {
-                      id: section.name,
-                      name: section.name,
-                      name_th: section.name_th || section.name,
-                      products: products,
-                      visible: section.visible ?? true,
-                  };
-              }
-              return null;
-          })
-          .filter((cat): cat is MenuCategory => cat !== null);
+        const allCategories = allDefinedSections.map((section: any): MenuCategory => {
+            const products = foodItemsBySection.get(section.name) || [];
+            return {
+                id: section.name,
+                name: section.name,
+                name_th: section.name_th || section.name,
+                products: products,
+                visible: section.visible ?? true,
+            };
+        });
+
+        if (options.includeMenu) {
+            transformedMenuCategories = allCategories;
+        } else {
+            transformedMenuCategories = allCategories.filter(category => category.products.length > 0);
+        }
     }
 
     let transformedToppings: ToppingGroup[] = [];
@@ -179,7 +170,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
                     description_th: opt.description_th || '',
                     price: opt.price || 0,
                 })),
-            deletedAt: group.deletedAt ? new Date(group.deletedAt).toISOString() : undefined,
+            deletedAt: group.deletedAt,
         }));
     }
 
@@ -192,7 +183,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
           ? {
               reason: s.hide_reason.reason,
               notes: s.hide_reason.notes || '',
-              timestamp: s.hide_reason.timestamp ? new Date(s.hide_reason.timestamp).toISOString() : '',
+              timestamp: s.hide_reason.timestamp,
             }
           : undefined,
       }));
