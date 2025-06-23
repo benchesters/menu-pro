@@ -80,7 +80,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
                 .filter(Boolean)
                 .map((v: any) => ({
                     id: v.id,
-                    name: v.name || '',
+                    name: v.name || 'Regular',
                     price: v.price ?? 0,
                     code: v.code || '',
                     remote_code: v.remote_code || '',
