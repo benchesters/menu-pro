@@ -230,11 +230,11 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                 <div className="text-sm text-muted-foreground pt-4 flex items-center gap-4">
                                     <div className="flex items-center gap-1">
                                         Min choices: 
-                                        <EditableField initialValue={selectedGroup.quantity_minimum} onSave={(value) => handleGroupSave('quantity_minimum', value as number)} inputType="number" label="Min choices" textClassName="font-medium" className="w-16" />
+                                        <EditableField initialValue={selectedGroup.quantity_minimum} onSave={(value) => handleGroupSave('quantity_minimum', value as number)} inputType="number" label="Min choices" textClassName="font-medium" className="w-20" />
                                     </div>
                                     <div className="flex items-center gap-1">
                                         Max choices: 
-                                        <EditableField initialValue={selectedGroup.quantity_maximum} onSave={(value) => handleGroupSave('quantity_maximum', value as number)} inputType="number" label="Max choices" textClassName="font-medium" className="w-16"/>
+                                        <EditableField initialValue={selectedGroup.quantity_maximum} onSave={(value) => handleGroupSave('quantity_maximum', value as number)} inputType="number" label="Max choices" textClassName="font-medium" className="w-20"/>
                                     </div>
                                 </div>
                             </CardHeader>
@@ -294,3 +294,5 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         </div>
     )
 }
+
+    
