@@ -1,4 +1,3 @@
-
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -555,4 +554,40 @@ export async function restoreChoiceGroupAction(restaurantId: number, groupId: nu
 export async function getRestaurantListAction() {
     const restaurants = await getRestaurants();
     return JSON.parse(JSON.stringify(restaurants));
+}
+
+const ScheduleSchema = z.object({
+  opening_time: z.string().regex(/^\d{2}:\d{2}$/, "Invalid time format, use HH:MM"),
+  closing_time: z.string().regex(/^\d{2}:\d{2}$/, "Invalid time format, use HH:MM"),
+});
+
+const OpeningTimesFormSchema = z.object({
+  schedules: z.array(ScheduleSchema),
+});
+
+export async function updateOpeningTimesAction(restaurantId: number, data: z.infer<typeof OpeningTimesFormSchema>) {
+    const validatedFields = OpeningTimesFormSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid data provided.', details: validatedFields.error.flatten() };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: { schedules: validatedFields.data.schedules } }
+        );
+
+        if (result.modifiedCount === 0) {
+            // This can happen if the data is identical, which is not an error.
+        }
+        
+        revalidatePath('/');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to update opening times.' };
+    }
 }

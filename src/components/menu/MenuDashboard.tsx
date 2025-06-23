@@ -11,6 +11,7 @@ import { Search, X, Loader2, Upload } from 'lucide-react';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
+import { OpeningTimesEditorDialog } from './OpeningTimesEditorDialog';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
@@ -26,6 +27,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
     const [inputValue, setInputValue] = useState('');
     const [filterQuery, setFilterQuery] = useState('');
+    const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
 
     const allItems = useMemo(() => allSections.flatMap(s => s.products), [allSections]);
 
@@ -127,7 +129,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                             <div>
                                 {(language === 'en' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name}</h2>}
                                 {(language === 'th' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name_th}</h2>}
-                                <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold">EDIT HOURS</Button></p>
+                                <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold" onClick={() => setIsHoursEditorOpen(true)}>EDIT HOURS</Button></p>
                             </div>
                             
                         </div>
@@ -164,6 +166,12 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 </div>
                 </main>
             </div>
+            <OpeningTimesEditorDialog 
+                isOpen={isHoursEditorOpen}
+                onOpenChange={setIsHoursEditorOpen}
+                restaurantId={restaurantId}
+                schedules={schedules}
+            />
         </>
     );
 }
