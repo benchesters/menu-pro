@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { EditableField } from '@/components/menu/EditableField';
 import { updateChoiceGroupAction, updateChoiceGroupOptionAction } from '@/lib/actions';
+import { ChoiceGroupEditorDrawer } from './ChoiceGroupEditorDrawer';
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -21,6 +22,8 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const choiceGroups = restaurantData.menu.toppings || [];
     const [selectedGroup, setSelectedGroup] = useState<ToppingGroup | null>(choiceGroups[0] || null);
     const [searchQuery, setSearchQuery] = useState('');
+    const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [groupToEdit, setGroupToEdit] = useState<ToppingGroup | null>(null);
     const [, startTransition] = useTransition();
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
@@ -35,6 +38,16 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             group.name_th.toLowerCase().includes(lowerCaseQuery)
         );
     }, [choiceGroups, searchQuery]);
+    
+    // Auto-select first filtered group if current selection is filtered out
+    useMemo(() => {
+        if (selectedGroup && !filteredChoiceGroups.some(g => g.id === selectedGroup.id)) {
+            setSelectedGroup(filteredChoiceGroups[0] || null);
+        } else if (!selectedGroup && filteredChoiceGroups.length > 0) {
+            setSelectedGroup(filteredChoiceGroups[0]);
+        }
+    }, [filteredChoiceGroups, selectedGroup]);
+
 
     const handleGroupSave = (field: keyof Omit<ToppingGroup, 'options' | 'id'>, value: string | number) => {
         if (!selectedGroup) return;
@@ -77,6 +90,18 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         });
     };
 
+    const handleAddGroupClick = () => {
+        setGroupToEdit(null);
+        setIsDrawerOpen(true);
+    };
+
+    const handleEditGroupClick = () => {
+        if (selectedGroup) {
+            setGroupToEdit(selectedGroup);
+            setIsDrawerOpen(true);
+        }
+    };
+
     return (
         <div>
             <div className="flex justify-between items-center mb-4">
@@ -84,7 +109,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     <h1 className="text-2xl font-bold">Choice Groups Management</h1>
                     <p className="text-muted-foreground">Manage your topping and choice groups here.</p>
                 </div>
-                <Button>
+                <Button onClick={handleAddGroupClick}>
                     <Plus className="mr-2 h-4 w-4" />
                     Add Group
                 </Button>
@@ -147,7 +172,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             </div>
                                         </div>
                                     </div>
-                                    <Button variant="outline">
+                                    <Button variant="outline" onClick={handleEditGroupClick}>
                                         <Edit className="mr-2 h-4 w-4" />
                                         Edit Group
                                     </Button>
@@ -210,6 +235,12 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     )}
                 </main>
             </div>
+            <ChoiceGroupEditorDrawer 
+                isOpen={isDrawerOpen}
+                onOpenChange={setIsDrawerOpen}
+                group={groupToEdit}
+                restaurantId={restaurantData.id}
+            />
         </div>
     )
 }

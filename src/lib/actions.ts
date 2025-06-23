@@ -405,3 +405,94 @@ export async function updateChoiceGroupOptionAction(restaurantId: number, groupI
         return { error: 'Failed to update choice group option.' };
     }
 }
+
+const ChoiceOptionInputSchema = z.object({
+    id: z.number().optional(),
+    name: z.string().min(1, 'Option name cannot be empty.'),
+    name_th: z.string().optional().default(''),
+    price: z.coerce.number().min(0, 'Price must be a positive number.'),
+});
+
+const ChoiceGroupFormSchema = z.object({
+    id: z.number().optional(), // For edit mode
+    name: z.string().min(1, 'Name is required.'),
+    name_th: z.string().optional().default(''),
+    description: z.string().optional().default(''),
+    description_th: z.string().optional().default(''),
+    quantity_minimum: z.coerce.number().min(0),
+    quantity_maximum: z.coerce.number().min(0),
+    options: z.array(ChoiceOptionInputSchema).min(1, 'At least one option is required.'),
+}).refine(data => data.quantity_maximum >= data.quantity_minimum, {
+    message: "Maximum choices must be greater than or equal to minimum choices.",
+    path: ["quantity_maximum"],
+});
+
+export async function saveChoiceGroupAction(restaurantId: number, data: z.infer<typeof ChoiceGroupFormSchema>) {
+    const validatedFields = ChoiceGroupFormSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid data.', details: validatedFields.error.flatten() };
+    }
+
+    const { id, ...groupData } = validatedFields.data;
+    const isEditMode = id !== undefined;
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const groupId = isEditMode ? id : Math.floor(1000 + Math.random() * 9000);
+
+        const newOptions = groupData.options.map(opt => ({
+            id: opt.id ?? Math.floor(Math.random() * 1000000000),
+            product_id: 0,
+            name: opt.name,
+            name_th: opt.name_th || '',
+            description: '',
+            description_th: '',
+            price: opt.price,
+        }));
+        
+        const newGroupPayload = {
+            id: groupId,
+            name: groupData.name,
+            name_th: groupData.name_th,
+            description: groupData.description,
+            description_th: groupData.description_th,
+            quantity_minimum: groupData.quantity_minimum,
+            quantity_maximum: groupData.quantity_maximum,
+            options: newOptions,
+        };
+
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: { [`menu.toppings.${groupId}`]: newGroupPayload } }
+        );
+        
+        revalidatePath('/choice-groups');
+        return { success: true, newId: groupId };
+    } catch (e) {
+        console.error(e);
+        return { error: `Failed to ${isEditMode ? 'update' : 'create'} choice group.` };
+    }
+}
+
+export async function deleteChoiceGroupAction(restaurantId: number, groupId: number) {
+    if (!groupId) {
+        return { error: 'Invalid Group ID.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $unset: { [`menu.toppings.${groupId}`]: "" } }
+        );
+
+        revalidatePath('/choice-groups');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to delete choice group.' };
+    }
+}
