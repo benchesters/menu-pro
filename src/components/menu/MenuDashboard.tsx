@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { Restaurant } from '@/lib/types';
 import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
@@ -28,12 +28,32 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const allSections = restaurantData.menu.menu_categories || [];
 
     const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
+    const [searchQuery, setSearchQuery] = useState('');
 
+    const allItems = useMemo(() => allSections.flatMap(s => s.products), [allSections]);
+
+    const filteredItems = useMemo(() => {
+        if (!searchQuery) return [];
+        const lowerCaseQuery = searchQuery.toLowerCase();
+        return allItems.filter(item =>
+            item.name.toLowerCase().includes(lowerCaseQuery) ||
+            item.name_th?.toLowerCase().includes(lowerCaseQuery) ||
+            item.description.toLowerCase().includes(lowerCaseQuery) ||
+            item.description_th?.toLowerCase().includes(lowerCaseQuery)
+        );
+    }, [searchQuery, allItems]);
+
+    const isSearching = searchQuery.length > 0;
     const activeSection = allSections.find(s => s.name === activeSectionName);
-    const displayedItems = activeSection?.products || [];
+    const itemsToDisplay = isSearching ? filteredItems : (activeSection?.products || []);
 
     const firstSchedule = restaurantData.schedules[0];
     const scheduleTime = firstSchedule ? `${firstSchedule.opening_time} - ${firstSchedule.closing_time}` : 'Not available';
+
+    const handleSectionSelect = (sectionName: string) => {
+        setSearchQuery('');
+        setActiveSectionName(sectionName);
+    };
     
     return (
         <>
@@ -54,7 +74,12 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 </div>
                 <div className="relative w-full max-w-sm">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input placeholder="Search menu items..." className="pl-9 h-12" />
+                    <Input 
+                        placeholder="Search menu items..." 
+                        className="pl-9 h-12"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
                 </div>
             </div>
 
@@ -63,9 +88,10 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 <SectionManagement 
                     sections={allSections}
                     activeSectionName={activeSectionName}
-                    onSectionSelect={setActiveSectionName}
+                    onSectionSelect={handleSectionSelect}
                     restaurantId={restaurantId}
                     language={language}
+                    isSearching={isSearching}
                 />
                 </aside>
 
@@ -82,13 +108,19 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         </div>
                         <div className="mt-4 flex justify-between items-center">
                             <div>
-                                {(language === 'en' || language === 'both') && <h3 className="font-semibold">{activeSectionName}</h3>}
-                                {(language === 'th' || language === 'both') && <h3 className="font-semibold">{activeSection?.name_th}</h3>}
+                                {isSearching ? (
+                                    <h3 className="font-semibold">{`${filteredItems.length} results for "${searchQuery}"`}</h3>
+                                ) : (
+                                    <>
+                                        {(language === 'en' || language === 'both') && <h3 className="font-semibold">{activeSectionName}</h3>}
+                                        {(language === 'th' || language === 'both') && <h3 className="font-semibold">{activeSection?.name_th}</h3>}
+                                    </>
+                                )}
                             </div>
-                            <Button variant="link" className="text-primary font-semibold">EDIT SECTION</Button>
+                            {!isSearching && <Button variant="link" className="text-primary font-semibold">EDIT SECTION</Button>}
                         </div>
                     </div>
-                    <MenuList items={displayedItems} restaurantId={restaurantId} categories={allSections} language={language} />
+                    <MenuList items={itemsToDisplay} restaurantId={restaurantId} categories={allSections} language={language} />
                 </div>
                 </main>
             </div>

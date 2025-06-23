@@ -18,9 +18,10 @@ interface SectionManagementProps {
     onSectionSelect: (sectionName: string) => void;
     restaurantId: number;
     language: Language;
+    isSearching?: boolean;
 }
 
-export function SectionManagement({ sections, activeSectionName, onSectionSelect, restaurantId, language }: SectionManagementProps) {
+export function SectionManagement({ sections, activeSectionName, onSectionSelect, restaurantId, language, isSearching = false }: SectionManagementProps) {
     const [isVisibilityMode, setIsVisibilityMode] = useState(false);
     const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
@@ -58,7 +59,7 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
     };
 
     return (
-        <div className="border rounded-lg bg-white p-4 h-full">
+        <div className={cn("border rounded-lg bg-white p-4 h-full transition-opacity", isSearching && "opacity-50 pointer-events-none")}>
             <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Section Management</h3>
                 <div className="flex items-center gap-2">
@@ -103,7 +104,7 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
             ) : (
                 <ul className="space-y-1">
                     {sections.map((section) => {
-                        const isActive = activeSectionName === section.name;
+                        const isActive = activeSectionName === section.name && !isSearching;
                         return (
                             <li key={section.id}>
                             <Button
