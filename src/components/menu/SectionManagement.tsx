@@ -11,6 +11,12 @@ import { updateSectionVisibilityAction } from '@/lib/actions';
 import { cn } from '@/lib/utils';
 import { HideSectionDialog } from './HideSectionDialog';
 import type { Language } from '@/hooks/use-language';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface SectionManagementProps {
     sections: MenuCategory[];
@@ -62,12 +68,20 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
         <div className={cn("border rounded-lg bg-white p-4 h-full transition-opacity", isSearching && "opacity-50 pointer-events-none")}>
             <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Section Management</h3>
-                <div className="flex items-center gap-2">
-                    <button onClick={() => setIsVisibilityMode(!isVisibilityMode)} className="text-muted-foreground hover:text-foreground">
-                        {isVisibilityMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                    <button className="text-muted-foreground hover:text-foreground"><Settings className="h-4 w-4" /></button>
-                </div>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <Settings className="h-4 w-4" />
+                            <span className="sr-only">Section Options</span>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setIsVisibilityMode(!isVisibilityMode)}>
+                            {isVisibilityMode ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
+                            <span>{isVisibilityMode ? 'Exit Visibility Mode' : 'Manage Visibility'}</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
 
             {isVisibilityMode ? (
@@ -95,7 +109,6 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
                                         disabled={isPending}
                                         aria-label={`Toggle visibility for ${section.name}`}
                                     />
-                                    <button className="text-muted-foreground hover:text-foreground"><Settings className="h-4 w-4" /></button>
                                 </div>
                             </div>
                         </li>
