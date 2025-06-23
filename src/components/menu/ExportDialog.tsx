@@ -8,9 +8,11 @@ import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MenuCategory } from '@/lib/types';
 import { unparse } from 'papaparse';
-import { Download, Search } from 'lucide-react';
+import { Download, Search, HelpCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface ExportDialogProps {
   sections: MenuCategory[];
@@ -21,6 +23,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSections, setSelectedSections] = useState<string[]>(() => sections.map(s => s.id));
+  const [exportAsSingleRow, setExportAsSingleRow] = useState(false);
   const { toast } = useToast();
 
   const filteredSections = useMemo(() => {
@@ -39,69 +42,112 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
   };
   
   const handleExport = () => {
-    const itemsToExport: any[] = [];
-    
-    sections.forEach(section => {
-      if (selectedSections.includes(section.id)) {
-        section.products.forEach(product => {
-          if (product.variations && product.variations.length > 0) {
-            product.variations.forEach(variation => {
-              itemsToExport.push({
-                'item_id': product.id,
-                'item_name': product.name,
-                'item_name_th': product.name_th,
-                'item_description': product.description,
-                'item_description_th': product.description_th,
-                'category': product.category,
-                'image_url': product.imageUrl,
-                'variation_id': variation.id,
-                'variation_name': variation.name,
-                'price': variation.price,
-              });
-            });
-          } else {
-            // Fallback for items with no variations
-            itemsToExport.push({
-              'item_id': product.id,
-              'item_name': product.name,
-              'item_name_th': product.name_th,
-              'item_description': product.description,
-              'item_description_th': product.description_th,
-              'category': product.category,
-              'image_url': product.imageUrl,
-              'variation_id': '',
-              'variation_name': 'Regular',
-              'price': product.price,
+    let itemsToExport: any[] = [];
+    let csvString = '';
+
+    if (exportAsSingleRow) {
+        sections.forEach(section => {
+            if (selectedSections.includes(section.id)) {
+                section.products.forEach(product => {
+                    itemsToExport.push({
+                        'item_id': product.id,
+                        'item_name': product.name,
+                        'item_name_th': product.name_th,
+                        'item_description': product.description,
+                        'item_description_th': product.description_th,
+                        'category': product.category,
+                        'image_url': product.imageUrl,
+                        'variations': JSON.stringify(product.variations.map(v => ({ name: v.name, price: v.price })))
+                    });
+                });
+            }
+        });
+        
+        if (itemsToExport.length === 0) {
+          toast({
+            variant: 'destructive',
+            title: 'No items to export',
+            description: 'Please select at least one section with items to export.',
+          });
+          return;
+        }
+
+        csvString = unparse(itemsToExport, {
+            header: true,
+            columns: [
+                'item_id',
+                'item_name',
+                'item_name_th',
+                'item_description',
+                'item_description_th',
+                'category',
+                'image_url',
+                'variations'
+            ]
+        });
+
+    } else {
+        sections.forEach(section => {
+          if (selectedSections.includes(section.id)) {
+            section.products.forEach(product => {
+              if (product.variations && product.variations.length > 0) {
+                product.variations.forEach(variation => {
+                  itemsToExport.push({
+                    'item_id': product.id,
+                    'item_name': product.name,
+                    'item_name_th': product.name_th,
+                    'item_description': product.description,
+                    'item_description_th': product.description_th,
+                    'category': product.category,
+                    'image_url': product.imageUrl,
+                    'variation_id': variation.id,
+                    'variation_name': variation.name,
+                    'price': variation.price,
+                  });
+                });
+              } else {
+                itemsToExport.push({
+                  'item_id': product.id,
+                  'item_name': product.name,
+                  'item_name_th': product.name_th,
+                  'item_description': product.description,
+                  'item_description_th': product.description_th,
+                  'category': product.category,
+                  'image_url': product.imageUrl,
+                  'variation_id': '',
+                  'variation_name': 'Regular',
+                  'price': product.price,
+                });
+              }
             });
           }
         });
-      }
-    });
 
-    if (itemsToExport.length === 0) {
-      toast({
-        variant: 'destructive',
-        title: 'No items to export',
-        description: 'Please select at least one section with items to export.',
-      });
-      return;
+        if (itemsToExport.length === 0) {
+          toast({
+            variant: 'destructive',
+            title: 'No items to export',
+            description: 'Please select at least one section with items to export.',
+          });
+          return;
+        }
+        
+        csvString = unparse(itemsToExport, {
+          header: true,
+          columns: [
+            'item_id',
+            'item_name',
+            'item_name_th',
+            'item_description',
+            'item_description_th',
+            'category',
+            'image_url',
+            'variation_id',
+            'variation_name',
+            'price'
+          ]
+        });
     }
-    
-    const csvString = unparse(itemsToExport, {
-      header: true,
-      columns: [
-        'item_id',
-        'item_name',
-        'item_name_th',
-        'item_description',
-        'item_description_th',
-        'category',
-        'image_url',
-        'variation_id',
-        'variation_name',
-        'price'
-      ]
-    });
     
     const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
@@ -129,13 +175,22 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
   const allFilteredSelected = filteredSections.length > 0 && filteredSections.every(s => selectedSections.includes(s.id));
   const isFilteredIndeterminate = filteredSections.some(s => selectedSections.includes(s.id)) && !allFilteredSelected;
   
-  const totalItemsToExport = selectedSections.reduce((acc, sectionId) => {
-    const section = sections.find(s => s.id === sectionId);
-    if (!section) return acc;
-    return acc + section.products.reduce((prodAcc, product) => {
-        return prodAcc + (product.variations.length > 0 ? product.variations.length : 1);
+  const totalRowsToExport = useMemo(() => {
+    if (exportAsSingleRow) {
+        return selectedSections.reduce((acc, sectionId) => {
+            const section = sections.find(s => s.id === sectionId);
+            return acc + (section?.products.length || 0);
+        }, 0);
+    }
+    return selectedSections.reduce((acc, sectionId) => {
+        const section = sections.find(s => s.id === sectionId);
+        if (!section) return acc;
+        return acc + section.products.reduce((prodAcc, product) => {
+            return prodAcc + (product.variations.length > 0 ? product.variations.length : 1);
+        }, 0);
     }, 0);
-  }, 0)
+  }, [selectedSections, sections, exportAsSingleRow]);
+
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -151,7 +206,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
         </DialogHeader>
         <div className="py-4 space-y-4">
           <p className="text-sm text-muted-foreground">
-            Select the sections you want to include in the CSV export. Each product variation will be a separate row.
+            Select the sections and export format for your CSV file.
           </p>
 
           <div className="relative">
@@ -202,11 +257,35 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
               )}
             </div>
           </ScrollArea>
+
+          <div className="flex items-center justify-between pt-4 border-t">
+            <div className="flex items-center gap-2">
+                <Label htmlFor="single-row-export" className="text-sm font-normal">Export each item as a single row</Label>
+                <Tooltip delayDuration={100}>
+                    <TooltipTrigger asChild>
+                        <button type="button" className="cursor-help p-0.5"><HelpCircle className="h-4 w-4 text-muted-foreground" /></button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" align="start">
+                        <p className="max-w-xs text-xs">
+                            If enabled, each item will be one row and its variations will be in a single 'variations' column.
+                            <br/><br/>
+                            If disabled, each variation will be its own row, which is recommended for re-importing.
+                        </p>
+                    </TooltipContent>
+                </Tooltip>
+            </div>
+            <Switch
+                id="single-row-export"
+                checked={exportAsSingleRow}
+                onCheckedChange={setExportAsSingleRow}
+            />
+          </div>
+
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
           <Button onClick={handleExport} disabled={selectedSections.length === 0}>
-            Export ({totalItemsToExport} rows)
+            Export ({totalRowsToExport} rows)
           </Button>
         </DialogFooter>
       </DialogContent>
