@@ -16,16 +16,17 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
+import { useLanguage } from '@/hooks/use-language';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
 }
 
 export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
+    const { language } = useLanguage();
     const restaurantId = restaurantData.id;
     const allSections = restaurantData.menu.menu_categories || [];
 
-    // Default to the first *visible* section, or the first section if none are visible
     const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
 
     const activeSection = allSections.find(s => s.name === activeSectionName);
@@ -64,6 +65,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     activeSectionName={activeSectionName}
                     onSectionSelect={setActiveSectionName}
                     restaurantId={restaurantId}
+                    language={language}
                 />
                 </aside>
 
@@ -72,17 +74,17 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     <div className="p-4 border-b">
                         <div className="flex justify-between items-start">
                             <div>
-                                <h2 className="text-lg font-semibold">{restaurantData.restaurant_name}</h2>
+                                <h2 className="text-lg font-semibold">{language === 'th' && restaurantData.restaurant_name_th ? restaurantData.restaurant_name_th : restaurantData.restaurant_name}</h2>
                                 <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold">EDIT HOURS</Button></p>
                             </div>
                             <AddItemDialog restaurantId={restaurantId} categories={allSections.map(s => ({id: s.id, name: s.name}))}/>
                         </div>
                         <div className="mt-4 flex justify-between items-center">
-                            <h3 className="font-semibold">{activeSectionName}</h3>
+                            <h3 className="font-semibold">{language === 'th' && activeSection?.name_th ? activeSection.name_th : activeSectionName}</h3>
                             <Button variant="link" className="text-primary font-semibold">EDIT SECTION</Button>
                         </div>
                     </div>
-                    <MenuList items={displayedItems} restaurantId={restaurantId} categories={allSections} />
+                    <MenuList items={displayedItems} restaurantId={restaurantId} categories={allSections} language={language} />
                 </div>
                 </main>
             </div>

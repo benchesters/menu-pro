@@ -25,14 +25,16 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import type { Language } from '@/hooks/use-language';
 
 interface MenuItemCardProps {
   item: MenuItem;
   restaurantId: number;
   categories: MenuCategory[];
+  language: Language;
 }
 
-export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardProps) {
+export function MenuItemCard({ item, restaurantId, categories, language }: MenuItemCardProps) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isDeleting, startDeleteTransition] = useTransition();
     const { toast } = useToast();
@@ -98,6 +100,9 @@ export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardPro
         });
     }
 
+    const displayName = (language === 'th' && item.name_th) ? item.name_th : item.name;
+    const displayDescription = (language === 'th' && item.description_th) ? item.description_th : item.description;
+
   return (
     <>
         <div 
@@ -122,14 +127,14 @@ export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardPro
                 />
                 <div className="flex-1 space-y-1">
                     <EditableField
-                        initialValue={item.name}
-                        onSave={(value) => handleFieldSave('name', value as string)}
+                        initialValue={displayName}
+                        onSave={(value) => handleFieldSave(language === 'th' ? 'name_th' : 'name', value as string)}
                         label="Item Name"
                         textClassName="font-semibold text-base"
                     />
                     <EditableField
-                        initialValue={item.description}
-                        onSave={(value) => handleFieldSave('description', value as string)}
+                        initialValue={displayDescription}
+                        onSave={(value) => handleFieldSave(language === 'th' ? 'description_th' : 'description', value as string)}
                         label="Item Description"
                         as="textarea"
                         textClassName="text-sm text-muted-foreground line-clamp-2"

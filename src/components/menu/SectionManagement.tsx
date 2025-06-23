@@ -10,15 +10,17 @@ import type { MenuCategory } from '@/lib/types';
 import { updateSectionVisibilityAction } from '@/lib/actions';
 import { cn } from '@/lib/utils';
 import { HideSectionDialog } from './HideSectionDialog';
+import type { Language } from '@/hooks/use-language';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
     activeSectionName: string;
     onSectionSelect: (sectionName: string) => void;
     restaurantId: number;
+    language: Language;
 }
 
-export function SectionManagement({ sections, activeSectionName, onSectionSelect, restaurantId }: SectionManagementProps) {
+export function SectionManagement({ sections, activeSectionName, onSectionSelect, restaurantId, language }: SectionManagementProps) {
     const [isVisibilityMode, setIsVisibilityMode] = useState(false);
     const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
@@ -75,7 +77,7 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
                                 <div className="flex items-center gap-2">
                                     <Eye className="h-4 w-4 text-muted-foreground" />
                                     <div className="flex flex-col">
-                                        <span className="text-sm font-medium">{section.name} <span className="text-xs text-muted-foreground">({section.products.length})</span></span>
+                                        <span className="text-sm font-medium">{language === 'th' && section.name_th ? section.name_th : section.name} <span className="text-xs text-muted-foreground">({section.products.length})</span></span>
                                         <span className={cn("text-xs font-bold", section.visible ? 'text-green-600' : 'text-red-600')}>
                                             {section.visible ? 'VISIBLE' : 'HIDDEN'}
                                         </span>
@@ -98,6 +100,7 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
                 <ul className="space-y-1">
                     {sections.map((section) => {
                         const isActive = activeSectionName === section.name;
+                        const displayName = language === 'th' && section.name_th ? section.name_th : section.name;
                         return (
                             <li key={section.id}>
                             <Button
@@ -106,7 +109,7 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
                                     onClick={() => onSectionSelect(section.name)}
                                 >
                                     <span className={cn('h-2 w-2 rounded-full mr-3', section.visible ? 'bg-green-500' : 'bg-red-500')}></span>
-                                    <span className={cn('flex-1 text-left text-sm', !section.visible && 'line-through')}>{section.name}</span>
+                                    <span className={cn('flex-1 text-left text-sm', !section.visible && 'line-through')}>{displayName}</span>
                                     <span className="text-muted-foreground text-xs">{section.products.length}</span>
                                 </Button>
                             </li>

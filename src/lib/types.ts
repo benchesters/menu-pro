@@ -47,6 +47,7 @@ export interface Product {
 export interface MenuCategory {
     id: string;
     name: string;
+    name_th: string;
     products: MenuItem[];
     visible: boolean;
 }

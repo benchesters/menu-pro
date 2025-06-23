@@ -20,14 +20,16 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { updateMenuOrderAction } from '@/lib/actions';
+import type { Language } from '@/hooks/use-language';
 
 interface MenuListProps {
   items: MenuItem[];
   restaurantId: number;
   categories: MenuCategory[];
+  language: Language;
 }
 
-export function MenuList({ items, restaurantId, categories }: MenuListProps) {
+export function MenuList({ items, restaurantId, categories, language }: MenuListProps) {
   const [activeItems, setActiveItems] = useState(items);
   const [, startTransition] = useTransition();
   const { toast } = useToast();
@@ -96,7 +98,7 @@ export function MenuList({ items, restaurantId, categories }: MenuListProps) {
       <SortableContext items={activeItems} strategy={verticalListSortingStrategy}>
         <div className="divide-y">
           {activeItems.map((item) => (
-            <MenuItemCard key={item.id} item={item} restaurantId={restaurantId} categories={categories} />
+            <MenuItemCard key={item.id} item={item} restaurantId={restaurantId} categories={categories} language={language} />
           ))}
         </div>
       </SortableContext>

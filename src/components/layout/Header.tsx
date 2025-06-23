@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Upload } from 'lucide-react';
 import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import { useLanguage } from '@/hooks/use-language';
 
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
@@ -16,6 +17,7 @@ export function Header({ restaurants }: HeaderProps) {
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const currentRestaurantId = searchParams.get('restaurant_id') || '99999';
+    const { language, setLanguage } = useLanguage();
 
     const handleRestaurantChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -51,8 +53,8 @@ export function Header({ restaurants }: HeaderProps) {
             </Select>
         </div>
         <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm">EN</Button>
-            <Button variant="outline" size="sm" className="text-primary">ไทย</Button>
+            <Button variant={language === 'en' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('en')}>EN</Button>
+            <Button variant={language === 'th' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('th')} className={language === 'th' ? 'text-primary' : ''}>ไทย</Button>
         </div>
         <Button className="bg-green-600 hover:bg-green-700 text-white">
           <Upload className="mr-2 h-4 w-4" />

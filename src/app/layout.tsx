@@ -5,6 +5,7 @@ import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { Header } from '@/components/layout/Header';
 import { UndoProvider } from '@/components/providers/UndoProvider';
+import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
 import { getRestaurants } from '@/lib/data';
@@ -30,6 +31,7 @@ export default async function RootLayout({
       </head>
       <body className={cn("font-body antialiased bg-muted/40")}>
         <UndoProvider>
+          <LanguageProvider>
             <SidebarProvider>
                 <AppSidebar />
                 <SidebarInset>
@@ -39,6 +41,7 @@ export default async function RootLayout({
             </SidebarProvider>
             <Toaster />
             <UndoToast />
+          </LanguageProvider>
         </UndoProvider>
       </body>
     </html>

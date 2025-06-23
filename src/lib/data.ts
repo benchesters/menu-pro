@@ -34,6 +34,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
     }
     
     const menuCategories = new Map<string, MenuItem[]>();
+    const sectionThMap = new Map<string, string>();
 
     const foods: Product[] = restaurantDoc.menu?.foods || [];
 
@@ -43,6 +44,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
         }
 
         const sectionName = item.section;
+        const sectionNameTh = item.section_th || sectionName;
         
         const menuItem: MenuItem = {
           id: String(item.id),
@@ -59,6 +61,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
         
         if (!menuCategories.has(sectionName)) {
           menuCategories.set(sectionName, []);
+          sectionThMap.set(sectionName, sectionNameTh);
         }
         menuCategories.get(sectionName)!.push(menuItem);
     }
@@ -74,6 +77,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
           return {
               id: sectionName,
               name: sectionName,
+              name_th: sectionThMap.get(sectionName) || sectionName,
               products: products,
               visible: visibilityMap.get(sectionName) ?? true, // Default to visible
           };
