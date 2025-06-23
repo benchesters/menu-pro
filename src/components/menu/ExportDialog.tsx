@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -7,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogT
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { MenuCategory, MenuItem } from '@/lib/types';
+import { MenuCategory } from '@/lib/types';
 import { unparse } from 'papaparse';
 import { Download, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -40,21 +39,41 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
   };
   
   const handleExport = () => {
-    const itemsToExport: Partial<MenuItem>[] = [];
+    const itemsToExport: any[] = [];
     
     sections.forEach(section => {
       if (selectedSections.includes(section.id)) {
         section.products.forEach(product => {
-          itemsToExport.push({
-            id: product.id,
-            name: product.name,
-            name_th: product.name_th,
-            description: product.description,
-            description_th: product.description_th,
-            price: product.price,
-            category: product.category,
-            imageUrl: product.imageUrl,
-          });
+          if (product.variations && product.variations.length > 0) {
+            product.variations.forEach(variation => {
+              itemsToExport.push({
+                'item_id': product.id,
+                'item_name': product.name,
+                'item_name_th': product.name_th,
+                'item_description': product.description,
+                'item_description_th': product.description_th,
+                'category': product.category,
+                'image_url': product.imageUrl,
+                'variation_id': variation.id,
+                'variation_name': variation.name,
+                'price': variation.price,
+              });
+            });
+          } else {
+            // Fallback for items with no variations
+            itemsToExport.push({
+              'item_id': product.id,
+              'item_name': product.name,
+              'item_name_th': product.name_th,
+              'item_description': product.description,
+              'item_description_th': product.description_th,
+              'category': product.category,
+              'image_url': product.imageUrl,
+              'variation_id': '',
+              'variation_name': 'Regular',
+              'price': product.price,
+            });
+          }
         });
       }
     });
@@ -70,10 +89,21 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
     
     const csvString = unparse(itemsToExport, {
       header: true,
-      columns: ['id', 'name', 'name_th', 'description', 'description_th', 'price', 'category', 'imageUrl']
+      columns: [
+        'item_id',
+        'item_name',
+        'item_name_th',
+        'item_description',
+        'item_description_th',
+        'category',
+        'image_url',
+        'variation_id',
+        'variation_name',
+        'price'
+      ]
     });
     
-    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.setAttribute('href', url);
@@ -98,7 +128,14 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
 
   const allFilteredSelected = filteredSections.length > 0 && filteredSections.every(s => selectedSections.includes(s.id));
   const isFilteredIndeterminate = filteredSections.some(s => selectedSections.includes(s.id)) && !allFilteredSelected;
-  const totalItemsToExport = selectedSections.reduce((acc, curr) => acc + (sections.find(s => s.id === curr)?.products.length ?? 0), 0)
+  
+  const totalItemsToExport = selectedSections.reduce((acc, sectionId) => {
+    const section = sections.find(s => s.id === sectionId);
+    if (!section) return acc;
+    return acc + section.products.reduce((prodAcc, product) => {
+        return prodAcc + (product.variations.length > 0 ? product.variations.length : 1);
+    }, 0);
+  }, 0)
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -114,7 +151,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
         </DialogHeader>
         <div className="py-4 space-y-4">
           <p className="text-sm text-muted-foreground">
-            Select the sections you want to include in the CSV export.
+            Select the sections you want to include in the CSV export. Each product variation will be a separate row.
           </p>
 
           <div className="relative">
@@ -169,7 +206,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
         <DialogFooter>
           <Button variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
           <Button onClick={handleExport} disabled={selectedSections.length === 0}>
-            Export ({totalItemsToExport} items)
+            Export ({totalItemsToExport} rows)
           </Button>
         </DialogFooter>
       </DialogContent>
