@@ -186,10 +186,12 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     const transformedMenuSections: MenuSection[] = (restaurantDoc.menu?.menu_sections || [])
       .filter(Boolean)
       .map((s: any) => ({
-        ...s,
+        name: s.name,
+        visible: s.visible ?? true,
         hide_reason: s.hide_reason
           ? {
-              ...s.hide_reason,
+              reason: s.hide_reason.reason,
+              notes: s.hide_reason.notes || '',
               timestamp: s.hide_reason.timestamp ? new Date(s.hide_reason.timestamp).toISOString() : '',
             }
           : undefined,
@@ -200,7 +202,10 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       id: restaurantDoc.id,
       restaurant_name: restaurantDoc.restaurant_name || 'Unnamed Restaurant',
       restaurant_name_th: restaurantDoc.restaurant_name_th || '',
-      schedules: restaurantDoc.schedules || [],
+      schedules: (restaurantDoc.schedules || []).map((s: any) => ({ 
+        opening_time: s.opening_time, 
+        closing_time: s.closing_time 
+      })),
       menu: {
         menu_categories: transformedMenuCategories,
         menu_sections: transformedMenuSections,
