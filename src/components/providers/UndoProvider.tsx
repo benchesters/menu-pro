@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useCallback, ReactNode } from 'react';
@@ -20,11 +21,10 @@ export function UndoProvider({ children }: { children: ReactNode }) {
 
   const triggerUndo = useCallback(async () => {
     if (lastAction) {
-      // Hold a reference to the action to execute
-      const actionToExecute = lastAction.execute;
-      // Clear the action from state immediately to prevent multiple undos
+      // Execute the action first, then clear it.
+      // The pending state in the toast will prevent multiple undos.
+      await lastAction.execute();
       setLastAction(null);
-      await actionToExecute();
     }
   }, [lastAction]);
 

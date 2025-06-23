@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -13,19 +14,19 @@ export function UndoToast() {
   
   // Auto-dismiss the toast after a delay
   useEffect(() => {
-    if (lastAction) {
+    if (lastAction && !isPending) {
       const timer = setTimeout(() => {
         clearUndoAction();
       }, 8000); // 8 seconds
       return () => clearTimeout(timer);
     }
-  }, [lastAction, clearUndoAction]);
+  }, [lastAction, clearUndoAction, isPending]);
   
   // Keyboard shortcut
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === 'z') {
-        if (lastAction) {
+        if (lastAction && !isPending) {
             event.preventDefault();
             handleUndo();
         }
@@ -34,13 +35,13 @@ export function UndoToast() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [triggerUndo, lastAction]);
+  }, [triggerUndo, lastAction, isPending]);
 
   const handleUndo = async () => {
     if (isPending || !lastAction) return;
     setIsPending(true);
     await triggerUndo();
-    setIsPending(false);
+    // The component will unmount after the action is done, so no need to set isPending to false.
   };
 
   if (!lastAction) {
@@ -56,7 +57,7 @@ export function UndoToast() {
                         <Clock className="h-4 w-4 text-muted-foreground" />
                         <h3 className="font-semibold text-sm">Last Action</h3>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-6 w-6 -mr-2 -mt-2" onClick={clearUndoAction}>
+                    <Button variant="ghost" size="icon" className="h-6 w-6 -mr-2 -mt-2" onClick={clearUndoAction} disabled={isPending}>
                         <X className="h-4 w-4"/>
                     </Button>
                 </div>
