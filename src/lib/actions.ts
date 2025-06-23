@@ -189,31 +189,62 @@ export async function deleteItemAction(restaurantId: number, categoryId: string,
     if(!restaurantId || !productId) {
         return { error: 'Invalid ID.' };
     }
+    const numericProductId = parseInt(productId, 10);
+    if (isNaN(numericProductId)) {
+        return { error: 'Invalid product ID format.' };
+    }
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
 
-        const numericProductId = parseInt(productId, 10);
-        if (isNaN(numericProductId)) {
-            return { error: 'Invalid product ID format.' };
-        }
-
         const result = await db.collection('restaurants').updateOne(
-            { id: restaurantId },
-            { $pull: { "menu.foods": { id: numericProductId } } }
+            { id: restaurantId, "menu.foods.id": numericProductId },
+            { $set: { "menu.foods.$.deletedAt": new Date() } }
         );
 
         if (result.modifiedCount === 0) {
-            console.warn(`Could not find item ${numericProductId} in restaurant ${restaurantId} to delete. It might have been deleted already.`);
+            console.warn(`Could not find item ${numericProductId} in restaurant ${restaurantId} to soft-delete.`);
         }
 
         revalidatePath('/');
+        revalidatePath('/trash');
         return { success: true };
     } catch (e) {
         console.error(e);
         return { error: 'Failed to delete item.' };
     }
 }
+
+export async function restoreItemAction(restaurantId: number, productId: string) {
+    if(!restaurantId || !productId) {
+        return { error: 'Invalid ID.' };
+    }
+    const numericProductId = parseInt(productId, 10);
+    if (isNaN(numericProductId)) {
+        return { error: 'Invalid product ID format.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId, "menu.foods.id": numericProductId },
+            { $unset: { "menu.foods.$.deletedAt": "" } }
+        );
+
+        if (result.modifiedCount === 0) {
+           console.warn(`Could not find item ${numericProductId} in restaurant ${restaurantId} to restore.`);
+        }
+
+        revalidatePath('/');
+        revalidatePath('/trash');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore item.' };
+    }
+}
+
 
 export async function updateMenuOrderAction(restaurantId: number, section: string, orderedIds: string[]) {
   try {
@@ -486,13 +517,36 @@ export async function deleteChoiceGroupAction(restaurantId: number, groupId: num
 
         await db.collection('restaurants').updateOne(
             { id: restaurantId },
-            { $unset: { [`menu.toppings.${groupId}`]: "" } }
+            { $set: { [`menu.toppings.${groupId}.deletedAt`]: new Date() } }
         );
 
         revalidatePath('/choice-groups');
+        revalidatePath('/trash');
         return { success: true };
     } catch (e) {
         console.error(e);
         return { error: 'Failed to delete choice group.' };
+    }
+}
+
+export async function restoreChoiceGroupAction(restaurantId: number, groupId: number) {
+    if (!groupId) {
+        return { error: 'Invalid Group ID.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $unset: { [`menu.toppings.${groupId}.deletedAt`]: "" } }
+        );
+
+        revalidatePath('/choice-groups');
+        revalidatePath('/trash');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore choice group.' };
     }
 }

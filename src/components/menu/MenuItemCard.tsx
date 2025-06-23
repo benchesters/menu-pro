@@ -10,10 +10,10 @@ import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
 import { ItemEditorDrawer } from './ItemEditorDrawer';
 import { EditableField } from './EditableField';
-import { createItemAction, updateItemAction, deleteItemAction } from '@/lib/actions';
+import { updateItemAction, deleteItemAction, restoreItemAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { Button } from '../ui/button';
+import { Button, buttonVariants } from '../ui/button';
 import { Badge } from '../ui/badge';
 import {
   AlertDialog,
@@ -83,21 +83,10 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
                     description: result.error,
                 });
             } else {
-                const itemToRecreate = {
-                    name: item.name,
-                    name_th: item.name_th,
-                    description: item.description,
-                    description_th: item.description_th,
-                    variations: item.variations.map(v => ({name: v.name, price: v.price})),
-                    categoryId: item.categoryId,
-                    imageUrl: item.imageUrl,
-                    topping_ids: item.topping_ids
-                };
                 setUndoAction({
                     description: `Deleted item "${item.name}"`,
                     execute: async () => {
-                        // @ts-ignore
-                        await createItemAction(item.restaurantId, itemToRecreate, parseInt(item.id));
+                        await restoreItemAction(item.restaurantId, item.id);
                     }
                 });
             }
@@ -205,12 +194,12 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
                         <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This action cannot be undone. This will permanently delete "{item.name}" from the menu.
+                            This will move "{item.name}" to the trash. You can restore it later.
                         </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDelete} disabled={isDeleting}>
+                        <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className={buttonVariants({ variant: 'destructive' })}>
                             {isDeleting ? 'Deleting...' : 'Delete'}
                         </AlertDialogAction>
                         </AlertDialogFooter>

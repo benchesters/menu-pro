@@ -23,7 +23,11 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
   }
 }
 
-export async function getRestaurantData(restaurantId: number): Promise<Restaurant | null> {
+interface RestaurantDataOptions {
+    includeDeleted?: boolean;
+}
+
+async function getRestaurantDataInternal(restaurantId: number, options: RestaurantDataOptions = {}): Promise<Restaurant | null> {
   try {
     const restaurantsCollection = await getRestaurantsCollection();
     
@@ -37,7 +41,11 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
     // Process Menu Items
     const menuCategories = new Map<string, MenuItem[]>();
     const sectionThMap = new Map<string, string>();
-    const foods: Product[] = restaurantDoc.menu?.foods || [];
+    const allFoods: Product[] = restaurantDoc.menu?.foods || [];
+    
+    const foods = options.includeDeleted 
+        ? allFoods.filter((food: any) => food.deletedAt)
+        : allFoods.filter((food: any) => !food.deletedAt);
 
     for (const item of foods) {
         if (!item || !item.section) {
@@ -78,6 +86,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
           restaurantId: restaurantDoc.id,
           categoryId: sectionName,
           topping_ids: uniqueToppingIds,
+          deletedAt: item.deletedAt,
         };
         
         if (!menuCategories.has(sectionName)) {
@@ -106,7 +115,12 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
 
     // Process Toppings / Choice Groups
     const rawToppings = restaurantDoc.menu?.toppings || {};
-    const transformedToppings: ToppingGroup[] = Object.values(rawToppings).map((group: any) => ({
+    const allToppings = Object.values(rawToppings);
+    const toppingsToProcess = options.includeDeleted
+        ? allToppings.filter((group: any) => group.deletedAt)
+        : allToppings.filter((group: any) => !group.deletedAt);
+
+    const transformedToppings: ToppingGroup[] = toppingsToProcess.map((group: any) => ({
       id: group.id,
       name: group.name || '',
       name_th: group.name_th || '',
@@ -123,6 +137,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
         description_th: opt.description_th || '',
         price: opt.price || 0,
       })),
+      deletedAt: group.deletedAt,
     }));
 
     return {
@@ -141,4 +156,18 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
     console.error(`Failed to fetch data for restaurant ${restaurantId}:`, error);
     return null;
   }
+}
+
+export async function getRestaurantData(restaurantId: number): Promise<Restaurant | null> {
+    return getRestaurantDataInternal(restaurantId, { includeDeleted: false });
+}
+
+export async function getDeletedData(restaurantId: number): Promise<{deletedDishes: MenuItem[], deletedChoiceGroups: ToppingGroup[]} | null> {
+    const data = await getRestaurantDataInternal(restaurantId, { includeDeleted: true });
+    if (!data) return null;
+    
+    const deletedDishes = data.menu.menu_categories.flatMap(cat => cat.products);
+    const deletedChoiceGroups = data.menu.toppings || [];
+    
+    return { deletedDishes, deletedChoiceGroups };
 }

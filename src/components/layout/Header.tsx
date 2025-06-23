@@ -33,19 +33,24 @@ export function Header({ restaurants }: HeaderProps) {
         router.push(`${value}?${params.toString()}`);
     }
 
-    const currentPage = pathname.startsWith('/choice-groups') ? '/choice-groups' : '/';
+    const getCurrentPage = () => {
+        if (pathname.startsWith('/choice-groups')) return '/choice-groups';
+        if (pathname.startsWith('/trash')) return '/trash';
+        return '/';
+    }
 
   return (
     <header className="sticky top-0 z-10 hidden h-20 items-center gap-4 border-b bg-background px-4 md:px-6 md:flex">
       <div className="flex items-center gap-4 flex-1">
         <SidebarTrigger className="md:hidden" />
-        <Select value={currentPage} onValueChange={handlePageChange}>
+        <Select value={getCurrentPage()} onValueChange={handlePageChange}>
             <SelectTrigger className="w-[280px] h-12 text-lg font-semibold">
                 <SelectValue placeholder="Select an area" />
             </SelectTrigger>
             <SelectContent>
                 <SelectItem value="/">Menu Management</SelectItem>
                 <SelectItem value="/choice-groups">Choice Groups</SelectItem>
+                <SelectItem value="/trash">Trash</SelectItem>
             </SelectContent>
         </Select>
       </div>

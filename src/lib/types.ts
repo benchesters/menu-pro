@@ -1,5 +1,6 @@
 
 
+
 // This is the shape the frontend components will use.
 // It's transformed from the raw DB product data.
 export interface MenuItem {
@@ -15,6 +16,7 @@ export interface MenuItem {
   restaurantId: number;
   categoryId: string;
   topping_ids: number[];
+  deletedAt?: Date;
 }
 
 export interface ProductVariation {
@@ -45,6 +47,7 @@ export interface Product {
     section_th: string;
     food_name_th: string;
     description_th: string;
+    deletedAt?: Date;
 }
 
 export interface MenuCategory {
@@ -84,6 +87,7 @@ export interface ToppingGroup {
   quantity_minimum: number;
   quantity_maximum: number;
   options: ToppingOption[];
+  deletedAt?: Date;
 }
 
 export interface Restaurant {

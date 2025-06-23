@@ -19,6 +19,7 @@ import {
   Clock,
   RefreshCcw,
   Boxes,
+  Trash,
 } from 'lucide-react';
 
 export function AppSidebar() {
@@ -61,6 +62,12 @@ export function AppSidebar() {
             <SidebarMenuButton href="/choice-groups" tooltip={{children: 'Choice Groups', side:'right'}} isActive={pathname.startsWith('/choice-groups')}>
               <Boxes />
               Choice Groups
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton href="/trash" tooltip={{children: 'Trash', side:'right'}} isActive={pathname.startsWith('/trash')}>
+              <Trash />
+              Trash
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>

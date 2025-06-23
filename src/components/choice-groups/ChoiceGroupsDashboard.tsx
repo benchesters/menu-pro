@@ -11,7 +11,7 @@ import { Plus, Edit, Search, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { EditableField } from '@/components/menu/EditableField';
-import { updateChoiceGroupAction, updateChoiceGroupOptionAction, deleteChoiceGroupAction, saveChoiceGroupAction } from '@/lib/actions';
+import { updateChoiceGroupAction, updateChoiceGroupOptionAction, deleteChoiceGroupAction, restoreChoiceGroupAction } from '@/lib/actions';
 import { ChoiceGroupEditorDrawer } from './ChoiceGroupEditorDrawer';
 import {
   AlertDialog,
@@ -107,7 +107,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             if (result?.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             } else {
-                toast({ title: 'Group deleted', description: `Successfully deleted "${groupToDelete.name}".` });
+                toast({ title: 'Group moved to trash', description: `Successfully deleted "${groupToDelete.name}".` });
                 if (selectedGroup?.id === groupToDelete.id) {
                     const nextGroup = choiceGroups.find(g => g.id !== groupToDelete.id);
                     setSelectedGroup(nextGroup || null);
@@ -115,7 +115,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 setUndoAction({
                     description: `Deleted group "${groupToDelete.name}"`,
                     execute: async () => {
-                        await saveChoiceGroupAction(restaurantData.id, groupToDelete);
+                        await restoreChoiceGroupAction(restaurantData.id, groupToDelete.id);
                     }
                 });
             }
@@ -189,7 +189,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             <AlertDialogHeader>
                                                 <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                                 <AlertDialogDescription>
-                                                    This will permanently delete the choice group "{group.name}". This action can be undone.
+                                                    This will move the choice group "{group.name}" to the trash. You can restore it later.
                                                 </AlertDialogDescription>
                                             </AlertDialogHeader>
                                             <AlertDialogFooter>
