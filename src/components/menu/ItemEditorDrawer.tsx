@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import Image from 'next/image';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { updateItemAction } from '@/lib/actions';
+import { createItemAction, updateItemAction, deleteItemAction } from '@/lib/actions';
 import type { MenuItem } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,7 +37,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Trash2, UploadCloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const UpdateItemSchema = z.object({
+const ItemEditorSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters.'),
   name_th: z.string().optional(),
   description: z.string().min(3, 'Description must be at least 3 characters.'),
@@ -47,25 +47,27 @@ const UpdateItemSchema = z.object({
   imageUrl: z.string().optional().or(z.literal('')),
 });
 
-type ItemFormValues = z.infer<typeof UpdateItemSchema>;
+type ItemFormValues = z.infer<typeof ItemEditorSchema>;
 
-interface EditItemDrawerProps {
-  item: MenuItem;
+interface ItemEditorDrawerProps {
+  item?: MenuItem;
   restaurantId: number;
   categories: { id: string; name: string }[];
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenChange }: EditItemDrawerProps) {
+export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpenChange }: ItemEditorDrawerProps) {
   const [isPending, startTransition] = useTransition();
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  
+  const isEditMode = !!item;
 
   const form = useForm<ItemFormValues>({
-    resolver: zodResolver(UpdateItemSchema),
-    defaultValues: {
+    resolver: zodResolver(ItemEditorSchema),
+    defaultValues: isEditMode ? {
       name: item.name,
       name_th: item.name_th,
       description: item.description,
@@ -73,26 +75,49 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
       price: item.price,
       categoryId: item.categoryId,
       imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
+    } : {
+      name: '',
+      name_th: '',
+      description: '',
+      description_th: '',
+      price: 0,
+      categoryId: categories[0]?.id || '',
+      imageUrl: '',
     },
   });
 
   const imageUrl = form.watch('imageUrl');
 
   useEffect(() => {
-    form.reset({
-      name: item.name,
-      name_th: item.name_th,
-      description: item.description,
-      description_th: item.description_th,
-      price: item.price,
-      categoryId: item.categoryId,
-      imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
-    });
-  }, [item, form]);
+    if (isOpen) {
+        form.reset(isEditMode ? {
+            name: item.name,
+            name_th: item.name_th,
+            description: item.description,
+            description_th: item.description_th,
+            price: item.price,
+            categoryId: item.categoryId,
+            imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
+        } : {
+            name: '',
+            name_th: '',
+            description: '',
+            description_th: '',
+            price: 0,
+            categoryId: categories[0]?.id || '',
+            imageUrl: '',
+        });
+    }
+  }, [item, isEditMode, form, isOpen, categories]);
 
   const onSubmit = (data: ItemFormValues) => {
     startTransition(async () => {
-      const result = await updateItemAction(item.id, restaurantId, data);
+      const action = isEditMode
+        ? updateItemAction(item.id, restaurantId, data)
+        : createItemAction(restaurantId, data);
+        
+      const result = await action;
+
       if (result?.error) {
         toast({
           variant: 'destructive',
@@ -101,8 +126,8 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
         });
       } else {
         toast({
-          title: 'Success!',
-          description: `"${data.name}" has been updated.`,
+          title: `Success!`,
+          description: `"${data.name}" has been ${isEditMode ? 'updated' : 'added'}.`,
         });
         onOpenChange(false);
       }
@@ -110,6 +135,7 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
   };
 
   const handleDelete = () => {
+    if (!item) return;
     if (confirm(`Are you sure you want to delete "${item.name}"?`)) {
         startTransition(async () => {
             const result = await deleteItemAction(item.restaurantId, item.categoryId, item.id);
@@ -160,7 +186,6 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
   const getPreviewUrl = (url: string | null | undefined): string => {
     if (!url) return 'https://placehold.co/600x400.png';
     if (url.startsWith('data:')) return url;
-    // Replace width parameter for a higher resolution image
     return url.replace(/width=[0-9]+|width=%s/, 'width=600');
   };
 
@@ -168,12 +193,12 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-md p-0 flex flex-col">
         <SheetHeader className="p-4 border-b">
-          <SheetTitle>Edit Dish</SheetTitle>
+          <SheetTitle>{isEditMode ? 'Edit Dish' : 'Add a New Dish'}</SheetTitle>
         </SheetHeader>
         
         <div className="overflow-y-auto flex-1">
             <Form {...form}>
-            <form id="edit-item-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 p-4">
+            <form id="item-editor-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 p-4">
                 <p className="text-sm font-medium">Dish Details</p>
                 <FormField
                 control={form.control}
@@ -344,14 +369,16 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
         </div>
         
         <SheetFooter className="p-4 border-t mt-auto">
-            <div className="flex justify-between w-full">
-                <Button variant="destructive" onClick={handleDelete} disabled={isPending}>
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Delete
-                </Button>
-                <Button type="submit" form="edit-item-form" disabled={isPending}>
+            <div className={cn("flex w-full", isEditMode ? "justify-between" : "justify-end")}>
+                {isEditMode && (
+                    <Button variant="destructive" onClick={handleDelete} disabled={isPending}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete
+                    </Button>
+                )}
+                <Button type="submit" form="item-editor-form" disabled={isPending}>
                     {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Update
+                    {isEditMode ? 'Update' : 'Add Item'}
                 </Button>
             </div>
         </SheetFooter>

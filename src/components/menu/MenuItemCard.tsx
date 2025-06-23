@@ -8,7 +8,7 @@ import { useState, useTransition } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
-import { EditItemDrawer } from './EditItemDrawer';
+import { ItemEditorDrawer } from './ItemEditorDrawer';
 import { EditableField } from './EditableField';
 import { updateItemAction, deleteItemAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
@@ -151,7 +151,7 @@ export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardPro
                 </AlertDialog>
             </div>
         </div>
-        <EditItemDrawer
+        <ItemEditorDrawer
             item={item}
             restaurantId={restaurantId}
             categories={categories.map(c => ({id: c.id, name: c.name}))}

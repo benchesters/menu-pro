@@ -7,7 +7,9 @@ import { ObjectId } from 'mongodb';
 
 const ItemSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters.'),
-  description: z.string().min(10, 'Description must be at least 10 characters.'),
+  name_th: z.string().optional(),
+  description: z.string().min(3, 'Description must be at least 3 characters.'),
+  description_th: z.string().optional(),
   price: z.coerce.number().positive('Price must be a positive number.'),
   categoryId: z.string().min(1, 'Category is required.'),
   imageUrl: z.string().optional().or(z.literal('')),
@@ -36,15 +38,17 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
   try {
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
-    const { name, description, price, categoryId, imageUrl } = validatedFields.data;
+    const { name, name_th, description, description_th, price, categoryId, imageUrl } = validatedFields.data;
     
     const newProductId = Math.floor(Math.random() * 1000000000);
 
     const newProduct = {
         id: newProductId,
+        restaurant_url: '',
+        section: categoryId,
         food_name: name,
         description: description,
-        section: categoryId,
+        food_image_filename: '',
         food_image_url: imageUrl || '',
         variations: [
             {
@@ -62,8 +66,8 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
             }
         ],
         section_th: categoryId,
-        food_name_th: name,
-        description_th: description,
+        food_name_th: name_th || '',
+        description_th: description_th || '',
     };
 
     const result = await db.collection('restaurants').updateOne(
