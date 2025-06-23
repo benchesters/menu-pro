@@ -1,16 +1,16 @@
+
 'use client';
 import { Button } from '@/components/ui/button';
 import { Eye, Settings } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
-import Link from 'next/link';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
     activeSectionName: string;
-    restaurantId: number;
+    onSectionSelect: (sectionName: string) => void;
 }
 
-export function SectionManagement({ sections, activeSectionName, restaurantId }: SectionManagementProps) {
+export function SectionManagement({ sections, activeSectionName, onSectionSelect }: SectionManagementProps) {
 
     return (
         <div className="border rounded-lg bg-white p-4 h-full">
@@ -26,19 +26,15 @@ export function SectionManagement({ sections, activeSectionName, restaurantId }:
                     const isActive = activeSectionName === section.name;
                     return (
                         <li key={section.id}>
-                            <Link href={`/?restaurant_id=${restaurantId}&section=${encodeURIComponent(section.name)}`} passHref>
-                                <Button
-                                    asChild
-                                    variant="ghost"
-                                    className={`w-full justify-start pl-2 font-normal h-10 ${isActive ? 'bg-blue-100 text-primary hover:bg-blue-100' : ''}`}
-                                >
-                                    <a>
-                                        <span className={`h-2 w-2 rounded-full mr-3 ${isActive ? 'bg-green-500' : 'bg-gray-300'}`}></span>
-                                        <span className="flex-1 text-left text-sm">{section.name}</span>
-                                        <span className="text-muted-foreground text-xs">{section.products.length}</span>
-                                    </a>
-                                </Button>
-                            </Link>
+                           <Button
+                                variant="ghost"
+                                className={`w-full justify-start pl-2 font-normal h-10 ${isActive ? 'bg-blue-100 text-primary hover:bg-blue-100' : ''}`}
+                                onClick={() => onSectionSelect(section.name)}
+                            >
+                                <span className={`h-2 w-2 rounded-full mr-3 ${isActive ? 'bg-green-500' : 'bg-gray-300'}`}></span>
+                                <span className="flex-1 text-left text-sm">{section.name}</span>
+                                <span className="text-muted-foreground text-xs">{section.products.length}</span>
+                            </Button>
                         </li>
                     )
                 })}

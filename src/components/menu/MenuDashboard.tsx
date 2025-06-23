@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import type { Restaurant } from '@/lib/types';
 import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
@@ -22,11 +22,11 @@ interface MenuDashboardProps {
 }
 
 export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
-    const searchParams = useSearchParams();
     const restaurantId = restaurantData.id;
-
     const sections = restaurantData.menu.menu_categories || [];
-    const activeSectionName = searchParams.get('section') || sections[0]?.name || '';
+
+    const [activeSectionName, setActiveSectionName] = useState(sections[0]?.name || '');
+
     const activeSection = sections.find(s => s.name === activeSectionName);
     const displayedItems = activeSection?.products || [];
 
@@ -61,7 +61,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 <SectionManagement 
                     sections={sections} 
                     activeSectionName={activeSectionName}
-                    restaurantId={restaurantId}
+                    onSectionSelect={setActiveSectionName}
                 />
                 </aside>
 
