@@ -1,15 +1,15 @@
 
+import { MenuDashboard } from '@/components/menu/MenuDashboard';
 import { getRestaurantData } from '@/lib/data';
-import { ManagementDashboard } from '@/components/layout/ManagementDashboard';
 
-export default async function ManagementPage({ searchParams }: { searchParams: { restaurant_id?: string; view?: string; } }) {
+export default async function MenuManagementPage({ searchParams }: { searchParams: { restaurant_id?: string } }) {
   const restaurantId = searchParams.restaurant_id ? parseInt(searchParams.restaurant_id) : 99999;
   
-  // Fetch only the data needed for the initial view (Menu)
-  const initialRestaurantData = await getRestaurantData(restaurantId, { includeMenu: true });
+  // For the menu dashboard, we need the menu items AND the choice groups for the item editor.
+  const restaurantData = await getRestaurantData(restaurantId, { includeMenu: true, includeChoiceGroups: true });
 
-  if (!initialRestaurantData) {
-     return (
+  if (!restaurantData) {
+    return (
         <div className="flex items-center justify-center h-screen">
             <div className="text-center">
                 <h1 className="text-2xl font-bold">Restaurant not found</h1>
@@ -19,12 +19,11 @@ export default async function ManagementPage({ searchParams }: { searchParams: {
     );
   }
 
-  // Definitively fix serialization errors by ensuring all passed props are plain objects.
-  const plainRestaurantData = JSON.parse(JSON.stringify(initialRestaurantData));
+  const plainRestaurantData = JSON.parse(JSON.stringify(restaurantData));
 
   return (
     <div className="p-4 md:p-6 bg-white md:bg-transparent">
-      <ManagementDashboard initialData={plainRestaurantData} />
+      <MenuDashboard restaurantData={plainRestaurantData} />
     </div>
   );
 }

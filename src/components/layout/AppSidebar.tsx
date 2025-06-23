@@ -1,6 +1,6 @@
 
 'use client';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import {
   Sidebar,
   SidebarHeader,
@@ -24,14 +24,21 @@ import {
 
 export function AppSidebar() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const activeView = searchParams.get('view') || 'menu';
 
-  const handleNavigate = (view: string) => {
-    const currentParams = new URLSearchParams(window.location.search);
-    currentParams.set('view', view);
-    // Always navigate to the root page, but change the view parameter
-    router.push(`/?${currentParams.toString()}`);
+  const handleNavigate = (path: string) => {
+    const currentParams = new URLSearchParams(searchParams.toString());
+    currentParams.delete('view');
+    router.push(`${path}?${currentParams.toString()}`);
+  }
+  
+  const getIsActive = (path: string) => {
+    // Special case for the root path to avoid matching all other paths
+    if (path === '/') {
+        return pathname === '/';
+    }
+    return pathname.startsWith(path);
   }
 
   return (
@@ -62,19 +69,19 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('menu')} tooltip={{children: 'Menu Management', side:'right'}} isActive={activeView === 'menu'}>
+            <SidebarMenuButton onClick={() => handleNavigate('/')} tooltip={{children: 'Menu Management', side:'right'}} isActive={getIsActive('/')}>
               <Settings />
               Menu Management
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('choices')} tooltip={{children: 'Choice Groups', side:'right'}} isActive={activeView === 'choices'}>
+            <SidebarMenuButton onClick={() => handleNavigate('/choice-groups')} tooltip={{children: 'Choice Groups', side:'right'}} isActive={getIsActive('/choice-groups')}>
               <Boxes />
               Choice Groups
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('trash')} tooltip={{children: 'Trash', side:'right'}} isActive={activeView === 'trash'}>
+            <SidebarMenuButton onClick={() => handleNavigate('/trash')} tooltip={{children: 'Trash', side:'right'}} isActive={getIsActive('/trash')}>
               <Trash />
               Trash
             </SidebarMenuButton>
