@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { ExportChoiceGroupsDialog } from './ExportChoiceGroupsDialog';
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -132,7 +133,8 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     <h1 className="text-2xl font-bold">Choice Groups Management</h1>
                     <p className="text-muted-foreground">Manage your topping and choice groups here.</p>
                 </div>
-                <div className="flex-shrink-0">
+                <div className="flex items-center gap-2 flex-shrink-0">
+                    <ExportChoiceGroupsDialog choiceGroups={choiceGroups} restaurantName={restaurantData.restaurant_name} />
                     <Button onClick={handleAddGroupClick} className="w-full md:w-auto">
                         <Plus className="mr-2 h-4 w-4" />
                         Add Group
@@ -246,7 +248,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             <TableRow>
                                                 <TableHead>Name (EN)</TableHead>
                                                 <TableHead>Name (TH)</TableHead>
-                                                <TableHead className="text-right">Price</TableHead>
+                                                <TableHead className="text-right w-40">Price</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -259,7 +261,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                                         <EditableField initialValue={option.name_th} onSave={(value) => handleOptionSave(option.id, 'name_th', value as string)} label="Option Name (TH)" textClassName="text-muted-foreground" />
                                                     </TableCell>
                                                     <TableCell className="text-right">
-                                                         <EditableField initialValue={option.price} onSave={(value) => handleOptionSave(option.id, 'price', value as number)} label="Option Price" inputType="number" textClassName="text-right" isCurrency={true} />
+                                                         <EditableField initialValue={option.price} onSave={(value) => handleOptionSave(option.id, 'price', value as number)} label="Option Price" inputType="number" textClassName="text-right px-2" isCurrency={true} />
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
@@ -294,5 +296,3 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         </div>
     )
 }
-
-    
