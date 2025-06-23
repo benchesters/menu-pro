@@ -25,30 +25,35 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
   try {
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
+    const { name, description, price, categoryId, imageUrl } = validatedFields.data;
+    
+    // The DB seems to use numeric IDs for products. Let's generate a large random one for now.
+    const newProductId = Math.floor(Math.random() * 1000000000);
 
     const newProduct = {
         _id: new ObjectId(),
-        id: new ObjectId().toString(), // Or generate a unique string ID
-        name: validatedFields.data.name,
-        description: validatedFields.data.description,
-        file_path: validatedFields.data.imageUrl || null,
+        id: newProductId,
+        name: name,
+        description: description,
+        section: categoryId, // categoryId from form is the section name
+        file_path: imageUrl?.includes('deliveryhero.io') ? imageUrl.split('/').pop() : null,
         product_variations: [
             {
                 _id: new ObjectId(),
                 id: new ObjectId().toString(),
                 name: "Regular",
-                price: validatedFields.data.price,
+                price: price,
             }
         ],
     };
 
     const result = await db.collection('restaurants').updateOne(
-      { id: restaurantId, "menu.foods.id": validatedFields.data.categoryId },
-      { $push: { "menu.foods.$.products": newProduct } }
+      { id: restaurantId },
+      { $push: { "menu.foods": newProduct } }
     );
 
     if (result.modifiedCount === 0) {
-        throw new Error('Could not find the restaurant or category to add the item to.');
+        throw new Error('Could not find the restaurant to add the item to.');
     }
 
     revalidatePath('/');
@@ -60,25 +65,29 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
 }
 
 export async function updateItemAction(id: string, field: string, value: string | number) {
-    return { error: 'Update functionality is not implemented for the new database yet.' };
+    return { error: 'Update functionality is not implemented yet.' };
 }
 
-
 export async function deleteItemAction(restaurantId: number, categoryId: string, productId: string) {
-    if(!restaurantId || !categoryId || !productId) {
+    if(!restaurantId || !productId) {
         return { error: 'Invalid ID.' };
     }
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
 
+        const numericProductId = parseInt(productId, 10);
+        if (isNaN(numericProductId)) {
+            return { error: 'Invalid product ID format.' };
+        }
+
         const result = await db.collection('restaurants').updateOne(
-            { id: restaurantId, "menu.foods.id": categoryId },
-            { $pull: { "menu.foods.$.products": { id: productId } } }
+            { id: restaurantId },
+            { $pull: { "menu.foods": { id: numericProductId } } }
         );
 
         if (result.modifiedCount === 0) {
-            throw new Error('Could not find the item to delete.');
+            console.warn(`Could not find item ${numericProductId} in restaurant ${restaurantId} to delete. It might have been deleted already.`);
         }
 
         revalidatePath('/');

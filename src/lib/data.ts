@@ -1,5 +1,5 @@
 import clientPromise from './mongodb';
-import type { Restaurant, MenuCategory, MenuItem, Product } from './types';
+import type { Restaurant, MenuCategory, MenuItem } from './types';
 
 async function getRestaurantsCollection() {
     const client = await clientPromise;
@@ -32,40 +32,46 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
       return null;
     }
 
-    if (!restaurant.menu || !Array.isArray(restaurant.menu.foods) || restaurant.menu.foods.length === 0) {
-        console.log(`Restaurant ${restaurantId} has no menu or menu.foods is empty/invalid.`);
-        return {
-            ...(restaurant as unknown as Restaurant),
-            menu: {
-                menu_categories: []
-            }
-        };
-    }
-    
-    const menuCategoriesSource: any[] = restaurant.menu.foods;
+    const menuCategories = new Map<string, MenuItem[]>();
 
-    const transformedMenuCategories = menuCategoriesSource.map((category: any) => {
-      if (!category || !category.name) return null; // Skip invalid categories
-      const products: any[] = category.products || [];
-      return {
-        ...category,
-        products: products.map((product: any) => ({
-          id: product.id,
-          name: product.name,
-          description: product.description,
-          price: product.product_variations?.[0]?.price ?? 0,
-          category: category.name,
-          imageUrl: product.file_path ? `https://images.deliveryhero.io/image/fd-th/${product.file_path}` : 'https://placehold.co/100x100.png',
+    if (restaurant.menu && Array.isArray(restaurant.menu.foods)) {
+      const allItems: any[] = restaurant.menu.foods;
+
+      for (const item of allItems) {
+        if (!item || !item.section) {
+          continue; // Skip items without a section
+        }
+
+        const sectionName = item.section;
+        
+        const menuItem: MenuItem = {
+          id: String(item.id),
+          name: item.name,
+          description: item.description || '',
+          price: item.product_variations?.[0]?.price ?? 0,
+          category: sectionName,
+          imageUrl: item.file_path ? `https://images.deliveryhero.io/image/fd-th/${item.file_path}` : 'https://placehold.co/100x100.png',
           restaurantId: restaurant.id,
-          categoryId: category.id,
-        })),
-      };
-    }).filter(Boolean); // Filter out any null categories
+          categoryId: sectionName, // Using section name as category ID
+        };
+        
+        if (!menuCategories.has(sectionName)) {
+          menuCategories.set(sectionName, []);
+        }
+        menuCategories.get(sectionName)!.push(menuItem);
+      }
+    }
+
+    const transformedMenuCategories: MenuCategory[] = Array.from(menuCategories.entries()).map(([name, products]) => ({
+      id: name, // Using section name as ID
+      name: name,
+      products: products,
+    }));
 
     return {
       ...(restaurant as unknown as Restaurant),
       menu: {
-        menu_categories: transformedMenuCategories as MenuCategory[]
+        menu_categories: transformedMenuCategories
       }
     };
   } catch (error) {

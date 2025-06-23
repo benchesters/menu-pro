@@ -16,9 +16,10 @@ export interface MenuItem {
 // Raw product structure from the database
 export interface Product {
     _id: ObjectId;
-    id: string;
+    id: number;
     name: string;
     description: string;
+    section: string;
     file_path: string | null;
     product_variations: {
         _id: ObjectId;
@@ -31,7 +32,7 @@ export interface Product {
 export interface MenuCategory {
     id: string;
     name: string;
-    products: (Product[] | MenuItem[]); // Can hold raw or transformed products
+    products: MenuItem[];
 }
 
 export interface Restaurant {
