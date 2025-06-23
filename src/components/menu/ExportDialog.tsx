@@ -113,7 +113,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
           <p className="text-sm text-muted-foreground mb-4">
             Select the sections you want to include in the CSV export.
           </p>
-          <div className="flex items-center justify-between border-b pb-2 mb-2 gap-4">
+          <div className="flex items-center border-b pb-2 mb-2 gap-4">
             <div className="flex items-center space-x-3 flex-shrink-0">
               <Checkbox
                 id="select-all"
@@ -123,11 +123,11 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
               />
               <Label htmlFor="select-all" className="font-semibold text-sm whitespace-nowrap">Select All</Label>
             </div>
-            <div className="relative w-full">
+            <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Filter sections..."
-                className="pl-9 h-8"
+                className="pl-9 h-8 w-full"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
