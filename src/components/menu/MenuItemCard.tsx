@@ -128,7 +128,7 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
                     alt={item.name}
                     width={80}
                     height={80}
-                    className="rounded-md object-cover w-[80px] h-[80px] flex-shrink-0"
+                    className="rounded-md object-cover w-[64px] h-[64px] sm:w-[80px] sm:h-[80px] flex-shrink-0"
                     data-ai-hint="food meal"
                 />
                 <div className="flex-1 space-y-1">
@@ -177,7 +177,7 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
                     )}
                 </div>
             </div>
-            <div className="flex items-center justify-between w-full md:w-auto md:justify-end gap-2 pl-[52px] md:pl-0">
+            <div className="flex items-center justify-between w-full md:w-auto md:justify-end gap-2 pl-16 md:pl-0">
                 <div className="font-price font-semibold text-lg whitespace-nowrap text-right p-1">
                     {displayPrice}
                 </div>
