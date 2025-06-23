@@ -1,12 +1,12 @@
 
 'use client';
 
-import { useState, useTransition, useEffect } from 'react';
+import { useState, useTransition, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import Image from 'next/image';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { updateItemAction, deleteItemAction } from '@/lib/actions';
+import { updateItemAction } from '@/lib/actions';
 import type { MenuItem } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,7 +34,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Trash2 } from 'lucide-react';
+import { Loader2, Trash2, UploadCloud } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const UpdateItemSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters.'),
@@ -43,7 +44,7 @@ const UpdateItemSchema = z.object({
   description_th: z.string().optional(),
   price: z.coerce.number().positive('Price must be a positive number.'),
   categoryId: z.string().min(1, 'Category is required.'),
-  imageUrl: z.string().url('Must be a valid image URL.').optional().or(z.literal('')),
+  imageUrl: z.string().optional().or(z.literal('')),
 });
 
 type ItemFormValues = z.infer<typeof UpdateItemSchema>;
@@ -58,6 +59,8 @@ interface EditItemDrawerProps {
 
 export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenChange }: EditItemDrawerProps) {
   const [isPending, startTransition] = useTransition();
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const form = useForm<ItemFormValues>({
@@ -126,6 +129,40 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
         });
     }
   }
+  
+  const handleFileSelect = (file: File | null | undefined) => {
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        form.setValue('imageUrl', e.target?.result as string, { shouldDirty: true });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDraggingOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDraggingOver(false);
+  };
+  
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDraggingOver(false);
+    const file = e.dataTransfer.files?.[0];
+    handleFileSelect(file);
+  };
+
+  const getPreviewUrl = (url: string | null | undefined): string => {
+    if (!url) return 'https://placehold.co/600x400.png';
+    if (url.startsWith('data:')) return url;
+    // Replace width parameter for a higher resolution image
+    return url.replace(/width=[0-9]+|width=%s/, 'width=600');
+  };
 
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
@@ -233,17 +270,62 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
                     )}
                 />
                 <p className="text-sm font-medium pt-2">Image</p>
-                <div className="w-full aspect-video rounded-md bg-muted flex items-center justify-center overflow-hidden">
-                    <Image
-                        src={imageUrl || 'https://placehold.co/600x400.png'}
-                        alt="Item image preview"
-                        width={600}
-                        height={338}
-                        className="object-cover w-full h-full"
-                        data-ai-hint="food meal"
-                        onError={(e) => { e.currentTarget.src = 'https://placehold.co/600x400.png'; }}
-                    />
-                </div>
+                
+                <FormItem>
+                    <FormControl>
+                        <label
+                            className={cn(
+                                'w-full aspect-video rounded-md bg-muted flex items-center justify-center overflow-hidden relative cursor-pointer border-2 border-dashed border-transparent transition-colors',
+                                isDraggingOver && 'border-primary bg-primary/10',
+                                !imageUrl && 'border-muted-foreground/50'
+                            )}
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                            onDrop={handleDrop}
+                            htmlFor="image-upload"
+                        >
+                            {imageUrl ? (
+                                <Image
+                                    src={getPreviewUrl(imageUrl)}
+                                    alt="Item image preview"
+                                    width={600}
+                                    height={400}
+                                    className="object-cover w-full h-full"
+                                    data-ai-hint="food meal"
+                                    onError={(e) => { e.currentTarget.src = 'https://placehold.co/600x400.png'; }}
+                                />
+                            ) : (
+                                <div className="text-center text-muted-foreground flex flex-col items-center gap-2">
+                                    <UploadCloud className="h-8 w-8" />
+                                    <p className="font-semibold">Click or drag & drop to upload</p>
+                                    <p className="text-xs">PNG, JPG, GIF</p>
+                                </div>
+                            )}
+                            <input
+                                ref={fileInputRef}
+                                id="image-upload"
+                                type="file"
+                                accept="image/png, image/jpeg, image/gif"
+                                className="sr-only"
+                                onChange={(e) => handleFileSelect(e.target.files?.[0])}
+                            />
+                        </label>
+                    </FormControl>
+                </FormItem>
+                
+                {imageUrl && (
+                    <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm" 
+                        className="w-full"
+                        onClick={() => form.setValue('imageUrl', '', { shouldDirty: true })}
+                    >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Remove Image
+                    </Button>
+                )}
+
                 <FormField
                     control={form.control}
                     name="imageUrl"

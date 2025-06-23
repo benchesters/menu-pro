@@ -10,7 +10,7 @@ const ItemSchema = z.object({
   description: z.string().min(10, 'Description must be at least 10 characters.'),
   price: z.coerce.number().positive('Price must be a positive number.'),
   categoryId: z.string().min(1, 'Category is required.'),
-  imageUrl: z.string().url('Must be a valid image URL.').optional().or(z.literal('')),
+  imageUrl: z.string().optional().or(z.literal('')),
 });
 
 const UpdateItemSchema = z.object({
@@ -20,7 +20,7 @@ const UpdateItemSchema = z.object({
   description_th: z.string().optional(),
   price: z.coerce.number().positive('Price must be a positive number.').optional(),
   categoryId: z.string().min(1, 'Category is required.').optional(),
-  imageUrl: z.string().url('Must be a valid image URL.').optional().or(z.literal('')),
+  imageUrl: z.string().optional().or(z.literal('')),
 });
 
 
