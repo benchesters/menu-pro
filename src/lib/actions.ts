@@ -453,8 +453,8 @@ const ChoiceGroupFormSchema = z.object({
     quantity_minimum: z.coerce.number().min(0),
     quantity_maximum: z.coerce.number().min(0),
     options: z.array(ChoiceOptionInputSchema).min(1, 'At least one option is required.'),
-}).refine(data => data.quantity_maximum >= data.quantity_minimum, {
-    message: "Maximum choices must be greater than or equal to minimum choices.",
+}).refine(data => data.quantity_maximum === 0 || data.quantity_maximum >= data.quantity_minimum, {
+    message: "Max choices must be >= min choices (or 0 for unlimited).",
     path: ["quantity_maximum"],
 });
 

@@ -98,7 +98,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
 
     const originalFoods = restaurantDoc.menu?.foods || [];
     const sectionsInOrder = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
-    const visibilityMap = new Map(restaurantDoc.menu.menu_sections?.map((s: any) => [s.name, s.visible]) || []);
+    const visibilityMap = new Map(restaurantDoc.menu?.menu_sections?.map((s: any) => [s.name, s.visible]) || []);
 
     const transformedMenuCategories: MenuCategory[] = sectionsInOrder
       .map(sectionName => {
@@ -148,7 +148,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       schedules: restaurantDoc.schedules,
       menu: {
         menu_categories: transformedMenuCategories,
-        menu_sections: restaurantDoc.menu.menu_sections,
+        menu_sections: restaurantDoc.menu?.menu_sections,
         toppings: transformedToppings,
       }
     };
