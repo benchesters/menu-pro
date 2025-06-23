@@ -97,7 +97,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     }
 
     const originalFoods = restaurantDoc.menu?.foods || [];
-    const sectionsInOrder = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
+    const sectionsInOrder = [...new Map(originalFoods.filter(f => f && f.section).map((f: any) => [f.section, f])).keys()];
     const visibilityMap = new Map(
       restaurantDoc.menu?.menu_sections
         ?.filter(Boolean) // Safely filter out null/undefined entries
