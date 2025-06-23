@@ -30,7 +30,7 @@ const ItemSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters.'),
   description: z.string().min(10, 'Description must be at least 10 characters.'),
   price: z.coerce.number().positive('Price must be a positive number.'),
-  category: z.string().min(1, 'Category is required.'),
+  categoryId: z.string().min(1, 'Category is required.'),
   imageUrl: z.string().url('Must be a valid image URL.').optional().or(z.literal('')),
 });
 
@@ -38,11 +38,11 @@ type ItemFormValues = z.infer<typeof ItemSchema>;
 
 interface AddItemFormProps {
   setOpen: (open: boolean) => void;
+  restaurantId: number;
+  categories: {id: string, name: string}[];
 }
 
-const categories = ['Appetizers', 'Entrees', 'Desserts', 'Drinks', 'Sides'];
-
-export function AddItemForm({ setOpen }: AddItemFormProps) {
+export function AddItemForm({ setOpen, restaurantId, categories }: AddItemFormProps) {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
 
@@ -52,33 +52,21 @@ export function AddItemForm({ setOpen }: AddItemFormProps) {
       name: '',
       description: '',
       price: 0,
-      category: '',
+      categoryId: '',
       imageUrl: '',
     },
   });
 
   const onSubmit = (data: ItemFormValues) => {
     startTransition(async () => {
-      const formData = new FormData();
-      Object.entries(data).forEach(([key, value]) => {
-        formData.append(key, String(value));
-      });
-
-      const result = await createItemAction(formData);
+      const result = await createItemAction(restaurantId, data);
 
       if (result?.error) {
-        // Handle server-side validation errors
-        if (typeof result.error === 'object') {
-            Object.entries(result.error).forEach(([key, value]) => {
-                form.setError(key as keyof ItemFormValues, { message: (value as string[])[0] });
-            });
-        } else {
-             toast({
-                variant: 'destructive',
-                title: 'An error occurred',
-                description: result.error,
-            });
-        }
+        toast({
+            variant: 'destructive',
+            title: 'An error occurred',
+            description: result.error,
+        });
       } else {
         toast({
           title: 'Success!',
@@ -135,7 +123,7 @@ export function AddItemForm({ setOpen }: AddItemFormProps) {
             />
             <FormField
               control={form.control}
-              name="category"
+              name="categoryId"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Category</FormLabel>
@@ -147,7 +135,7 @@ export function AddItemForm({ setOpen }: AddItemFormProps) {
                     </FormControl>
                     <SelectContent>
                       {categories.map(cat => (
-                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                        <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

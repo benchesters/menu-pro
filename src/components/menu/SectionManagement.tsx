@@ -1,39 +1,16 @@
 'use client';
 import { Button } from '@/components/ui/button';
 import { Eye, Settings } from 'lucide-react';
-import { useMemo } from 'react';
+import type { MenuCategory } from '@/lib/types';
+import Link from 'next/link';
 
 interface SectionManagementProps {
-    sections: string[];
+    sections: MenuCategory[];
+    activeSectionName: string;
+    restaurantId: number;
 }
 
-export function SectionManagement({ sections }: SectionManagementProps) {
-    const activeSection = 'Buy1 Get 1 Promotion';
-
-    const categoryCounts = useMemo(() => ({
-      'Buy1 Get 1 Promotion': 6,
-      'Breakfast': 16,
-      'Appetizers': 19,
-      'Soups and Gumbos': 7,
-      'Salads': 9,
-      'Fajitas': 4,
-      'Sandwiches': 10,
-      'Classic Pastas': 9,
-      'Burgers': 11,
-      'Pizzas': 7,
-      'South of the Border Mexican': 5,
-      'BBQ Ribs': 3,
-      'Shrimps and Crab Meat': 9,
-      'Shrimp and Shell Fish': 5,
-      'Creole Fish': 9,
-      'Cajun Chicken': 6,
-      'Louisiana Pork Sausages': 7,
-      'Lamb Entrees': 2,
-      'Entrees': 2,
-      'Desserts': 1,
-      'Drinks': 1,
-      'Sides': 0
-    }), []);
+export function SectionManagement({ sections, activeSectionName, restaurantId }: SectionManagementProps) {
 
     return (
         <div className="border rounded-lg bg-white p-4 h-full">
@@ -46,17 +23,22 @@ export function SectionManagement({ sections }: SectionManagementProps) {
             </div>
             <ul className="space-y-1">
                 {sections.map((section) => {
-                    const isActive = activeSection === section;
+                    const isActive = activeSectionName === section.name;
                     return (
-                        <li key={section}>
-                            <Button
-                                variant="ghost"
-                                className={`w-full justify-start pl-2 font-normal h-10 ${isActive ? 'bg-blue-100 text-primary hover:bg-blue-100' : ''}`}
-                            >
-                                <span className={`h-2 w-2 rounded-full mr-3 ${isActive ? 'bg-green-500' : 'bg-gray-300'}`}></span>
-                                <span className="flex-1 text-left text-sm">{section}</span>
-                                <span className="text-muted-foreground text-xs">{categoryCounts[section as keyof typeof categoryCounts] || 0}</span>
-                            </Button>
+                        <li key={section.id}>
+                            <Link href={`/?restaurant_id=${restaurantId}&section=${encodeURIComponent(section.name)}`} passHref>
+                                <Button
+                                    asChild
+                                    variant="ghost"
+                                    className={`w-full justify-start pl-2 font-normal h-10 ${isActive ? 'bg-blue-100 text-primary hover:bg-blue-100' : ''}`}
+                                >
+                                    <a>
+                                        <span className={`h-2 w-2 rounded-full mr-3 ${isActive ? 'bg-green-500' : 'bg-gray-300'}`}></span>
+                                        <span className="flex-1 text-left text-sm">{section.name}</span>
+                                        <span className="text-muted-foreground text-xs">{section.products.length}</span>
+                                    </a>
+                                </Button>
+                            </Link>
                         </li>
                     )
                 })}

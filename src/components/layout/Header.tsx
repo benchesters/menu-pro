@@ -4,8 +4,27 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Upload } from 'lucide-react';
+import type { Restaurant } from '@/lib/types';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 
-export function Header() {
+interface HeaderProps {
+    restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
+}
+
+export function Header({ restaurants }: HeaderProps) {
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const currentRestaurantId = searchParams.get('restaurant_id') || '99999';
+
+    const handleRestaurantChange = (value: string) => {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set('restaurant_id', value);
+        // Reset section when changing restaurant
+        params.delete('section'); 
+        router.push(`${pathname}?${params.toString()}`);
+    }
+
   return (
     <header className="sticky top-0 z-10 hidden h-20 items-center gap-4 border-b bg-background px-4 md:px-6 md:flex">
       <div className="flex items-center gap-4 flex-1">
@@ -20,13 +39,14 @@ export function Header() {
       <div className="flex items-center gap-4 ml-auto">
         <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Restaurant</span>
-            <Select defaultValue="bourbon-street">
+            <Select value={currentRestaurantId} onValueChange={handleRestaurantChange}>
               <SelectTrigger className="w-[180px]">
                 <SelectValue placeholder="Select restaurant" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="bourbon-street">Bourbon Street</SelectItem>
-                <SelectItem value="other-place">Other Place</SelectItem>
+                {restaurants.map(r => (
+                    <SelectItem key={r.id} value={String(r.id)}>{r.restaurant_name}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
         </div>

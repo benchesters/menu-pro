@@ -5,17 +5,20 @@ import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { Header } from '@/components/layout/Header';
 import { cn } from '@/lib/utils';
+import { getRestaurants } from '@/lib/data';
 
 export const metadata: Metadata = {
   title: 'Menu Management',
   description: 'Edit your offerings by easily changing anything about your menu below',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const restaurants = await getRestaurants();
+
   return (
     <html lang="en" suppressHydrationWarning>
        <head>
@@ -27,7 +30,7 @@ export default function RootLayout({
         <SidebarProvider>
             <AppSidebar />
             <SidebarInset>
-                <Header />
+                <Header restaurants={restaurants} />
                 {children}
             </SidebarInset>
         </SidebarProvider>
