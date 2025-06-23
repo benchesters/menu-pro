@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -115,13 +116,15 @@ export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardPro
                 </div>
             </div>
             <div className="flex items-center gap-2 ml-4">
-                <EditableField
-                    initialValue={item.price}
-                    onSave={(value) => handleFieldSave('price', Number(value))}
-                    label="Price"
-                    inputType="number"
-                    textClassName="font-price font-semibold text-lg whitespace-nowrap w-24 text-right"
-                />
+                <div className="w-28 text-right">
+                    <EditableField
+                        initialValue={item.price}
+                        onSave={(value) => handleFieldSave('price', Number(value))}
+                        label="Price"
+                        inputType="number"
+                        textClassName="font-price font-semibold text-lg whitespace-nowrap w-full"
+                    />
+                </div>
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsDrawerOpen(true)}>
                     <Edit className="h-4 w-4" />
                 </Button>

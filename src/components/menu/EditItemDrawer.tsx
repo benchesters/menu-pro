@@ -3,6 +3,7 @@
 
 import { useState, useTransition, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
+import Image from 'next/image';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { updateItemAction, deleteItemAction } from '@/lib/actions';
@@ -71,6 +72,8 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
       imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
     },
   });
+
+  const imageUrl = form.watch('imageUrl');
 
   useEffect(() => {
     form.reset({
@@ -230,6 +233,17 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
                     )}
                 />
                 <p className="text-sm font-medium pt-2">Image</p>
+                <div className="w-full aspect-video rounded-md bg-muted flex items-center justify-center overflow-hidden">
+                    <Image
+                        src={imageUrl || 'https://placehold.co/600x400.png'}
+                        alt="Item image preview"
+                        width={600}
+                        height={338}
+                        className="object-cover w-full h-full"
+                        data-ai-hint="food meal"
+                        onError={(e) => { e.currentTarget.src = 'https://placehold.co/600x400.png'; }}
+                    />
+                </div>
                 <FormField
                     control={form.control}
                     name="imageUrl"
@@ -237,7 +251,7 @@ export function EditItemDrawer({ item, restaurantId, categories, isOpen, onOpenC
                         <FormItem>
                         <FormLabel>Image URL</FormLabel>
                         <FormControl>
-                            <Input placeholder="https://example.com/image.png" {...field} />
+                            <Input placeholder="https://example.com/image.png" {...field} value={field.value ?? ''} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>

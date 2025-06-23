@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition, useRef, useEffect } from 'react';
@@ -48,7 +49,8 @@ export function EditableField({
       return;
     }
     startTransition(async () => {
-      await onSave(value);
+      const valueToSave = inputType === 'number' ? parseFloat(String(value).replace(/[^0-9.]/g, '')) || 0 : value;
+      await onSave(valueToSave);
       setIsEditing(false);
     });
   };
@@ -77,10 +79,10 @@ export function EditableField({
           onChange={(e) => setValue(e.target.value)}
           onBlur={handleSave}
           onKeyDown={handleKeyDown}
-          type={inputType}
+          type={inputType === 'number' ? 'text' : inputType}
+          inputMode={inputType === 'number' ? 'decimal' : 'text'}
           aria-label={`Edit ${label}`}
-          className={cn(inputType === 'number' ? 'pr-16' : 'pr-16', textClassName, 'h-auto py-1')}
-          step={inputType === 'number' ? '0.01' : undefined}
+          className={cn('pr-16', textClassName, 'h-auto py-1')}
           disabled={isPending}
         />
         <div className="absolute top-1/2 right-1 -translate-y-1/2 flex items-center gap-0">
