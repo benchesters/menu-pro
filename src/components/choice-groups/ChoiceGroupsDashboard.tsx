@@ -136,12 +136,12 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
 
     return (
         <div>
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
                 <div>
                     <h1 className="text-2xl font-bold">Choice Groups Management</h1>
                     <p className="text-muted-foreground">Manage your topping and choice groups here.</p>
                 </div>
-                <Button onClick={handleAddGroupClick}>
+                <Button onClick={handleAddGroupClick} className="w-full md:w-auto">
                     <Plus className="mr-2 h-4 w-4" />
                     Add Group
                 </Button>

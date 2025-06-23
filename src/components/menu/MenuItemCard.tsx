@@ -115,11 +115,11 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
             ref={setNodeRef}
             style={style}
             className={cn(
-                "flex items-start p-4 group", 
+                "flex flex-col md:flex-row items-start md:items-center gap-y-2 gap-x-4 p-4 group",
                 isDragging && "opacity-50 z-50 shadow-lg bg-white"
             )}
         >
-            <div className="flex items-center gap-4 flex-1">
+            <div className="flex items-start gap-4 flex-1 w-full">
                 <button {...attributes} {...listeners} className="cursor-move p-2 -m-2 touch-none mt-1">
                     <GripVertical className="h-5 w-5 text-muted-foreground" />
                 </button>
@@ -177,34 +177,36 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
                     )}
                 </div>
             </div>
-            <div className="flex items-center gap-2 ml-4">
+            <div className="flex items-center justify-between w-full md:w-auto md:justify-end gap-2 pl-[52px] md:pl-0">
                 <div className="font-price font-semibold text-lg whitespace-nowrap text-right p-1">
                     {displayPrice}
                 </div>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsDrawerOpen(true)}>
-                    <Edit className="h-4 w-4" />
-                </Button>
-                <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive">
-                            <Trash2 className="h-4 w-4" />
-                        </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            This will move "{item.name}" to the trash. You can restore it later.
-                        </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className={buttonVariants({ variant: 'destructive' })}>
-                            {isDeleting ? 'Deleting...' : 'Delete'}
-                        </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
+                <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsDrawerOpen(true)}>
+                        <Edit className="h-4 w-4" />
+                    </Button>
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive">
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                This will move "{item.name}" to the trash. You can restore it later.
+                            </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className={buttonVariants({ variant: 'destructive' })}>
+                                {isDeleting ? 'Deleting...' : 'Delete'}
+                            </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </div>
             </div>
         </div>
         <ItemEditorDrawer

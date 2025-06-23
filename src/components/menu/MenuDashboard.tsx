@@ -73,35 +73,33 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     
     return (
         <>
-            <div className="hidden md:flex items-center justify-end mb-4">
-                <div className="flex items-center gap-4">
-                    <div className="relative w-full max-w-sm">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                            placeholder="Search menu items..." 
-                            className="pl-9 h-12 pr-9"
-                            value={inputValue}
-                            onChange={handleSearchChange}
-                        />
-                        {isPending && <Loader2 className="absolute right-10 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
-                        {inputValue && !isPending && (
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"
-                                onClick={clearSearch}
-                            >
-                                <X className="h-4 w-4" />
-                            </Button>
-                        )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                         <Button className="bg-green-600 hover:bg-green-700 text-white h-12">
-                            <Upload className="mr-2 h-4 w-4" />
-                            Import CSV
+            <div className="flex flex-col md:flex-row md:items-center md:justify-end gap-4 mb-4">
+                <div className="relative w-full md:max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        placeholder="Search menu items..." 
+                        className="pl-9 h-12 pr-9"
+                        value={inputValue}
+                        onChange={handleSearchChange}
+                    />
+                    {isPending && <Loader2 className="absolute right-10 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
+                    {inputValue && !isPending && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"
+                            onClick={clearSearch}
+                        >
+                            <X className="h-4 w-4" />
                         </Button>
-                        <ExportDialog sections={allSections} restaurantName={restaurantData.restaurant_name} />
-                    </div>
+                    )}
+                </div>
+                <div className="flex items-center gap-2 justify-end">
+                     <Button className="bg-green-600 hover:bg-green-700 text-white h-12">
+                        <Upload className="mr-2 h-4 w-4" />
+                        Import CSV
+                    </Button>
+                    <ExportDialog sections={allSections} restaurantName={restaurantData.restaurant_name} />
                 </div>
             </div>
 
