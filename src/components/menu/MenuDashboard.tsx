@@ -7,7 +7,7 @@ import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -29,33 +29,21 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
 
     const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
     const [searchQuery, setSearchQuery] = useState('');
-    const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
-
-    useEffect(() => {
-      const handler = setTimeout(() => {
-        setDebouncedSearchQuery(searchQuery);
-      }, 250); // wait 250ms after user stops typing
-
-      return () => {
-        clearTimeout(handler);
-      };
-    }, [searchQuery]);
-
 
     const allItems = useMemo(() => allSections.flatMap(s => s.products), [allSections]);
 
     const filteredItems = useMemo(() => {
-        if (!debouncedSearchQuery) return [];
-        const lowerCaseQuery = debouncedSearchQuery.toLowerCase();
+        if (!searchQuery) return [];
+        const lowerCaseQuery = searchQuery.toLowerCase();
         return allItems.filter(item =>
             item.name.toLowerCase().includes(lowerCaseQuery) ||
             item.name_th?.toLowerCase().includes(lowerCaseQuery) ||
             item.description.toLowerCase().includes(lowerCaseQuery) ||
             item.description_th?.toLowerCase().includes(lowerCaseQuery)
         );
-    }, [debouncedSearchQuery, allItems]);
+    }, [searchQuery, allItems]);
 
-    const isSearching = debouncedSearchQuery.length > 0;
+    const isSearching = searchQuery.length > 0;
     const activeSection = allSections.find(s => s.name === activeSectionName);
     const itemsToDisplay = isSearching ? filteredItems : (activeSection?.products || []);
 
@@ -88,10 +76,20 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input 
                         placeholder="Search menu items..." 
-                        className="pl-9 h-12"
+                        className="pl-9 h-12 pr-9"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
+                    {searchQuery && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"
+                            onClick={() => setSearchQuery('')}
+                        >
+                            <X className="h-4 w-4" />
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -121,7 +119,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         <div className="mt-4 flex justify-between items-center">
                             <div>
                                 {isSearching ? (
-                                    <h3 className="font-semibold">{`${filteredItems.length} results for "${debouncedSearchQuery}"`}</h3>
+                                    <h3 className="font-semibold">{`${filteredItems.length} results for "${searchQuery}"`}</h3>
                                 ) : (
                                     <>
                                         {(language === 'en' || language === 'both') && <h3 className="font-semibold">{activeSectionName}</h3>}
