@@ -40,12 +40,11 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
                 price: validatedFields.data.price,
             }
         ],
-        // Add other necessary fields for a product
     };
 
     const result = await db.collection('restaurants').updateOne(
-      { id: restaurantId, "menu.menu_categories.id": validatedFields.data.categoryId },
-      { $push: { "menu.menu_categories.$.products": newProduct } }
+      { id: restaurantId, "menu.foods.id": validatedFields.data.categoryId },
+      { $push: { "menu.foods.$.products": newProduct } }
     );
 
     if (result.modifiedCount === 0) {
@@ -61,8 +60,6 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
 }
 
 export async function updateItemAction(id: string, field: string, value: string | number) {
-    // This action is more complex with the new DB structure and needs more info
-    // (restaurantId, categoryId, itemId). It's disabled for now.
     return { error: 'Update functionality is not implemented for the new database yet.' };
 }
 
@@ -76,8 +73,8 @@ export async function deleteItemAction(restaurantId: number, categoryId: string,
         const db = mongo.db('Deegwa');
 
         const result = await db.collection('restaurants').updateOne(
-            { id: restaurantId, "menu.menu_categories.id": categoryId },
-            { $pull: { "menu.menu_categories.$.products": { id: productId } } }
+            { id: restaurantId, "menu.foods.id": categoryId },
+            { $pull: { "menu.foods.$.products": { id: productId } } }
         );
 
         if (result.modifiedCount === 0) {

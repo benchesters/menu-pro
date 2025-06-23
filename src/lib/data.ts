@@ -1,22 +1,19 @@
 import clientPromise from './mongodb';
-import type { Restaurant, MenuCategory, MenuItem } from './types';
+import type { Restaurant, MenuCategory, MenuItem, Product } from './types';
 
-// Helper to connect to the DB and get the collection
 async function getRestaurantsCollection() {
     const client = await clientPromise;
     const db = client.db("Deegwa");
-    return db.collection<Restaurant>('restaurants');
+    return db.collection('restaurants');
 }
 
-// Fetches a list of all restaurants for the dropdown
 export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    const restaurants = await restaurantsCollection.find({}, {
+    const restaurants = await restaurantsCollection.find({ id: 99999 }, {
       projection: { id: 1, restaurant_name: 1, _id: 0 }
-    }).sort({ restaurant_name: 1 }).toArray();
-    
-    // Ensure the result matches the expected type
+    }).sort({ restaurant_name: 1 }).limit(10).toArray();
+
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name }));
   } catch (error) {
     console.error('Failed to fetch restaurants:', error);
@@ -24,34 +21,44 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
   }
 }
 
-// Fetches all data for a single restaurant by its numeric ID
 export async function getRestaurantData(restaurantId: number): Promise<Restaurant | null> {
   try {
+    console.log("Fetching restaurant data for ID:", restaurantId, "Type:", typeof restaurantId);
     const restaurantsCollection = await getRestaurantsCollection();
+    
     const restaurant = await restaurantsCollection.findOne({ id: restaurantId });
+    console.log("Query result:", JSON.stringify(restaurant, null, 2));
 
     if (!restaurant) {
+      console.log("Restaurant not found in DB for ID:", restaurantId);
       return null;
     }
 
-    // Transform nested product data into flat MenuItem structure for easier use in components
-    const transformedMenuCategories = restaurant.menu.menu_categories.map(category => ({
-      ...category,
-      products: category.products.map(product => ({
-        id: product.id,
-        name: product.name,
-        description: product.description,
-        price: product.product_variations?.[0]?.price ?? 0,
-        category: category.name,
-        // Assuming file_path needs a base URL
-        imageUrl: product.file_path ? `https://images.deliveryhero.io/image/fd-th/${product.file_path}` : 'https://placehold.co/100x100.png',
-        restaurantId: restaurant.id,
-        categoryId: category.id,
-      }))
-    }));
+    // The raw data from the DB has menu categories under the 'foods' key.
+    const menuCategoriesSource: any[] = restaurant.menu?.foods || [];
 
+    // We transform the raw product data into the flat MenuItem structure our components expect.
+    const transformedMenuCategories = menuCategoriesSource.map((category: any) => {
+      const products: any[] = category.products || [];
+      return {
+        ...category,
+        products: products.map((product: any) => ({
+          id: product.id,
+          name: product.name,
+          description: product.description,
+          price: product.product_variations?.[0]?.price ?? 0,
+          category: category.name,
+          imageUrl: product.file_path ? `https://images.deliveryhero.io/image/fd-th/${product.file_path}` : 'https://placehold.co/100x100.png',
+          restaurantId: restaurant.id,
+          categoryId: category.id,
+        })),
+      };
+    });
+
+    // We return a Restaurant object where the menu data is under the `menu_categories` key,
+    // as this is what the rest of our application components expect.
     return {
-      ...restaurant,
+      ...(restaurant as unknown as Restaurant),
       menu: {
         menu_categories: transformedMenuCategories
       }
