@@ -22,8 +22,10 @@ export function Header({ restaurants }: HeaderProps) {
     const handleRestaurantChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
         params.set('restaurant_id', value);
-        // Reset section when changing restaurant
-        params.delete('section'); 
+        // Reset section when changing restaurant, if on the main page
+        if (pathname === '/') {
+            params.delete('section'); 
+        }
         router.push(`${pathname}?${params.toString()}`);
     }
 

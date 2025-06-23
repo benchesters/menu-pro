@@ -1,5 +1,6 @@
+
 import clientPromise from './mongodb';
-import type { Restaurant, MenuCategory, MenuItem, Product, ProductVariation } from './types';
+import type { Restaurant, MenuCategory, MenuItem, Product, ProductVariation, ToppingGroup } from './types';
 
 async function getRestaurantsCollection() {
     const client = await clientPromise;
@@ -33,9 +34,9 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
       return null;
     }
     
+    // Process Menu Items
     const menuCategories = new Map<string, MenuItem[]>();
     const sectionThMap = new Map<string, string>();
-
     const foods: Product[] = restaurantDoc.menu?.foods || [];
 
     for (const item of foods) {
@@ -84,7 +85,6 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
 
     const originalFoods = restaurantDoc.menu?.foods || [];
     const sectionsInOrder = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
-
     const visibilityMap = new Map(restaurantDoc.menu.menu_sections?.map((s: any) => [s.name, s.visible]) || []);
 
     const transformedMenuCategories: MenuCategory[] = sectionsInOrder
@@ -95,11 +95,31 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
               name: sectionName,
               name_th: sectionThMap.get(sectionName) || sectionName,
               products: products,
-              visible: visibilityMap.get(sectionName) ?? true, // Default to visible
+              visible: visibilityMap.get(sectionName) ?? true,
           };
       })
       .filter(category => category.products.length > 0);
 
+    // Process Toppings / Choice Groups
+    const rawToppings = restaurantDoc.menu?.toppings || {};
+    const transformedToppings: ToppingGroup[] = Object.values(rawToppings).map((group: any) => ({
+      id: group.id,
+      name: group.name || '',
+      name_th: group.name_th || '',
+      description: group.description || '',
+      description_th: group.description_th || '',
+      quantity_minimum: group.quantity_minimum || 0,
+      quantity_maximum: group.quantity_maximum || 1,
+      options: (group.options || []).map((opt: any) => ({
+        id: opt.id,
+        product_id: opt.product_id,
+        name: opt.name || '',
+        name_th: opt.name_th || '',
+        description: opt.description || '',
+        description_th: opt.description_th || '',
+        price: opt.price || 0,
+      })),
+    }));
 
     return {
       _id: restaurantDoc._id,
@@ -110,6 +130,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
       menu: {
         menu_categories: transformedMenuCategories,
         menu_sections: restaurantDoc.menu.menu_sections,
+        toppings: transformedToppings,
       }
     };
   } catch (error) {

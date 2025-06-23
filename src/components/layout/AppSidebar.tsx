@@ -1,4 +1,6 @@
+
 'use client';
+import { usePathname } from 'next/navigation';
 import {
   Sidebar,
   SidebarHeader,
@@ -16,9 +18,12 @@ import {
   MessageSquare,
   Clock,
   RefreshCcw,
+  Boxes,
 } from 'lucide-react';
 
 export function AppSidebar() {
+  const pathname = usePathname();
+
   return (
     <Sidebar>
       <SidebarHeader className="p-4">
@@ -47,9 +52,15 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton href="#" tooltip={{children: 'Menu Management', side:'right'}} isActive>
+            <SidebarMenuButton href="/" tooltip={{children: 'Menu Management', side:'right'}} isActive={pathname === '/'}>
               <Settings />
               Menu Management
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton href="/choice-groups" tooltip={{children: 'Choice Groups', side:'right'}} isActive={pathname.startsWith('/choice-groups')}>
+              <Boxes />
+              Choice Groups
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>

@@ -1,3 +1,4 @@
+
 import type { ObjectId } from "mongodb";
 
 // This is the shape the frontend components will use.
@@ -64,6 +65,27 @@ export interface MenuSection {
   };
 }
 
+export interface ToppingOption {
+  id: number;
+  product_id: number;
+  name: string;
+  name_th: string;
+  description: string;
+  description_th: string;
+  price: number;
+}
+
+export interface ToppingGroup {
+  id: number;
+  name: string;
+  name_th: string;
+  description: string;
+  description_th: string;
+  quantity_minimum: number;
+  quantity_maximum: number;
+  options: ToppingOption[];
+}
+
 export interface Restaurant {
     _id: ObjectId;
     id: number;
@@ -71,8 +93,8 @@ export interface Restaurant {
     restaurant_name_th: string;
     schedules: { opening_time: string; closing_time: string }[];
     menu: {
-        // This is the structure of the data AFTER transformation in getRestaurantData
         menu_categories: MenuCategory[];
-        menu_sections?: MenuSection[]; // For storing visibility
+        menu_sections?: MenuSection[];
+        toppings?: ToppingGroup[];
     };
 }
