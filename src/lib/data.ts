@@ -99,7 +99,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     const originalFoods = restaurantDoc.menu?.foods || [];
     const sectionsInOrder = [...new Map(originalFoods.filter(f => f && f.section).map((f: any) => [f.section, f])).keys()];
     const visibilityMap = new Map(
-      restaurantDoc.menu?.menu_sections
+      (restaurantDoc.menu?.menu_sections || [])
         ?.filter(Boolean) // Safely filter out null/undefined entries
         .map((s: any) => [s.name, s.visible]) || []
     );
@@ -169,7 +169,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       id: restaurantDoc.id,
       restaurant_name: restaurantDoc.restaurant_name || 'Unnamed Restaurant',
       restaurant_name_th: restaurantDoc.restaurant_name_th || '',
-      schedules: restaurantDoc.schedules,
+      schedules: restaurantDoc.schedules || [],
       menu: {
         menu_categories: transformedMenuCategories,
         menu_sections: transformedMenuSections,
