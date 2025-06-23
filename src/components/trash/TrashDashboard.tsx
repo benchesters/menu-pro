@@ -5,21 +5,23 @@ import { useState, useTransition } from 'react';
 import type { MenuItem, ToppingGroup } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, RefreshCcw, Trash, Utensils } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { restoreItemAction, restoreChoiceGroupAction } from '@/lib/actions';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface TrashDashboardProps {
   restaurantId: number;
-  deletedDishes: MenuItem[];
-  deletedChoiceGroups: ToppingGroup[];
+  deletedDishes?: MenuItem[];
+  deletedChoiceGroups?: ToppingGroup[];
+  isLoading?: boolean;
 }
 
-export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroups }: TrashDashboardProps) {
+export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroups, isLoading }: TrashDashboardProps) {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
 
@@ -44,6 +46,27 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
       }
     });
   };
+  
+  if (isLoading) {
+    return (
+        <div>
+            <div className="mb-4">
+                <h1 className="text-2xl font-bold">Trash</h1>
+                <p className="text-muted-foreground">Restore deleted dishes and choice groups here.</p>
+            </div>
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-10 w-[400px]" />
+                </CardHeader>
+                <CardContent className="p-6 space-y-4">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+  }
 
   return (
     <div>
@@ -56,11 +79,11 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
         <TabsList className="grid w-full grid-cols-2 md:w-[400px]">
           <TabsTrigger value="dishes">
             <Utensils className="mr-2 h-4 w-4" />
-            Dishes ({deletedDishes.length})
+            Dishes ({deletedDishes?.length ?? 0})
           </TabsTrigger>
           <TabsTrigger value="groups">
             <Trash className="mr-2 h-4 w-4" />
-            Choice Groups ({deletedChoiceGroups.length})
+            Choice Groups ({deletedChoiceGroups?.length ?? 0})
           </TabsTrigger>
         </TabsList>
         <TabsContent value="dishes">
@@ -76,8 +99,8 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {deletedDishes.length > 0 ? (
-                    deletedDishes.map((item) => (
+                  {(deletedDishes?.length ?? 0) > 0 ? (
+                    deletedDishes?.map((item) => (
                       <TableRow key={item.id}>
                         <TableCell>
                             <div className="font-medium">{item.name}</div>
@@ -122,8 +145,8 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {deletedChoiceGroups.length > 0 ? (
-                    deletedChoiceGroups.map((group) => (
+                  {(deletedChoiceGroups?.length ?? 0) > 0 ? (
+                    deletedChoiceGroups?.map((group) => (
                       <TableRow key={group.id}>
                         <TableCell>
                             <div className="font-medium">{group.name}</div>
