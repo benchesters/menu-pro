@@ -16,7 +16,7 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
       projection: { id: 1, restaurant_name: 1, _id: 0 }
     }).sort({ restaurant_name: 1 }).toArray();
 
-    return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name }));
+    return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
   } catch (error) {
     console.error('Failed to fetch restaurants:', error);
     return [];
@@ -48,7 +48,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         : allFoods.filter((food: any) => !food.deletedAt);
 
     for (const item of foods) {
-        if (!item || !item.section) {
+        if (!item || !item.section || item.id == null) {
           continue; 
         }
 
@@ -75,7 +75,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
 
         const menuItem: MenuItem = {
           id: String(item.id),
-          name: item.food_name,
+          name: item.food_name || '',
           name_th: item.food_name_th || '',
           description: item.description || '',
           description_th: item.description_th || '',
@@ -122,30 +122,34 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     const allToppings = Object.values(rawToppings);
     
     // Filter for valid, non-null group objects before processing
-    const validToppings = allToppings.filter(group => group && typeof group === 'object');
+    const validToppings = allToppings.filter((group): group is object => group && typeof group === 'object');
     
     const toppingsToProcess = options.includeDeleted
         ? validToppings.filter((group: any) => group.deletedAt)
         : validToppings.filter((group: any) => !group.deletedAt);
 
-    const transformedToppings: ToppingGroup[] = toppingsToProcess.map((group: any) => ({
-      id: group.id,
-      name: group.name || '',
-      name_th: group.name_th || '',
-      description: group.description || '',
-      description_th: group.description_th || '',
-      quantity_minimum: group.quantity_minimum || 0,
-      quantity_maximum: group.quantity_maximum || 1,
-      options: (group.options || []).map((opt: any) => ({
-        id: opt.id,
-        product_id: opt.product_id,
-        name: opt.name || '',
-        name_th: opt.name_th || '',
-        description: opt.description || '',
-        description_th: opt.description_th || '',
-        price: opt.price || 0,
-      })),
-      deletedAt: group.deletedAt?.toISOString(),
+    const transformedToppings: ToppingGroup[] = toppingsToProcess
+      .filter((group: any) => group.id != null)
+      .map((group: any) => ({
+        id: group.id,
+        name: group.name || '',
+        name_th: group.name_th || '',
+        description: group.description || '',
+        description_th: group.description_th || '',
+        quantity_minimum: group.quantity_minimum || 0,
+        quantity_maximum: group.quantity_maximum ?? 1,
+        options: (group.options || [])
+            .filter((opt: any) => opt.id != null)
+            .map((opt: any) => ({
+                id: opt.id,
+                product_id: opt.product_id || 0,
+                name: opt.name || '',
+                name_th: opt.name_th || '',
+                description: opt.description || '',
+                description_th: opt.description_th || '',
+                price: opt.price || 0,
+            })),
+        deletedAt: group.deletedAt?.toISOString(),
     }));
 
     const transformedMenuSections: MenuSection[] = (restaurantDoc.menu?.menu_sections || [])
@@ -163,8 +167,8 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     return {
       _id: restaurantDoc._id.toString(),
       id: restaurantDoc.id,
-      restaurant_name: restaurantDoc.restaurant_name,
-      restaurant_name_th: restaurantDoc.restaurant_name_th,
+      restaurant_name: restaurantDoc.restaurant_name || 'Unnamed Restaurant',
+      restaurant_name_th: restaurantDoc.restaurant_name_th || '',
       schedules: restaurantDoc.schedules,
       menu: {
         menu_categories: transformedMenuCategories,
