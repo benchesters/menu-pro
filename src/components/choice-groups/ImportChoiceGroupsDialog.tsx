@@ -2,14 +2,27 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Upload, Download, Loader2, FileCheck2, AlertCircle } from 'lucide-react';
+import { Upload, Download, Loader2, FileCheck2, AlertCircle, Trash2 } from 'lucide-react';
 import { parse, unparse } from 'papaparse';
 import { importChoiceGroupsAction } from '@/lib/actions';
 import { useRouter } from 'next/navigation';
+import { Separator } from '@/components/ui/separator';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface ImportChoiceGroupsDialogProps {
   restaurantId: number;
@@ -37,11 +50,15 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const router = useRouter();
+  const [wipeData, setWipeData] = useState(false);
+  const [showWipeConfirm, setShowWipeConfirm] = useState(false);
+
 
   const resetState = () => {
     setFile(null);
     setParsedData([]);
     setError(null);
+    setWipeData(false);
   }
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -115,16 +132,23 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
   };
 
   const handleImport = () => {
-    if (parsedData.length === 0) {
+    if (parsedData.length === 0 && !wipeData) {
         toast({ variant: 'destructive', title: 'No data to import' });
         return;
     }
     startTransition(async () => {
-        const result = await importChoiceGroupsAction(restaurantId, parsedData);
+        const result = await importChoiceGroupsAction(restaurantId, parsedData, wipeData);
         if (result?.error) {
             toast({ variant: 'destructive', title: 'Import failed', description: result.error });
         } else {
-            toast({ title: 'Import successful', description: `${result.count} new groups have been added.` });
+            let description = `${result.count ?? 0} new groups have been added.`;
+            if (result.wipedCount && result.wipedCount > 0) {
+                description = `Replaced ${result.wipedCount} existing groups with ${result.count ?? 0} from your file.`
+            } else if (result.wipedCount && result.wipedCount > 0 && (result.count ?? 0) === 0) {
+                description = `Wiped ${result.wipedCount} existing groups. No new groups were imported.`
+            }
+
+            toast({ title: 'Import successful', description });
             setIsOpen(false);
             router.refresh();
         }
@@ -170,9 +194,18 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
     document.body.removeChild(link);
   }
 
+  const handleWipeToggle = (checked: boolean) => {
+    if (checked) {
+        setShowWipeConfirm(true);
+    } else {
+        setWipeData(false);
+    }
+  }
+
   const totalOptions = parsedData.reduce((acc, group) => acc + group.options.length, 0);
 
   return (
+    <>
     <Dialog open={isOpen} onOpenChange={(open) => {
         if(!open) resetState();
         setIsOpen(open);
@@ -187,13 +220,33 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
         <DialogHeader>
           <DialogTitle>Import Choice Groups from CSV</DialogTitle>
           <DialogDescription>
-            Upload a CSV file to add new choice groups in bulk. Any groups with names that already exist will be skipped.
+            Upload a CSV file to add or replace choice groups. By default, groups with names that already exist will be skipped.
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
             <div className="space-y-2">
                 <label htmlFor="csv-upload" className="text-sm font-medium">CSV File</label>
                 <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileChange} />
+            </div>
+
+            <Separator />
+            
+            <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
+                <div className="flex flex-col space-y-1">
+                    <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">
+                        Wipe and Replace
+                    </Label>
+                    <p className="text-sm text-yellow-800/80">
+                        Delete all current groups and replace them with the uploaded file.
+                    </p>
+                </div>
+                <Switch
+                    id="wipe-data-switch"
+                    checked={wipeData}
+                    onCheckedChange={handleWipeToggle}
+                    className="flex-shrink-0"
+                    aria-label="Wipe and replace all existing choice groups"
+                />
             </div>
 
             {error && (
@@ -203,10 +256,14 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
                 </div>
             )}
 
-            {file && !error && parsedData.length > 0 && (
-                <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-center gap-2">
-                    <FileCheck2 className="h-4 w-4" />
-                    <span>File processed successfully. Found <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong> to import.</span>
+            {file && !error && (parsedData.length > 0 || wipeData) && (
+                <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
+                    <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                    { wipeData ? (
+                        <span>Ready to <strong>replace all existing groups</strong> with <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong> from the file.</span>
+                    ) : (
+                        <span>File processed successfully. Found <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong> to import.</span>
+                    )}
                 </div>
             )}
         </div>
@@ -217,13 +274,47 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
             </Button>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
-              <Button onClick={handleImport} disabled={isPending || parsedData.length === 0 || !!error}>
+              <Button onClick={handleImport} disabled={isPending || (parsedData.length === 0 && !wipeData) || !!error}>
                 {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Import
+                {wipeData ? 'Wipe & Import' : 'Import'}
               </Button>
             </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <AlertDialog open={showWipeConfirm} onOpenChange={setShowWipeConfirm}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <div className="flex items-center space-x-2">
+                    <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center flex-shrink-0">
+                        <Trash2 className="w-6 h-6 text-destructive" />
+                    </div>
+                    <div className="flex-1">
+                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                        <AlertDialogDescription className="pt-1">
+                            This will move all your existing choice groups to the trash. They can be restored individually. Are you sure you want to proceed?
+                        </AlertDialogDescription>
+                    </div>
+                </div>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => {
+                    setShowWipeConfirm(false);
+                    setWipeData(false);
+                }}>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                    className={buttonVariants({ variant: "destructive" })}
+                    onClick={() => {
+                        setWipeData(true);
+                        setShowWipeConfirm(false);
+                    }}
+                >
+                    Yes, Wipe and Replace
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

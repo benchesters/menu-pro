@@ -607,7 +607,7 @@ const ChoiceGroupImportSchema = z.object({
     })),
 });
 
-export async function importChoiceGroupsAction(restaurantId: number, data: z.infer<typeof ChoiceGroupImportSchema>[]) {
+export async function importChoiceGroupsAction(restaurantId: number, data: z.infer<typeof ChoiceGroupImportSchema>[], wipeData: boolean) {
     const validatedFields = z.array(ChoiceGroupImportSchema).safeParse(data);
     if (!validatedFields.success) {
         return { error: 'Invalid data format received by server.' };
@@ -623,17 +623,33 @@ export async function importChoiceGroupsAction(restaurantId: number, data: z.inf
         }
 
         const existingToppings = restaurant.menu.toppings || {};
-        const existingGroupNames = new Set(Object.values(existingToppings).map((g: any) => g.name));
+        const updatePayload: { [key: string]: any } = {};
+        let wipedCount = 0;
 
-        const newGroupsData = validatedFields.data.filter(group => !existingGroupNames.has(group.group_name));
-
-        if (newGroupsData.length === 0) {
-            return { error: 'No new groups to import. All group names in the file already exist or the file is empty.' };
+        if (wipeData) {
+            const now = new Date().toISOString();
+            for (const groupId in existingToppings) {
+                if (Object.prototype.hasOwnProperty.call(existingToppings, groupId)) {
+                    const group = existingToppings[groupId];
+                    if (group && !group.deletedAt) {
+                        updatePayload[`menu.toppings.${groupId}.deletedAt`] = now;
+                        wipedCount++;
+                    }
+                }
+            }
         }
 
-        const updates: { [key: string]: any } = {};
+        const existingGroupNames = new Set(Object.values(existingToppings).map((g: any) => g.name));
 
-        for (const group of newGroupsData) {
+        const groupsToImport = wipeData 
+            ? validatedFields.data
+            : validatedFields.data.filter(group => !existingGroupNames.has(group.group_name));
+
+        if (groupsToImport.length === 0 && !wipeData) {
+             return { error: 'No new groups to import. All group names in the file already exist or the file is empty.' };
+        }
+        
+        for (const group of groupsToImport) {
             const groupId = Math.floor(100000 + Math.random() * 900000);
             
             const newOptions = group.options.map(opt => ({
@@ -657,18 +673,19 @@ export async function importChoiceGroupsAction(restaurantId: number, data: z.inf
                 options: newOptions,
             };
 
-            updates[`menu.toppings.${groupId}`] = newGroupPayload;
+            updatePayload[`menu.toppings.${groupId}`] = newGroupPayload;
         }
 
-        if (Object.keys(updates).length > 0) {
+        if (Object.keys(updatePayload).length > 0) {
             await db.collection('restaurants').updateOne(
                 { id: restaurantId },
-                { $set: updates }
+                { $set: updatePayload }
             );
         }
         
         revalidatePath('/choice-groups');
-        return { success: true, count: newGroupsData.length };
+        revalidatePath('/trash');
+        return { success: true, count: groupsToImport.length, wipedCount };
 
     } catch (e) {
         console.error(e);
