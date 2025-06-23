@@ -116,9 +116,13 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     // Process Toppings / Choice Groups
     const rawToppings = restaurantDoc.menu?.toppings || {};
     const allToppings = Object.values(rawToppings);
+    
+    // Filter for valid, non-null group objects before processing
+    const validToppings = allToppings.filter(group => group && typeof group === 'object');
+    
     const toppingsToProcess = options.includeDeleted
-        ? allToppings.filter((group: any) => group.deletedAt)
-        : allToppings.filter((group: any) => !group.deletedAt);
+        ? validToppings.filter((group: any) => group.deletedAt)
+        : validToppings.filter((group: any) => !group.deletedAt);
 
     const transformedToppings: ToppingGroup[] = toppingsToProcess.map((group: any) => ({
       id: group.id,
