@@ -8,7 +8,8 @@ export interface MenuItem {
   name_th: string;
   description: string;
   description_th: string;
-  price: number;
+  price: number; // Kept for display/export of first variation, variations is source of truth
+  variations: ProductVariation[];
   category: string; // The category name (e.g., "Pizzas")
   imageUrl: string;
   restaurantId: number;
@@ -17,6 +18,7 @@ export interface MenuItem {
 
 export interface ProductVariation {
     id: number;
+    name: string;
     code: string;
     remote_code: string;
     container_price: number;

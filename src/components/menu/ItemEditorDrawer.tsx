@@ -1,8 +1,7 @@
-
 'use client';
 
 import { useState, useTransition, useEffect, useRef } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import Image from 'next/image';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -35,15 +34,21 @@ import {
 } from "@/components/ui/select";
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { Loader2, Trash2, UploadCloud } from 'lucide-react';
+import { Loader2, Trash2, UploadCloud, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+const VariationSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().min(1, 'Variation name cannot be empty.'),
+  price: z.coerce.number().min(0, 'Price must be a positive number.'),
+});
 
 const ItemEditorSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters.'),
   name_th: z.string().optional(),
   description: z.string().min(3, 'Description must be at least 3 characters.'),
   description_th: z.string().optional(),
-  price: z.coerce.number().positive('Price must be a positive number.'),
+  variations: z.array(VariationSchema).min(1, 'At least one variation is required.'),
   categoryId: z.string().min(1, 'Category is required.'),
   imageUrl: z.string().optional().or(z.literal('')),
 });
@@ -74,7 +79,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
       name_th: item.name_th,
       description: item.description,
       description_th: item.description_th,
-      price: item.price,
+      variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
       categoryId: item.categoryId,
       imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
     } : {
@@ -82,10 +87,15 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
       name_th: '',
       description: '',
       description_th: '',
-      price: 0,
+      variations: [{ name: 'Regular', price: 0 }],
       categoryId: categories[0]?.id || '',
       imageUrl: '',
     },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "variations"
   });
 
   const imageUrl = form.watch('imageUrl');
@@ -97,7 +107,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
             name_th: item.name_th,
             description: item.description,
             description_th: item.description_th,
-            price: item.price,
+            variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
             categoryId: item.categoryId,
             imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
         } : {
@@ -105,7 +115,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
             name_th: '',
             description: '',
             description_th: '',
-            price: 0,
+            variations: [{ name: 'Regular', price: 0 }],
             categoryId: categories[0]?.id || '',
             imageUrl: '',
         });
@@ -120,7 +130,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
             name_th: item.name_th,
             description: item.description,
             description_th: item.description_th,
-            price: item.price,
+            variations: item.variations.map(v => ({id: v.id, name: v.name, price: v.price})),
             categoryId: item.categoryId,
             imageUrl: item.imageUrl,
         };
@@ -178,13 +188,14 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
                     name_th: item.name_th,
                     description: item.description,
                     description_th: item.description_th,
-                    price: item.price,
+                    variations: item.variations.map(v => ({name: v.name, price: v.price})),
                     categoryId: item.categoryId,
                     imageUrl: item.imageUrl,
                 };
                 setUndoAction({
                     description: `Deleted item "${item.name}"`,
                     execute: async () => {
+                        // @ts-ignore
                         await createItemAction(item.restaurantId, itemToRecreate, parseInt(item.id));
                     }
                 });
@@ -315,25 +326,66 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
                     )}
                     />
                 
-                <p className="text-sm font-medium pt-2">Pricing</p>
-                <FormField
-                    control={form.control}
-                    name="price"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Price *</FormLabel>
-                        <FormControl>
-                             <div className="relative">
-                                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>
-                                <Input type="number" step="0.01" className="pl-8" {...field} />
+                <p className="text-sm font-medium pt-2">Variations *</p>
+                 <div className="space-y-4">
+                    {fields.map((field, index) => (
+                        <div key={field.id} className="flex items-end gap-2 p-3 border rounded-md relative bg-muted/50">
+                            <div className="grid gap-2 flex-1">
+                                <FormField
+                                    control={form.control}
+                                    name={`variations.${index}.name`}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-xs">Variation Name</FormLabel>
+                                            <FormControl><Input {...field} placeholder="e.g. Regular, Large" /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name={`variations.${index}.price`}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-xs">Price</FormLabel>
+                                            <FormControl>
+                                                <div className="relative">
+                                                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>
+                                                    <Input type="number" step="0.01" className="pl-8" {...field} />
+                                                </div>
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
                             </div>
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-destructive hover:text-destructive"
+                                onClick={() => remove(index)}
+                                disabled={fields.length <= 1}
+                            >
+                                <Trash2 className="h-4 w-4" />
+                                <span className="sr-only">Remove Variation</span>
+                            </Button>
+                        </div>
+                    ))}
+                    <FormMessage>{form.formState.errors.variations?.root?.message}</FormMessage>
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => append({ name: '', price: 0 })}
+                >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add Variation
+                </Button>
+
+
                 <p className="text-sm font-medium pt-2">Image</p>
-                
                 <FormItem>
                     <FormControl>
                         <label

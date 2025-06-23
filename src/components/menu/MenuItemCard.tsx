@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from 'next/image';
@@ -54,8 +53,8 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
         transition,
     };
     
-    const handleFieldSave = async (field: keyof MenuItem, value: string | number) => {
-        const oldValue = item[field];
+    const handleFieldSave = async (field: keyof Omit<MenuItem, 'price' | 'variations'>, value: string | number) => {
+        const oldValue = item[field as keyof typeof item];
         if (value === oldValue) return;
 
         const result = await updateItemAction(item.id, restaurantId, { [field]: value });
@@ -63,7 +62,7 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
             toast({ variant: 'destructive', title: 'Error', description: result.error });
         } else {
             setUndoAction({
-                description: `Updated ${field} for "${item.name}"`,
+                description: `Updated ${String(field)} for "${item.name}"`,
                 execute: async () => {
                     await updateItemAction(item.id, restaurantId, { [field]: oldValue });
                 }
@@ -86,13 +85,14 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
                     name_th: item.name_th,
                     description: item.description,
                     description_th: item.description_th,
-                    price: item.price,
+                    variations: item.variations.map(v => ({name: v.name, price: v.price})),
                     categoryId: item.categoryId,
                     imageUrl: item.imageUrl,
                 };
                 setUndoAction({
                     description: `Deleted item "${item.name}"`,
                     execute: async () => {
+                        // @ts-ignore
                         await createItemAction(item.restaurantId, itemToRecreate, parseInt(item.id));
                     }
                 });
@@ -102,6 +102,15 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
 
     const showEn = language === 'en' || language === 'both';
     const showTh = language === 'th' || language === 'both';
+
+    const prices = item.variations.map(v => v.price);
+    const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+    const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
+    const displayPrice = prices.length === 0 
+        ? '' 
+        : minPrice === maxPrice 
+        ? `฿${minPrice.toFixed(2)}` 
+        : `฿${minPrice.toFixed(2)} - ฿${maxPrice.toFixed(2)}`;
 
   return (
     <>
@@ -163,14 +172,8 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
                 </div>
             </div>
             <div className="flex items-center gap-2 ml-4">
-                <div className="w-28 text-right">
-                    <EditableField
-                        initialValue={item.price}
-                        onSave={(value) => handleFieldSave('price', Number(value))}
-                        label="Price"
-                        inputType="number"
-                        textClassName="font-price font-semibold text-lg whitespace-nowrap w-full"
-                    />
+                <div className="font-price font-semibold text-lg whitespace-nowrap text-right w-36 p-1">
+                    {displayPrice}
                 </div>
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsDrawerOpen(true)}>
                     <Edit className="h-4 w-4" />

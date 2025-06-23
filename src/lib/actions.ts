@@ -5,26 +5,23 @@ import { z } from 'zod';
 import clientPromise from './mongodb';
 import { ObjectId } from 'mongodb';
 
+const VariationSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().min(1, 'Variation name cannot be empty.'),
+  price: z.coerce.number().min(0, 'Price cannot be negative.'),
+});
+
 const ItemSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters.'),
   name_th: z.string().optional(),
   description: z.string().min(3, 'Description must be at least 3 characters.'),
   description_th: z.string().optional(),
-  price: z.coerce.number().positive('Price must be a positive number.'),
+  variations: z.array(VariationSchema).min(1, 'At least one variation is required.'),
   categoryId: z.string().min(1, 'Category is required.'),
   imageUrl: z.string().optional().or(z.literal('')),
 });
 
-const UpdateItemSchema = z.object({
-  name: z.string().min(3, 'Name must be at least 3 characters.').optional(),
-  name_th: z.string().optional(),
-  description: z.string().min(3, 'Description must be at least 3 characters.').optional(),
-  description_th: z.string().optional(),
-  price: z.coerce.number().positive('Price must be a positive number.').optional(),
-  categoryId: z.string().min(1, 'Category is required.').optional(),
-  imageUrl: z.string().optional().or(z.literal('')),
-});
-
+const UpdateItemSchema = ItemSchema.partial();
 
 export async function createItemAction(restaurantId: number, data: z.infer<typeof ItemSchema>, existingId?: number) {
   const validatedFields = ItemSchema.safeParse(data);
@@ -38,9 +35,24 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
   try {
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
-    const { name, name_th, description, description_th, price, categoryId, imageUrl } = validatedFields.data;
+    const { name, name_th, description, description_th, variations, categoryId, imageUrl } = validatedFields.data;
     
     const newProductId = existingId ?? Math.floor(Math.random() * 1000000000);
+
+    const newVariations = variations.map(v => ({
+        id: Math.floor(Math.random() * 1000000000),
+        name: v.name,
+        price: v.price,
+        price_before_discount: v.price,
+        code: new ObjectId().toString(),
+        remote_code: '',
+        container_price: 0,
+        topping_ids: [],
+        topping_properties: [],
+        unit_pricing: null,
+        total_price: 0,
+        dietary_attributes: {}
+    }));
 
     const newProduct = {
         id: newProductId,
@@ -50,22 +62,8 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
         description: description,
         food_image_filename: '',
         food_image_url: imageUrl || '',
-        variations: [
-            {
-                id: Math.floor(Math.random() * 1000000000),
-                price: price,
-                price_before_discount: price,
-                code: new ObjectId().toString(),
-                remote_code: '',
-                container_price: 0,
-                topping_ids: [],
-                topping_properties: [],
-                unit_pricing: null,
-                total_price: 0,
-                dietary_attributes: {}
-            }
-        ],
-        section_th: categoryId,
+        variations: newVariations,
+        section_th: categoryId, // Assuming this is correct
         food_name_th: name_th || '',
         description_th: description_th || '',
     };
@@ -80,7 +78,7 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
     }
 
     revalidatePath('/');
-    return { success: true, newId: newProductId };
+    return { success: true, newId: newProductId, newVariations: newVariations };
   } catch (error) {
     console.error(error);
     return { error: 'Failed to create item.' };
@@ -88,7 +86,7 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
 }
 
 export async function updateItemAction(itemId: string, restaurantId: number, data: z.infer<typeof UpdateItemSchema>) {
-  const validatedFields = UpdateItemSchema.partial().safeParse(data);
+  const validatedFields = UpdateItemSchema.safeParse(data);
 
   if (!validatedFields.success) {
     return {
@@ -104,7 +102,17 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
   try {
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
-    const { name, name_th, description, description_th, price, categoryId, imageUrl } = validatedFields.data;
+    
+    const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
+    if (!restaurant) {
+      throw new Error('Restaurant not found');
+    }
+    const foodItem = restaurant.menu.foods.find((f: any) => f.id === numericItemId);
+    if (!foodItem) {
+        throw new Error('Food item not found');
+    }
+
+    const { name, name_th, description, description_th, categoryId, imageUrl, variations } = validatedFields.data;
 
     const updateFields: { [key: string]: any } = {};
 
@@ -114,10 +122,34 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
     if (description_th !== undefined) updateFields['menu.foods.$.description_th'] = description_th;
     if (categoryId !== undefined) {
       updateFields['menu.foods.$.section'] = categoryId;
-      updateFields['menu.foods.$.section_th'] = categoryId; // Assuming section_th is same as categoryId
+      updateFields['menu.foods.$.section_th'] = categoryId;
     }
     if (imageUrl !== undefined) updateFields['menu.foods.$.food_image_url'] = imageUrl;
-    if (price !== undefined) updateFields['menu.foods.$.variations.0.price'] = price;
+
+    if (variations) {
+        const existingVariationsMap = new Map(foodItem.variations.map((v: any) => [v.id, v]));
+        const updatedVariations = variations.map(v => {
+            const existingVar = v.id ? existingVariationsMap.get(v.id) : undefined;
+            if (existingVar) {
+                return { ...existingVar, name: v.name, price: v.price };
+            }
+            return {
+                id: Math.floor(Math.random() * 1000000000),
+                name: v.name,
+                price: v.price,
+                price_before_discount: v.price,
+                code: new ObjectId().toString(),
+                remote_code: '',
+                container_price: 0,
+                topping_ids: [],
+                topping_properties: [],
+                unit_pricing: null,
+                total_price: 0,
+                dietary_attributes: {}
+            };
+        });
+        updateFields['menu.foods.$.variations'] = updatedVariations;
+    }
 
     if (Object.keys(updateFields).length === 0) {
         return { success: true, message: "No fields to update." };
@@ -131,10 +163,8 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
     );
 
     if (result.modifiedCount === 0) {
-        const itemExists = await db.collection('restaurants').findOne({ id: restaurantId, "menu.foods.id": numericItemId });
-        if (!itemExists) {
-          throw new Error('Could not find the item to update.');
-        }
+        // No modification might be ok if data is identical.
+        // Let's revalidate anyway to be safe.
     }
 
     revalidatePath('/');

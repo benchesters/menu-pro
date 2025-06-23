@@ -1,5 +1,5 @@
 import clientPromise from './mongodb';
-import type { Restaurant, MenuCategory, MenuItem, Product } from './types';
+import type { Restaurant, MenuCategory, MenuItem, Product, ProductVariation } from './types';
 
 async function getRestaurantsCollection() {
     const client = await clientPromise;
@@ -46,13 +46,29 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
         const sectionName = item.section;
         const sectionNameTh = item.section_th || sectionName;
         
+        const variations: ProductVariation[] = item.variations?.map((v: any) => ({
+            id: v.id,
+            name: v.name || '',
+            price: v.price ?? 0,
+            code: v.code || '',
+            remote_code: v.remote_code || '',
+            container_price: v.container_price ?? 0,
+            price_before_discount: v.price_before_discount ?? 0,
+            topping_ids: v.topping_ids || [],
+            topping_properties: v.topping_properties || [],
+            unit_pricing: v.unit_pricing || null,
+            total_price: v.total_price ?? 0,
+            dietary_attributes: v.dietary_attributes || {},
+        })) || [];
+
         const menuItem: MenuItem = {
           id: String(item.id),
           name: item.food_name,
           name_th: item.food_name_th || '',
           description: item.description || '',
           description_th: item.description_th || '',
-          price: item.variations?.[0]?.price ?? 0,
+          price: variations[0]?.price ?? 0,
+          variations: variations,
           category: sectionName,
           imageUrl: item.food_image_url ? item.food_image_url.replace('%s', '100') : 'https://placehold.co/100x100.png',
           restaurantId: restaurantDoc.id,
