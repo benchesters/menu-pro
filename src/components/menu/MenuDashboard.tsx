@@ -30,7 +30,6 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
 
     const [isPending, startTransition] = useTransition();
     const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
-    
     const [inputValue, setInputValue] = useState('');
     const [filterQuery, setFilterQuery] = useState('');
 
