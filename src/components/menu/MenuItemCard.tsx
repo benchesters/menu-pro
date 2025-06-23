@@ -52,7 +52,7 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
             <div className="flex-1">
                 <h4 className="font-semibold">{item.name}</h4>
                 <p className="text-sm text-muted-foreground line-clamp-1">{item.description}</p>
-                <p className="text-sm text-muted-foreground">คำอธิบายภาษาไทย</p>
+                <p className="text-sm text-muted-foreground">{item.description_th}</p>
             </div>
         </div>
         <div className="flex items-center gap-6 ml-4">

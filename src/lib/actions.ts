@@ -27,24 +27,33 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
     const db = mongo.db('Deegwa');
     const { name, description, price, categoryId, imageUrl } = validatedFields.data;
     
-    // The DB seems to use numeric IDs for products. Let's generate a large random one for now.
     const newProductId = Math.floor(Math.random() * 1000000000);
 
+    // Construct the new product using the correct schema
     const newProduct = {
-        _id: new ObjectId(),
         id: newProductId,
-        name: name,
+        food_name: name,
         description: description,
-        section: categoryId, // categoryId from form is the section name
-        file_path: imageUrl?.includes('deliveryhero.io') ? imageUrl.split('/').pop() : null,
-        product_variations: [
+        section: categoryId,
+        food_image_url: imageUrl || '',
+        variations: [
             {
-                _id: new ObjectId(),
-                id: new ObjectId().toString(),
-                name: "Regular",
+                id: Math.floor(Math.random() * 1000000000),
                 price: price,
+                price_before_discount: price,
+                code: new ObjectId().toString(),
+                remote_code: '',
+                container_price: 0,
+                topping_ids: [],
+                topping_properties: [],
+                unit_pricing: null,
+                total_price: 0,
+                dietary_attributes: {}
             }
         ],
+        section_th: categoryId,
+        food_name_th: name,
+        description_th: description,
     };
 
     const result = await db.collection('restaurants').updateOne(

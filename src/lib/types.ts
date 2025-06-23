@@ -6,6 +6,7 @@ export interface MenuItem {
   id: string;
   name: string;
   description: string;
+  description_th: string;
   price: number;
   category: string; // The category name (e.g., "Pizzas")
   imageUrl: string;
@@ -14,21 +15,19 @@ export interface MenuItem {
 }
 
 export interface ProductVariation {
-    _id: ObjectId;
-    id: string;
-    name: string;
+    id: number;
     price: number;
 }
 
-// Raw product structure from the database
+// Raw product structure from the database based on user-provided schema
 export interface Product {
-    _id: ObjectId;
     id: number;
-    name: string;
+    food_name: string;
     description: string;
     section: string;
-    file_path: string | null;
-    product_variations: ProductVariation[];
+    food_image_url: string;
+    variations: ProductVariation[];
+    description_th: string;
 }
 
 export interface MenuCategory {

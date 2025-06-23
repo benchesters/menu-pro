@@ -35,6 +35,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
     const menuCategories = new Map<string, MenuItem[]>();
 
     if (restaurantDoc.menu && Array.isArray(restaurantDoc.menu.foods)) {
+      // Use the correct Product type based on the new schema
       const allItems: Product[] = restaurantDoc.menu.foods;
 
       for (const item of allItems) {
@@ -46,11 +47,13 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
         
         const menuItem: MenuItem = {
           id: String(item.id),
-          name: item.name,
+          name: item.food_name,
           description: item.description || '',
-          price: item.product_variations?.[0]?.price ?? 0,
+          description_th: item.description_th || '',
+          price: item.variations?.[0]?.price ?? 0,
           category: sectionName,
-          imageUrl: item.file_path ? `https://images.deliveryhero.io/image/fd-th/${item.file_path}` : 'https://placehold.co/100x100.png',
+          // Use food_image_url and replace the placeholder
+          imageUrl: item.food_image_url ? item.food_image_url.replace('%s', '100') : 'https://placehold.co/100x100.png',
           restaurantId: restaurantDoc.id,
           categoryId: sectionName,
         };
@@ -66,7 +69,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
       id: name,
       name: name,
       products: products,
-    }));
+    })).sort((a, b) => a.name.localeCompare(b.name));
 
     return {
       _id: restaurantDoc._id,
