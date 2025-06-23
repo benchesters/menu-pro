@@ -246,6 +246,36 @@ export async function restoreItemAction(restaurantId: number, productId: string)
     }
 }
 
+export async function permanentlyDeleteItemAction(restaurantId: number, productId: string) {
+    if(!restaurantId || !productId) {
+        return { error: 'Invalid ID.' };
+    }
+    const numericProductId = parseInt(productId, 10);
+    if (isNaN(numericProductId)) {
+        return { error: 'Invalid product ID format.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $pull: { "menu.foods": { id: numericProductId } } }
+        );
+
+        if (result.modifiedCount === 0) {
+            console.warn(`Could not find item ${numericProductId} in restaurant ${restaurantId} to permanently delete.`);
+        }
+
+        revalidatePath('/');
+        revalidatePath('/trash');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to permanently delete item.' };
+    }
+}
+
 
 export async function updateMenuOrderAction(restaurantId: number, section: string, orderedIds: string[]) {
   try {
@@ -549,6 +579,28 @@ export async function restoreChoiceGroupAction(restaurantId: number, groupId: nu
     } catch (e) {
         console.error(e);
         return { error: 'Failed to restore choice group.' };
+    }
+}
+
+export async function permanentlyDeleteChoiceGroupAction(restaurantId: number, groupId: number) {
+    if (!groupId) {
+        return { error: 'Invalid Group ID.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $unset: { [`menu.toppings.${groupId}`]: "" } }
+        );
+
+        revalidatePath('/choice-groups');
+        revalidatePath('/trash');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to permanently delete choice group.' };
     }
 }
 

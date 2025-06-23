@@ -3,16 +3,31 @@
 
 import { useState, useTransition } from 'react';
 import type { MenuItem, ToppingGroup } from '@/lib/types';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Loader2, RefreshCcw, Trash, Utensils } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { restoreItemAction, restoreChoiceGroupAction } from '@/lib/actions';
+import {
+    restoreItemAction,
+    restoreChoiceGroupAction,
+    permanentlyDeleteItemAction,
+    permanentlyDeleteChoiceGroupAction
+} from '@/lib/actions';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface TrashDashboardProps {
   restaurantId: number;
@@ -23,6 +38,8 @@ interface TrashDashboardProps {
 
 export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroups, isLoading }: TrashDashboardProps) {
   const [isPending, startTransition] = useTransition();
+  const [isPermanentlyDeleting, startPermanentDeleteTransition] = useTransition();
+  const [itemToDelete, setItemToDelete] = useState<MenuItem | ToppingGroup | null>(null);
   const { toast } = useToast();
 
   const handleRestoreItem = (item: MenuItem) => {
@@ -47,6 +64,27 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
     });
   };
   
+  const handlePermanentDelete = () => {
+    if (!itemToDelete) return;
+
+    startPermanentDeleteTransition(async () => {
+        let result;
+        const itemName = itemToDelete.name;
+        if ('variations' in itemToDelete) { // It's a MenuItem
+            result = await permanentlyDeleteItemAction(restaurantId, itemToDelete.id);
+        } else { // It's a ToppingGroup
+            result = await permanentlyDeleteChoiceGroupAction(restaurantId, itemToDelete.id);
+        }
+
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Permanently Deleted', description: `Successfully deleted "${itemName}".` });
+        }
+        setItemToDelete(null);
+    });
+  };
+
   if (isLoading) {
     return (
         <div>
@@ -69,10 +107,10 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
   }
 
   return (
-    <div>
+    <>
       <div className="mb-4">
         <h1 className="text-2xl font-bold">Trash</h1>
-        <p className="text-muted-foreground">Restore deleted dishes and choice groups here.</p>
+        <p className="text-muted-foreground">Restore or permanently delete items here.</p>
       </div>
 
       <Tabs defaultValue="dishes">
@@ -95,7 +133,7 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                     <TableHead>Dish Name</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Deleted</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -112,10 +150,14 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                         <TableCell className="text-muted-foreground text-sm">
                           {item.deletedAt ? formatDistanceToNow(new Date(item.deletedAt), { addSuffix: true }) : 'N/A'}
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Button size="sm" onClick={() => handleRestoreItem(item)} disabled={isPending}>
-                            {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                        <TableCell className="text-right space-x-2">
+                          <Button size="sm" onClick={() => handleRestoreItem(item)} disabled={isPending || isPermanentlyDeleting}>
+                            <RefreshCcw className="mr-2 h-4 w-4" />
                             Restore
+                          </Button>
+                           <Button size="sm" variant="destructive" onClick={() => setItemToDelete(item)} disabled={isPending || isPermanentlyDeleting}>
+                            <Trash className="mr-2 h-4 w-4" />
+                            Delete
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -141,7 +183,7 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                     <TableHead>Group Name</TableHead>
                     <TableHead>Options</TableHead>
                     <TableHead>Deleted</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -158,10 +200,14 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                         <TableCell className="text-muted-foreground text-sm">
                           {group.deletedAt ? formatDistanceToNow(new Date(group.deletedAt), { addSuffix: true }) : 'N/A'}
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Button size="sm" onClick={() => handleRestoreGroup(group)} disabled={isPending}>
-                             {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                        <TableCell className="text-right space-x-2">
+                          <Button size="sm" onClick={() => handleRestoreGroup(group)} disabled={isPending || isPermanentlyDeleting}>
+                             <RefreshCcw className="mr-2 h-4 w-4" />
                             Restore
+                          </Button>
+                          <Button size="sm" variant="destructive" onClick={() => setItemToDelete(group)} disabled={isPending || isPermanentlyDeleting}>
+                            <Trash className="mr-2 h-4 w-4" />
+                            Delete
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -179,6 +225,29 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
           </Card>
         </TabsContent>
       </Tabs>
-    </div>
+
+      <AlertDialog open={!!itemToDelete} onOpenChange={(open) => !open && setItemToDelete(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This action cannot be undone. This will permanently delete the item "{itemToDelete?.name}".
+                    Are you sure you want to continue?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                    className={buttonVariants({ variant: 'destructive' })}
+                    onClick={handlePermanentDelete}
+                    disabled={isPermanentlyDeleting}
+                >
+                    {isPermanentlyDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Yes, Delete Permanently
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }
