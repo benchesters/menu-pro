@@ -31,7 +31,18 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
   try {
     const restaurantsCollection = await getRestaurantsCollection();
     
-    const restaurantDoc = await restaurantsCollection.findOne({ id: restaurantId });
+    const restaurantDoc = await restaurantsCollection.findOne({ id: restaurantId }, {
+        projection: {
+            _id: 1,
+            id: 1,
+            restaurant_name: 1,
+            restaurant_name_th: 1,
+            schedules: 1,
+            "menu.foods": 1,
+            "menu.toppings": 1,
+            "menu.menu_sections": 1,
+        }
+    });
 
     if (!restaurantDoc) {
       console.log("Restaurant not found in DB for ID:", restaurantId);
