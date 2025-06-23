@@ -2,36 +2,68 @@ import type { MenuItem } from './types';
 
 let menuItems: MenuItem[] = [
   {
+    id: 'promo-1',
+    name: 'Buy Beef Burgers Get Free Nashville Chicken Sandwich No Side Order',
+    description: 'Buy beef burgers get free pork burgers ( no side order )',
+    price: 280,
+    category: 'Buy1 Get 1 Promotion',
+    imageUrl: 'https://placehold.co/100x100.png',
+  },
+  {
+    id: 'promo-2',
+    name: 'Buy Smoke Bar B Q Ribs Full Rack No Side Order Get Free Garlic Wings No Side Order',
+    description: '1 serving',
+    price: 496.8,
+    category: 'Buy1 Get 1 Promotion',
+    imageUrl: 'https://placehold.co/100x100.png',
+  },
+  {
+    id: 'promo-3',
+    name: 'Buy Big Bourbon St. Pizza Get 1 Small Havaian Pizza',
+    description: 'Buy Big Bourbon St. Pizza Get 1 Small Havaian Pizza',
+    price: 407.2,
+    category: 'Buy1 Get 1 Promotion',
+    imageUrl: 'https://placehold.co/100x100.png',
+  },
+  {
+    id: 'promo-4',
+    name: 'Buy carrot cake get free pumpkin carrots cake.',
+    description: 'Buy carrot cake get free pumpkin carrots cake.',
+    price: 100,
+    category: 'Buy1 Get 1 Promotion',
+    imageUrl: 'https://placehold.co/100x100.png',
+  },
+  {
     id: '1',
     name: 'Margherita Pizza',
     description: 'Classic pizza with fresh mozzarella, tomatoes, and basil.',
     price: 12.99,
-    category: 'Entrees',
-    imageUrl: 'https://placehold.co/600x400.png',
+    category: 'Pizzas',
+    imageUrl: 'https://placehold.co/100x100.png',
   },
   {
     id: '2',
     name: 'Caesar Salad',
     description: 'Crisp romaine lettuce with Caesar dressing, croutons, and Parmesan cheese.',
     price: 8.50,
-    category: 'Appetizers',
-    imageUrl: 'https://placehold.co/600x400.png',
+    category: 'Salads',
+    imageUrl: 'https://placehold.co/100x100.png',
   },
   {
     id: '3',
     name: 'Spaghetti Carbonara',
     description: 'Pasta with eggs, cheese, pancetta, and black pepper.',
     price: 15.00,
-    category: 'Entrees',
-    imageUrl: 'https://placehold.co/600x400.png',
+    category: 'Classic Pastas',
+    imageUrl: 'https://placehold.co/100x100.png',
   },
-  {
+    {
     id: '4',
     name: 'Tiramisu',
     description: 'Coffee-flavoured Italian dessert.',
     price: 7.00,
     category: 'Desserts',
-    imageUrl: 'https://placehold.co/600x400.png',
+    imageUrl: 'https://placehold.co/100x100.png',
   },
   {
     id: '5',
@@ -39,7 +71,7 @@ let menuItems: MenuItem[] = [
     description: 'Grilled bread topped with garlic, olive oil, and tomato.',
     price: 6.50,
     category: 'Appetizers',
-    imageUrl: 'https://placehold.co/600x400.png',
+    imageUrl: 'https://placehold.co/100x100.png',
   },
   {
     id: '6',
@@ -47,7 +79,7 @@ let menuItems: MenuItem[] = [
     description: 'Freshly squeezed lemonade.',
     price: 3.50,
     category: 'Drinks',
-    imageUrl: 'https://placehold.co/600x400.png',
+    imageUrl: 'https://placehold.co/100x100.png',
   },
 ];
 
@@ -55,7 +87,7 @@ let menuItems: MenuItem[] = [
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export async function getMenuItems(): Promise<MenuItem[]> {
-  await delay(500);
+  await delay(200);
   return JSON.parse(JSON.stringify(menuItems));
 }
 
