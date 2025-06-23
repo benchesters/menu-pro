@@ -50,15 +50,16 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     }
     
     // Process Menu Items
-    const menuCategories = new Map<string, MenuItem[]>();
-    const sectionThMap = new Map<string, string>();
     const allFoods: Product[] = restaurantDoc.menu?.foods || [];
     
-    const foods = options.includeDeleted 
+    const foodsToProcess = options.includeDeleted 
         ? allFoods.filter((food: any) => food && food.deletedAt)
         : allFoods.filter((food: any) => food && !food.deletedAt);
 
-    for (const item of foods) {
+    const foodItemsBySection = new Map<string, MenuItem[]>();
+    const sectionThMap = new Map<string, string>();
+
+    for (const item of foodsToProcess) {
         if (!item || !item.section || item.id == null) {
           continue; 
         }
@@ -102,33 +103,32 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
           deletedAt: item.deletedAt ? new Date(item.deletedAt).toISOString() : undefined,
         };
         
-        if (!menuCategories.has(sectionName)) {
-          menuCategories.set(sectionName, []);
+        if (!foodItemsBySection.has(sectionName)) {
+          foodItemsBySection.set(sectionName, []);
           sectionThMap.set(sectionName, sectionNameTh);
         }
-        menuCategories.get(sectionName)!.push(menuItem);
+        foodItemsBySection.get(sectionName)!.push(menuItem);
     }
-
-    const originalFoods = (restaurantDoc.menu?.foods || []).filter((f:any) => f && f.section);
-    const sectionsInOrder = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
-    const visibilityMap = new Map(
-      (restaurantDoc.menu?.menu_sections || [])
-        ?.filter(Boolean)
-        .map((s: any) => [s.name, s.visible]) || []
-    );
-
-    const transformedMenuCategories: MenuCategory[] = sectionsInOrder
-      .map(sectionName => {
-          const products = menuCategories.get(sectionName) || [];
+    
+    // Use menu_sections as the source of truth for ordering and visibility.
+    const allDefinedSections = (restaurantDoc.menu?.menu_sections || []).filter(Boolean);
+    
+    const transformedMenuCategories: MenuCategory[] = allDefinedSections
+      .map((section: any) => {
+          const products = foodItemsBySection.get(section.name) || [];
+          if (products.length === 0 && !options.includeDeleted) {
+              return null;
+          }
           return {
-              id: sectionName,
-              name: sectionName,
-              name_th: sectionThMap.get(sectionName) || sectionName,
+              id: section.name,
+              name: section.name,
+              name_th: sectionThMap.get(section.name) || section.name,
               products: products,
-              visible: visibilityMap.get(sectionName) ?? true,
+              visible: section.visible ?? true,
           };
       })
-      .filter(category => category.products.length > 0 || options.includeDeleted);
+      .filter((cat): cat is MenuCategory => cat !== null);
+
 
     // Process Toppings / Choice Groups
     const rawToppings = restaurantDoc.menu?.toppings || {};
