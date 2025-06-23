@@ -200,7 +200,7 @@ export async function deleteItemAction(restaurantId: number, categoryId: string,
 
         const result = await db.collection('restaurants').updateOne(
             { id: restaurantId, "menu.foods.id": numericProductId },
-            { $set: { "menu.foods.$.deletedAt": new Date() } }
+            { $set: { "menu.foods.$.deletedAt": new Date().toISOString() } }
         );
 
         if (result.modifiedCount === 0) {
@@ -311,7 +311,7 @@ export async function updateSectionVisibilityAction(restaurantId: number, sectio
             setPayload['menu.menu_sections.$.hide_reason'] = {
                 reason,
                 notes: notes || '',
-                timestamp: new Date(),
+                timestamp: new Date().toISOString(),
             };
             updateOperation['$set'] = setPayload;
         } else if (visible) {
@@ -332,7 +332,7 @@ export async function updateSectionVisibilityAction(restaurantId: number, sectio
                 newSectionData.hide_reason = {
                     reason: reason,
                     notes: notes || '',
-                    timestamp: new Date(),
+                    timestamp: new Date().toISOString(),
                 };
             }
             await db.collection('restaurants').updateOne(
@@ -518,7 +518,7 @@ export async function deleteChoiceGroupAction(restaurantId: number, groupId: num
 
         await db.collection('restaurants').updateOne(
             { id: restaurantId },
-            { $set: { [`menu.toppings.${groupId}.deletedAt`]: new Date() } }
+            { $set: { [`menu.toppings.${groupId}.deletedAt`]: new Date().toISOString() } }
         );
 
         revalidatePath('/choice-groups');
