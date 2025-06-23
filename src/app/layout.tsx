@@ -1,3 +1,4 @@
+
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
@@ -33,6 +34,7 @@ export default function RootLayout({
                 <AppSidebar />
                 <SidebarInset>
                     <Header />
+                    {children}
                 </SidebarInset>
             </SidebarProvider>
             <Toaster />
