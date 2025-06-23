@@ -12,6 +12,7 @@ import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
 import { OpeningTimesEditorDialog } from './OpeningTimesEditorDialog';
+import { ImportDialog } from './ImportDialog';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
@@ -97,10 +98,10 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     )}
                 </div>
                 <div className="flex flex-col sm:flex-row items-center gap-2 justify-end">
-                     <Button className="bg-green-600 hover:bg-green-700 text-white h-12 w-full sm:w-auto">
-                        <Upload className="mr-2 h-4 w-4" />
-                        Import CSV
-                    </Button>
+                     <ImportDialog
+                        restaurantId={restaurantId}
+                        allCategories={allSections.map(s => s.name)}
+                    />
                     <ExportDialog sections={allSections} restaurantName={restaurantData.restaurant_name} />
                     <AddItemDialog 
                         restaurantId={restaurantId} 

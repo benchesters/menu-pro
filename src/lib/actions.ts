@@ -750,3 +750,98 @@ export async function importChoiceGroupsAction(
         return { error: 'An unexpected error occurred during import.' };
     }
 }
+
+const MenuItemImportSchema = z.object({
+    item_name: z.string().min(1),
+    item_name_th: z.string().optional(),
+    item_description: z.string().optional(),
+    item_description_th: z.string().optional(),
+    category: z.string().min(1),
+    image_url: z.string().optional(),
+    variations: z.array(z.object({
+        name: z.string().min(1),
+        price: z.number().min(0),
+    })).min(1),
+});
+
+export async function importMenuItemsAction(
+    restaurantId: number,
+    data: z.infer<typeof MenuItemImportSchema>[],
+) {
+    const validatedData = z.array(MenuItemImportSchema).safeParse(data);
+    if (!validatedData.success) {
+        return { error: 'Invalid data format passed to server action.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
+        if (!restaurant) return { error: 'Restaurant not found.' };
+
+        const existingFoods = restaurant.menu.foods || [];
+        let createdCount = 0;
+        let updatedCount = 0;
+
+        const newFoodList = [...existingFoods];
+
+        for (const item of validatedData.data) {
+            const newVariations = item.variations.map(v => ({
+                id: Math.floor(Math.random() * 1000000000),
+                name: v.name,
+                price: v.price,
+                price_before_discount: v.price,
+                code: new ObjectId().toString(),
+                remote_code: '',
+                container_price: 0,
+                topping_ids: [],
+                topping_properties: [],
+                unit_pricing: null,
+                total_price: 0,
+                dietary_attributes: {}
+            }));
+
+            const existingItemIndex = newFoodList.findIndex(f => f.food_name === item.item_name);
+
+            if (existingItemIndex !== -1) {
+                const existingItem = newFoodList[existingItemIndex];
+                existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
+                existingItem.description = item.item_description || existingItem.description;
+                existingItem.description_th = item.item_description_th || existingItem.description_th;
+                existingItem.section = item.category;
+                existingItem.section_th = item.category;
+                existingItem.food_image_url = item.image_url || existingItem.food_image_url;
+                existingItem.variations = newVariations;
+                updatedCount++;
+            } else {
+                const newItem = {
+                    id: Math.floor(Math.random() * 1000000000),
+                    restaurant_url: '',
+                    section: item.category,
+                    food_name: item.item_name,
+                    description: item.item_description || '',
+                    food_image_filename: '',
+                    food_image_url: item.image_url || '',
+                    variations: newVariations,
+                    section_th: item.category,
+                    food_name_th: item.item_name_th || '',
+                    description_th: item.item_description_th || '',
+                };
+                newFoodList.push(newItem);
+                createdCount++;
+            }
+        }
+        
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: { "menu.foods": newFoodList } }
+        );
+
+        revalidatePath('/');
+        return { success: true, created: createdCount, updated: updatedCount };
+
+    } catch (e) {
+        console.error(e);
+        return { error: 'An unexpected error occurred during menu import.' };
+    }
+}
