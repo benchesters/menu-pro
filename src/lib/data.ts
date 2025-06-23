@@ -118,24 +118,31 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             foodItemsBySection.get(sectionName)!.push(menuItem);
         }
         
-        const allDefinedSections = (restaurantDoc.menu?.menu_sections || []).filter(Boolean);
+        const definedSectionsMap = new Map(
+            (restaurantDoc.menu?.menu_sections || [])
+                .filter(Boolean)
+                .map((s: any) => [s.name, s])
+        );
+
+        const allSectionNames = new Set([
+            ...definedSectionsMap.keys(),
+            ...foodItemsBySection.keys()
+        ]);
         
-        const allCategories = allDefinedSections.map((section: any): MenuCategory => {
-            const products = foodItemsBySection.get(section.name) || [];
+        const allCategories = Array.from(allSectionNames).map((sectionName): MenuCategory => {
+            const definedSection = definedSectionsMap.get(sectionName);
+            const products = foodItemsBySection.get(sectionName) || [];
+            
             return {
-                id: section.name,
-                name: section.name,
-                name_th: section.name_th || section.name,
+                id: sectionName,
+                name: sectionName,
+                name_th: definedSection?.name_th || sectionName,
                 products: products,
-                visible: section.visible ?? true,
+                visible: definedSection ? (definedSection.visible ?? true) : true,
             };
         });
-
-        if (options.includeMenu) {
-            transformedMenuCategories = allCategories;
-        } else {
-            transformedMenuCategories = allCategories.filter(category => category.products.length > 0);
-        }
+        
+        transformedMenuCategories = allCategories;
     }
 
     let transformedToppings: ToppingGroup[] = [];
