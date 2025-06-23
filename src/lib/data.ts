@@ -86,7 +86,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
           restaurantId: restaurantDoc.id,
           categoryId: sectionName,
           topping_ids: uniqueToppingIds,
-          deletedAt: item.deletedAt,
+          deletedAt: item.deletedAt?.toISOString(),
         };
         
         if (!menuCategories.has(sectionName)) {
@@ -137,7 +137,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         description_th: opt.description_th || '',
         price: opt.price || 0,
       })),
-      deletedAt: group.deletedAt,
+      deletedAt: group.deletedAt?.toISOString(),
     }));
 
     return {
