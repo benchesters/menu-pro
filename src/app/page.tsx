@@ -28,9 +28,13 @@ export default async function ManagementPage({ searchParams }: { searchParams: {
     );
   }
 
+  // Definitively fix serialization errors by ensuring all passed props are plain objects.
+  const plainRestaurantData = JSON.parse(JSON.stringify(restaurantData));
+  const plainDeletedData = JSON.parse(JSON.stringify(deletedData));
+
   return (
     <div className="p-4 md:p-6 bg-white md:bg-transparent">
-      <ManagementDashboard restaurantData={restaurantData} deletedData={deletedData} />
+      <ManagementDashboard restaurantData={plainRestaurantData} deletedData={plainDeletedData} />
     </div>
   );
 }
