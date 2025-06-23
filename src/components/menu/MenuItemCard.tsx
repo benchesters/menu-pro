@@ -56,6 +56,31 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
         transition,
     };
     
+    const handlePriceSave = async (value: string | number) => {
+        if (item.variations.length !== 1) return;
+
+        const newPrice = Number(value);
+        const oldPrice = item.variations[0].price;
+
+        if (newPrice === oldPrice) return;
+
+        const originalVariations = item.variations.map(v => ({ ...v }));
+        const updatedVariations = [{ ...item.variations[0], price: newPrice }];
+        
+        const result = await updateItemAction(item.id, restaurantId, { variations: updatedVariations });
+        
+        if (result?.error) {
+            toast({ variant: 'destructive', title: 'Error updating price', description: result.error });
+        } else {
+            setUndoAction({
+                description: `Updated price for "${item.name}"`,
+                execute: async () => {
+                    await updateItemAction(item.id, restaurantId, { variations: originalVariations });
+                }
+            });
+        }
+    };
+
     const handleFieldSave = async (field: keyof Omit<MenuItem, 'price' | 'variations' | 'topping_ids'>, value: string | number) => {
         const oldValue = item[field as keyof typeof item];
         if (value === oldValue) return;
@@ -178,8 +203,19 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
                 </div>
             </div>
             <div className="flex items-center justify-between w-full md:w-auto md:justify-end gap-2 pl-16 md:pl-0">
-                <div className="font-price font-semibold text-lg whitespace-nowrap text-right p-1">
-                    {displayPrice}
+                <div className="font-price font-semibold text-lg whitespace-nowrap text-right w-40">
+                    {item.variations.length === 1 ? (
+                        <EditableField
+                            initialValue={item.variations[0].price}
+                            onSave={handlePriceSave}
+                            label="Item Price"
+                            inputType="number"
+                            isCurrency={true}
+                            textClassName="font-price font-semibold text-lg text-right"
+                        />
+                    ) : (
+                         <span className="p-1 inline-block">{displayPrice}</span>
+                    )}
                 </div>
                 <div className="flex items-center gap-2">
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsDrawerOpen(true)}>
