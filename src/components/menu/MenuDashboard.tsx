@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { Restaurant } from '@/lib/types';
 import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
@@ -29,21 +29,33 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
 
     const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
     const [searchQuery, setSearchQuery] = useState('');
+    const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
+
+    useEffect(() => {
+      const handler = setTimeout(() => {
+        setDebouncedSearchQuery(searchQuery);
+      }, 250); // wait 250ms after user stops typing
+
+      return () => {
+        clearTimeout(handler);
+      };
+    }, [searchQuery]);
+
 
     const allItems = useMemo(() => allSections.flatMap(s => s.products), [allSections]);
 
     const filteredItems = useMemo(() => {
-        if (!searchQuery) return [];
-        const lowerCaseQuery = searchQuery.toLowerCase();
+        if (!debouncedSearchQuery) return [];
+        const lowerCaseQuery = debouncedSearchQuery.toLowerCase();
         return allItems.filter(item =>
             item.name.toLowerCase().includes(lowerCaseQuery) ||
             item.name_th?.toLowerCase().includes(lowerCaseQuery) ||
             item.description.toLowerCase().includes(lowerCaseQuery) ||
             item.description_th?.toLowerCase().includes(lowerCaseQuery)
         );
-    }, [searchQuery, allItems]);
+    }, [debouncedSearchQuery, allItems]);
 
-    const isSearching = searchQuery.length > 0;
+    const isSearching = debouncedSearchQuery.length > 0;
     const activeSection = allSections.find(s => s.name === activeSectionName);
     const itemsToDisplay = isSearching ? filteredItems : (activeSection?.products || []);
 
@@ -109,7 +121,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         <div className="mt-4 flex justify-between items-center">
                             <div>
                                 {isSearching ? (
-                                    <h3 className="font-semibold">{`${filteredItems.length} results for "${searchQuery}"`}</h3>
+                                    <h3 className="font-semibold">{`${filteredItems.length} results for "${debouncedSearchQuery}"`}</h3>
                                 ) : (
                                     <>
                                         {(language === 'en' || language === 'both') && <h3 className="font-semibold">{activeSectionName}</h3>}
