@@ -100,8 +100,8 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
         });
     }
 
-    const displayName = (language === 'th' && item.name_th) ? item.name_th : item.name;
-    const displayDescription = (language === 'th' && item.description_th) ? item.description_th : item.description;
+    const showEn = language === 'en' || language === 'both';
+    const showTh = language === 'th' || language === 'both';
 
   return (
     <>
@@ -109,12 +109,12 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
             ref={setNodeRef}
             style={style}
             className={cn(
-                "flex items-center p-4 group", 
+                "flex items-start p-4 group", 
                 isDragging && "opacity-50 z-50 shadow-lg bg-white"
             )}
         >
             <div className="flex items-center gap-4 flex-1">
-                <button {...attributes} {...listeners} className="cursor-move p-2 -m-2 touch-none">
+                <button {...attributes} {...listeners} className="cursor-move p-2 -m-2 touch-none mt-1">
                     <GripVertical className="h-5 w-5 text-muted-foreground" />
                 </button>
                 <Image
@@ -122,23 +122,44 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
                     alt={item.name}
                     width={80}
                     height={80}
-                    className="rounded-md object-cover w-[80px] h-[80px]"
+                    className="rounded-md object-cover w-[80px] h-[80px] flex-shrink-0"
                     data-ai-hint="food meal"
                 />
                 <div className="flex-1 space-y-1">
-                    <EditableField
-                        initialValue={displayName}
-                        onSave={(value) => handleFieldSave(language === 'th' ? 'name_th' : 'name', value as string)}
-                        label="Item Name"
-                        textClassName="font-semibold text-base"
-                    />
-                    <EditableField
-                        initialValue={displayDescription}
-                        onSave={(value) => handleFieldSave(language === 'th' ? 'description_th' : 'description', value as string)}
-                        label="Item Description"
-                        as="textarea"
-                        textClassName="text-sm text-muted-foreground line-clamp-2"
-                    />
+                    {showEn && (
+                        <EditableField
+                            initialValue={item.name}
+                            onSave={(value) => handleFieldSave('name', value as string)}
+                            label={language === 'both' ? 'Item Name (EN)' : 'Item Name'}
+                            textClassName="font-semibold text-base"
+                        />
+                    )}
+                    {showTh && (
+                         <EditableField
+                            initialValue={item.name_th}
+                            onSave={(value) => handleFieldSave('name_th', value as string)}
+                            label={language === 'both' ? 'Item Name (TH)' : 'Item Name'}
+                            textClassName="font-semibold text-base"
+                        />
+                    )}
+                    {showEn && (
+                        <EditableField
+                            initialValue={item.description}
+                            onSave={(value) => handleFieldSave('description', value as string)}
+                            label={language === 'both' ? 'Item Description (EN)' : 'Item Description'}
+                            as="textarea"
+                            textClassName="text-sm text-muted-foreground line-clamp-2"
+                        />
+                    )}
+                    {showTh && (
+                        <EditableField
+                            initialValue={item.description_th}
+                            onSave={(value) => handleFieldSave('description_th', value as string)}
+                            label={language === 'both' ? 'Item Description (TH)' : 'Item Description'}
+                            as="textarea"
+                            textClassName="text-sm text-muted-foreground line-clamp-2"
+                        />
+                    )}
                 </div>
             </div>
             <div className="flex items-center gap-2 ml-4">

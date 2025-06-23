@@ -3,7 +3,7 @@
 
 import { createContext, useContext } from 'react';
 
-export type Language = 'en' | 'th';
+export type Language = 'en' | 'th' | 'both';
 
 export interface LanguageContextType {
   language: Language;

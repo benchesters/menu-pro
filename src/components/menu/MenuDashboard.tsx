@@ -74,13 +74,17 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     <div className="p-4 border-b">
                         <div className="flex justify-between items-start">
                             <div>
-                                <h2 className="text-lg font-semibold">{language === 'th' && restaurantData.restaurant_name_th ? restaurantData.restaurant_name_th : restaurantData.restaurant_name}</h2>
+                                {(language === 'en' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name}</h2>}
+                                {(language === 'th' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name_th}</h2>}
                                 <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold">EDIT HOURS</Button></p>
                             </div>
                             <AddItemDialog restaurantId={restaurantId} categories={allSections.map(s => ({id: s.id, name: s.name}))}/>
                         </div>
                         <div className="mt-4 flex justify-between items-center">
-                            <h3 className="font-semibold">{language === 'th' && activeSection?.name_th ? activeSection.name_th : activeSectionName}</h3>
+                            <div>
+                                {(language === 'en' || language === 'both') && <h3 className="font-semibold">{activeSectionName}</h3>}
+                                {(language === 'th' || language === 'both') && <h3 className="font-semibold">{activeSection?.name_th}</h3>}
+                            </div>
                             <Button variant="link" className="text-primary font-semibold">EDIT SECTION</Button>
                         </div>
                     </div>

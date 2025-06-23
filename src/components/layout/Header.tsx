@@ -1,3 +1,4 @@
+
 'use client';
 
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -55,6 +56,7 @@ export function Header({ restaurants }: HeaderProps) {
         <div className="flex items-center gap-2">
             <Button variant={language === 'en' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('en')}>EN</Button>
             <Button variant={language === 'th' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('th')} className={language === 'th' ? 'text-primary' : ''}>ไทย</Button>
+            <Button variant={language === 'both' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('both')}>Both</Button>
         </div>
         <Button className="bg-green-600 hover:bg-green-700 text-white">
           <Upload className="mr-2 h-4 w-4" />

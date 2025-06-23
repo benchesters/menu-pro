@@ -77,13 +77,17 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
                                 <div className="flex items-center gap-2">
                                     <Eye className="h-4 w-4 text-muted-foreground" />
                                     <div className="flex flex-col">
-                                        <span className="text-sm font-medium">{language === 'th' && section.name_th ? section.name_th : section.name} <span className="text-xs text-muted-foreground">({section.products.length})</span></span>
+                                        {(language === 'en' || language === 'both') && <span className="text-sm font-medium">{section.name}</span>}
+                                        {(language === 'th' || language === 'both') && <span className="text-sm font-medium">{section.name_th}</span>}
+                                    </div>
+                                    <span className="text-xs text-muted-foreground">({section.products.length})</span>
+                                </div>
+                                <div className='flex items-center gap-2'>
+                                    <div className="flex flex-col items-end">
                                         <span className={cn("text-xs font-bold", section.visible ? 'text-green-600' : 'text-red-600')}>
                                             {section.visible ? 'VISIBLE' : 'HIDDEN'}
                                         </span>
                                     </div>
-                                </div>
-                                <div className='flex items-center gap-2'>
                                     <Switch
                                         checked={section.visible}
                                         onCheckedChange={(checked) => onSwitchChange(section.name, checked)}
@@ -100,17 +104,19 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
                 <ul className="space-y-1">
                     {sections.map((section) => {
                         const isActive = activeSectionName === section.name;
-                        const displayName = language === 'th' && section.name_th ? section.name_th : section.name;
                         return (
                             <li key={section.id}>
                             <Button
                                     variant="ghost"
-                                    className={cn('w-full justify-start pl-2 font-normal h-10', isActive && 'bg-blue-100 text-primary hover:bg-blue-100')}
+                                    className={cn('w-full justify-start pl-2 font-normal h-auto py-2', isActive && 'bg-blue-100 text-primary hover:bg-blue-100')}
                                     onClick={() => onSectionSelect(section.name)}
                                 >
-                                    <span className={cn('h-2 w-2 rounded-full mr-3', section.visible ? 'bg-green-500' : 'bg-red-500')}></span>
-                                    <span className={cn('flex-1 text-left text-sm', !section.visible && 'line-through')}>{displayName}</span>
-                                    <span className="text-muted-foreground text-xs">{section.products.length}</span>
+                                    <span className={cn('h-2 w-2 rounded-full mr-3 self-center', section.visible ? 'bg-green-500' : 'bg-red-500')}></span>
+                                    <div className="flex-1 text-left">
+                                        {(language === 'en' || language === 'both') && <div className={cn('text-sm', !section.visible && 'line-through')}>{section.name}</div>}
+                                        {(language === 'th' || language === 'both') && <div className={cn('text-sm', !section.visible && 'line-through')}>{section.name_th}</div>}
+                                    </div>
+                                    <span className="text-muted-foreground text-xs self-center">{section.products.length}</span>
                                 </Button>
                             </li>
                         )
