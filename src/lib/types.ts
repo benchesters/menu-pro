@@ -1,5 +1,4 @@
 
-import type { ObjectId } from "mongodb";
 
 // This is the shape the frontend components will use.
 // It's transformed from the raw DB product data.
@@ -88,7 +87,7 @@ export interface ToppingGroup {
 }
 
 export interface Restaurant {
-    _id: ObjectId;
+    _id: string;
     id: number;
     restaurant_name: string;
     restaurant_name_th: string;

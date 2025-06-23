@@ -126,7 +126,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
     }));
 
     return {
-      _id: restaurantDoc._id,
+      _id: restaurantDoc._id.toString(),
       id: restaurantDoc.id,
       restaurant_name: restaurantDoc.restaurant_name,
       restaurant_name_th: restaurantDoc.restaurant_name_th,
