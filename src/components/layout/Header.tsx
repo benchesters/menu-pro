@@ -1,54 +1,65 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
-import { getRestaurantListAction } from '@/lib/actions';
 
-type RestaurantListItem = Pick<Restaurant, 'id' | 'restaurant_name'>;
+interface HeaderProps {
+    restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
+}
 
-export function Header() {
+export function Header({ restaurants }: HeaderProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const currentRestaurantId = searchParams.get('restaurant_id') || '99999';
     const { language, setLanguage } = useLanguage();
-    
-    const [restaurants, setRestaurants] = useState<RestaurantListItem[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-        getRestaurantListAction().then(data => {
-            if (data) {
-                setRestaurants(data);
-            }
-            setIsLoading(false);
-        });
-    }, []);
 
     const handleRestaurantChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
         params.set('restaurant_id', value);
+        if (pathname === '/') {
+            params.delete('section'); 
+        }
         router.push(`${pathname}?${params.toString()}`);
+    }
+
+    const handlePageChange = (value: string) => {
+        const params = new URLSearchParams(searchParams.toString());
+        router.push(`${value}?${params.toString()}`);
+    }
+
+    const getCurrentPage = () => {
+        if (pathname.startsWith('/choice-groups')) return '/choice-groups';
+        if (pathname.startsWith('/trash')) return '/trash';
+        return '/';
     }
 
   return (
     <header className="sticky top-0 z-10 hidden h-20 items-center gap-4 border-b bg-background px-4 md:px-6 md:flex">
       <div className="flex items-center gap-4 flex-1">
         <SidebarTrigger className="md:hidden" />
-        <h1 className="text-xl font-semibold tracking-tight">Menu Management</h1>
+        <Select value={getCurrentPage()} onValueChange={handlePageChange}>
+            <SelectTrigger className="w-[280px] h-12 text-lg font-semibold">
+                <SelectValue placeholder="Select an area" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="/">Menu Management</SelectItem>
+                <SelectItem value="/choice-groups">Choice Groups</SelectItem>
+                <SelectItem value="/trash">Trash</SelectItem>
+            </SelectContent>
+        </Select>
       </div>
       <div className="flex items-center gap-4 ml-auto">
         <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Restaurant</span>
-            <Select value={currentRestaurantId} onValueChange={handleRestaurantChange} disabled={isLoading}>
+            <Select value={currentRestaurantId} onValueChange={handleRestaurantChange}>
               <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder={isLoading ? "Loading..." : "Select restaurant"} />
+                <SelectValue placeholder="Select restaurant" />
               </SelectTrigger>
               <SelectContent>
                 {restaurants.map(r => (
