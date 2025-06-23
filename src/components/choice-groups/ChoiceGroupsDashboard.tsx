@@ -7,12 +7,23 @@ import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Plus, Edit, Search } from 'lucide-react';
+import { Plus, Edit, Search, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { EditableField } from '@/components/menu/EditableField';
-import { updateChoiceGroupAction, updateChoiceGroupOptionAction } from '@/lib/actions';
+import { updateChoiceGroupAction, updateChoiceGroupOptionAction, deleteChoiceGroupAction, saveChoiceGroupAction } from '@/lib/actions';
 import { ChoiceGroupEditorDrawer } from './ChoiceGroupEditorDrawer';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -90,6 +101,27 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         });
     };
 
+    const handleDeleteGroup = (groupToDelete: ToppingGroup) => {
+        startTransition(async () => {
+            const result = await deleteChoiceGroupAction(restaurantData.id, groupToDelete.id);
+            if (result?.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            } else {
+                toast({ title: 'Group deleted', description: `Successfully deleted "${groupToDelete.name}".` });
+                if (selectedGroup?.id === groupToDelete.id) {
+                    const nextGroup = choiceGroups.find(g => g.id !== groupToDelete.id);
+                    setSelectedGroup(nextGroup || null);
+                }
+                setUndoAction({
+                    description: `Deleted group "${groupToDelete.name}"`,
+                    execute: async () => {
+                        await saveChoiceGroupAction(restaurantData.id, groupToDelete);
+                    }
+                });
+            }
+        });
+    };
+
     const handleAddGroupClick = () => {
         setGroupToEdit(null);
         setIsDrawerOpen(true);
@@ -133,16 +165,41 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                 <li 
                                     key={group.id} 
                                     className={cn(
-                                        "p-2 rounded-md hover:bg-muted font-medium text-sm cursor-pointer flex items-center justify-between",
-                                        selectedGroup?.id === group.id && 'bg-blue-100 text-primary hover:bg-blue-100'
+                                        "p-2 rounded-md hover:bg-muted font-medium text-sm flex items-center justify-between group/item",
+                                        selectedGroup?.id === group.id && 'bg-blue-100 hover:bg-blue-100'
                                     )}
-                                    onClick={() => setSelectedGroup(group)}
                                 >
-                                    <div>
-                                        <span>{group.name}</span>
-                                        <span className="block text-muted-foreground font-normal">{group.name_th}</span>
+                                    <div
+                                        className="flex-1 cursor-pointer"
+                                        onClick={() => setSelectedGroup(group)}
+                                    >
+                                        <div className={cn(selectedGroup?.id === group.id && 'text-primary')}>
+                                            <span>{group.name}</span>
+                                            <span className="block text-muted-foreground font-normal">{group.name_th}</span>
+                                        </div>
                                     </div>
-                                    <span className="text-xs text-muted-foreground">({group.options.length})</span>
+                                    <span className="text-xs text-muted-foreground mr-2">({group.options.length})</span>
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover/item:opacity-100 focus:opacity-100">
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    This will permanently delete the choice group "{group.name}". This action can be undone.
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => handleDeleteGroup(group)} className={buttonVariants({ variant: 'destructive' })}>
+                                                    Delete
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                 </li>
                             ))}
                             {filteredChoiceGroups.length === 0 && (
