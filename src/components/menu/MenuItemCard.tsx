@@ -57,7 +57,7 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
         </div>
         <div className="flex items-center gap-6 ml-4">
              <div className="font-semibold text-lg whitespace-nowrap w-24 text-right">
-                ฿{item.price.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                ฿{item.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
              </div>
              <div className="flex items-center gap-1">
                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={handleDelete} disabled={isPending}>

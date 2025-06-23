@@ -1,5 +1,5 @@
 import clientPromise from './mongodb';
-import type { Restaurant, MenuCategory, MenuItem } from './types';
+import type { Restaurant, MenuCategory, MenuItem, Product } from './types';
 
 async function getRestaurantsCollection() {
     const client = await clientPromise;
@@ -25,21 +25,21 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
   try {
     const restaurantsCollection = await getRestaurantsCollection();
     
-    const restaurant = await restaurantsCollection.findOne({ id: restaurantId });
+    const restaurantDoc = await restaurantsCollection.findOne({ id: restaurantId });
 
-    if (!restaurant) {
+    if (!restaurantDoc) {
       console.log("Restaurant not found in DB for ID:", restaurantId);
       return null;
     }
 
     const menuCategories = new Map<string, MenuItem[]>();
 
-    if (restaurant.menu && Array.isArray(restaurant.menu.foods)) {
-      const allItems: any[] = restaurant.menu.foods;
+    if (restaurantDoc.menu && Array.isArray(restaurantDoc.menu.foods)) {
+      const allItems: Product[] = restaurantDoc.menu.foods;
 
       for (const item of allItems) {
         if (!item || !item.section) {
-          continue; // Skip items without a section
+          continue; 
         }
 
         const sectionName = item.section;
@@ -51,8 +51,8 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
           price: item.product_variations?.[0]?.price ?? 0,
           category: sectionName,
           imageUrl: item.file_path ? `https://images.deliveryhero.io/image/fd-th/${item.file_path}` : 'https://placehold.co/100x100.png',
-          restaurantId: restaurant.id,
-          categoryId: sectionName, // Using section name as category ID
+          restaurantId: restaurantDoc.id,
+          categoryId: sectionName,
         };
         
         if (!menuCategories.has(sectionName)) {
@@ -63,13 +63,17 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
     }
 
     const transformedMenuCategories: MenuCategory[] = Array.from(menuCategories.entries()).map(([name, products]) => ({
-      id: name, // Using section name as ID
+      id: name,
       name: name,
       products: products,
     }));
 
     return {
-      ...(restaurant as unknown as Restaurant),
+      _id: restaurantDoc._id,
+      id: restaurantDoc.id,
+      restaurant_name: restaurantDoc.restaurant_name,
+      restaurant_name_th: restaurantDoc.restaurant_name_th,
+      schedules: restaurantDoc.schedules,
       menu: {
         menu_categories: transformedMenuCategories
       }

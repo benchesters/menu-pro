@@ -13,6 +13,13 @@ export interface MenuItem {
   categoryId: string;
 }
 
+export interface ProductVariation {
+    _id: ObjectId;
+    id: string;
+    name: string;
+    price: number;
+}
+
 // Raw product structure from the database
 export interface Product {
     _id: ObjectId;
@@ -21,12 +28,7 @@ export interface Product {
     description: string;
     section: string;
     file_path: string | null;
-    product_variations: {
-        _id: ObjectId;
-        id: string;
-        name: string;
-        price: number;
-    }[];
+    product_variations: ProductVariation[];
 }
 
 export interface MenuCategory {
@@ -42,6 +44,7 @@ export interface Restaurant {
     restaurant_name_th: string;
     schedules: { opening_time: string; closing_time: string }[];
     menu: {
+        // This is the structure of the data AFTER transformation in getRestaurantData
         menu_categories: MenuCategory[];
     };
 }
