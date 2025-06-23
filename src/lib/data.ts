@@ -1,6 +1,6 @@
 
 import clientPromise from './mongodb';
-import type { Restaurant, MenuCategory, MenuItem, Product, ProductVariation, ToppingGroup } from './types';
+import type { Restaurant, MenuCategory, MenuItem, Product, ProductVariation, ToppingGroup, MenuSection } from './types';
 
 async function getRestaurantsCollection() {
     const client = await clientPromise;
@@ -144,6 +144,16 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       deletedAt: group.deletedAt?.toISOString(),
     }));
 
+    const transformedMenuSections: MenuSection[] = (restaurantDoc.menu?.menu_sections || []).map((s: any) => ({
+        ...s,
+        hide_reason: s.hide_reason
+          ? {
+              ...s.hide_reason,
+              timestamp: s.hide_reason.timestamp?.toISOString(),
+            }
+          : undefined,
+      }));
+
     return {
       _id: restaurantDoc._id.toString(),
       id: restaurantDoc.id,
@@ -152,7 +162,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       schedules: restaurantDoc.schedules,
       menu: {
         menu_categories: transformedMenuCategories,
-        menu_sections: restaurantDoc.menu?.menu_sections,
+        menu_sections: transformedMenuSections,
         toppings: transformedToppings,
       }
     };

@@ -2,6 +2,7 @@
 
 
 
+
 // This is the shape the frontend components will use.
 // It's transformed from the raw DB product data.
 export interface MenuItem {
@@ -65,7 +66,7 @@ export interface MenuSection {
   hide_reason?: {
     reason: string;
     notes?: string;
-    timestamp: Date;
+    timestamp: string;
   };
 }
 
