@@ -11,7 +11,7 @@ async function getRestaurantsCollection() {
 export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    // Only fetch the two specified restaurants
+    // Only fetch the two specified restaurants to prevent a slow query on a large database.
     const restaurants = await restaurantsCollection.find({ id: { $in: [99999, 398123] } }, {
       projection: { id: 1, restaurant_name: 1, _id: 0 }
     }).sort({ restaurant_name: 1 }).toArray();
@@ -56,7 +56,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         const sectionNameTh = item.section_th || sectionName;
         
         const variations: ProductVariation[] = (item.variations || [])
-            .filter(Boolean) // <-- IMPORTANT: Filter out null/undefined entries in the array
+            .filter(Boolean)
             .map((v: any) => ({
                 id: v.id,
                 name: v.name || '',
@@ -88,7 +88,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
           restaurantId: restaurantDoc.id,
           categoryId: sectionName,
           topping_ids: uniqueToppingIds,
-          deletedAt: item.deletedAt?.toISOString(),
+          deletedAt: item.deletedAt,
         };
         
         if (!menuCategories.has(sectionName)) {
@@ -102,7 +102,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     const sectionsInOrder = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
     const visibilityMap = new Map(
       (restaurantDoc.menu?.menu_sections || [])
-        ?.filter(Boolean) // Safely filter out null/undefined entries
+        ?.filter(Boolean)
         .map((s: any) => [s.name, s.visible]) || []
     );
 
@@ -117,13 +117,12 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
               visible: visibilityMap.get(sectionName) ?? true,
           };
       })
-      .filter(category => category.products.length > 0 || options.includeDeleted); // Keep section if we are just looking for deleted items, even if empty now
+      .filter(category => category.products.length > 0 || options.includeDeleted);
 
     // Process Toppings / Choice Groups
     const rawToppings = restaurantDoc.menu?.toppings || {};
     const allToppings = Object.values(rawToppings);
     
-    // Filter for valid, non-null group objects before processing
     const validToppings = allToppings.filter((group): group is object => group && typeof group === 'object' && group.id != null);
     
     const toppingsToProcess = options.includeDeleted
@@ -140,7 +139,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         quantity_minimum: group.quantity_minimum || 0,
         quantity_maximum: group.quantity_maximum ?? 1,
         options: (group.options || [])
-            .filter(Boolean) // <-- IMPORTANT: Filter out null/undefined entries
+            .filter(Boolean)
             .filter((opt: any) => opt.id != null)
             .map((opt: any) => ({
                 id: opt.id,
@@ -151,17 +150,17 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
                 description_th: opt.description_th || '',
                 price: opt.price || 0,
             })),
-        deletedAt: group.deletedAt?.toISOString(),
+        deletedAt: group.deletedAt,
     }));
 
     const transformedMenuSections: MenuSection[] = (restaurantDoc.menu?.menu_sections || [])
-      .filter(Boolean) // Safely filter out null/undefined entries
+      .filter(Boolean)
       .map((s: any) => ({
         ...s,
         hide_reason: s.hide_reason
           ? {
               ...s.hide_reason,
-              timestamp: s.hide_reason.timestamp?.toISOString(),
+              timestamp: s.hide_reason.timestamp,
             }
           : undefined,
       }));
