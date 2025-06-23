@@ -30,9 +30,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [isPending, startTransition] = useTransition();
     const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
     
-    // This state holds the value for the search input. It updates instantly.
     const [inputValue, setInputValue] = useState('');
-    // This state holds the query for filtering. It updates in a transition to avoid UI blocking.
     const [filterQuery, setFilterQuery] = useState('');
 
     const allItems = useMemo(() => allSections.flatMap(s => s.products), [allSections]);
@@ -61,8 +59,14 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     }
 
     const isSearching = filterQuery.length > 0;
-    const activeSection = allSections.find(s => s.name === activeSectionName);
-    const itemsToDisplay = isSearching ? filteredItems : (activeSection?.products || []);
+    
+    const activeSection = useMemo(() => {
+      return allSections.find(s => s.name === activeSectionName);
+    }, [allSections, activeSectionName]);
+
+    const itemsToDisplay = useMemo(() => {
+      return isSearching ? filteredItems : (activeSection?.products || []);
+    }, [isSearching, filteredItems, activeSection]);
 
     const firstSchedule = restaurantData.schedules[0];
     const scheduleTime = firstSchedule ? `${firstSchedule.opening_time} - ${firstSchedule.closing_time}` : 'Not available';

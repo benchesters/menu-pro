@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useTransition } from 'react';
+import { useState, useEffect, useTransition, memo } from 'react';
 import type { MenuItem, MenuCategory } from '@/lib/types';
 import { MenuItemCard } from './MenuItemCard';
 import {
@@ -29,7 +29,7 @@ interface MenuListProps {
   language: Language;
 }
 
-export function MenuList({ items, restaurantId, categories, language }: MenuListProps) {
+export const MenuList = memo(({ items, restaurantId, categories, language }: MenuListProps) => {
   const [activeItems, setActiveItems] = useState(items);
   const [, startTransition] = useTransition();
   const { toast } = useToast();
@@ -104,4 +104,6 @@ export function MenuList({ items, restaurantId, categories, language }: MenuList
       </SortableContext>
     </DndContext>
   );
-}
+});
+
+MenuList.displayName = 'MenuList';

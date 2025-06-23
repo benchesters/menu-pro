@@ -1,6 +1,6 @@
 
 'use client';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, memo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
@@ -21,7 +21,7 @@ interface SectionManagementProps {
     isSearching?: boolean;
 }
 
-export function SectionManagement({ sections, activeSectionName, onSectionSelect, restaurantId, language, isSearching = false }: SectionManagementProps) {
+export const SectionManagement = memo(({ sections, activeSectionName, onSectionSelect, restaurantId, language, isSearching = false }: SectionManagementProps) => {
     const [isVisibilityMode, setIsVisibilityMode] = useState(false);
     const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
@@ -135,4 +135,6 @@ export function SectionManagement({ sections, activeSectionName, onSectionSelect
             )}
         </div>
     )
-}
+});
+
+SectionManagement.displayName = 'SectionManagement';
