@@ -1,13 +1,17 @@
 
 'use client';
-import { useState } from 'react';
-import type { Restaurant, ToppingGroup } from '@/lib/types';
+import { useState, useTransition } from 'react';
+import type { Restaurant, ToppingGroup, ToppingOption } from '@/lib/types';
 import { useLanguage } from '@/hooks/use-language';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Plus } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { useUndo } from '@/hooks/use-undo';
+import { EditableField } from '@/components/menu/EditableField';
+import { updateChoiceGroupAction, updateChoiceGroupOptionAction } from '@/lib/actions';
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -17,9 +21,53 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const choiceGroups = restaurantData.menu.toppings || [];
     const { language } = useLanguage();
     const [selectedGroup, setSelectedGroup] = useState<ToppingGroup | null>(choiceGroups[0] || null);
+    const [, startTransition] = useTransition();
+    const { toast } = useToast();
+    const { setUndoAction } = useUndo();
 
     const showEn = language === 'en' || language === 'both';
     const showTh = language === 'th' || language === 'both';
+
+    const handleGroupSave = (field: keyof Omit<ToppingGroup, 'options' | 'id'>, value: string | number) => {
+        if (!selectedGroup) return;
+        
+        const oldGroupData = { ...selectedGroup };
+
+        startTransition(async () => {
+            const result = await updateChoiceGroupAction(restaurantData.id, selectedGroup.id, { [field]: value });
+            if (result?.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            } else {
+                setUndoAction({
+                    description: `Updated ${String(field)} for "${selectedGroup.name}"`,
+                    execute: async () => {
+                        await updateChoiceGroupAction(restaurantData.id, selectedGroup.id, { [field]: oldGroupData[field as keyof typeof oldGroupData] });
+                    }
+                });
+            }
+        });
+    };
+
+    const handleOptionSave = (optionId: number, field: keyof Omit<ToppingOption, 'id'>, value: string | number) => {
+        if (!selectedGroup) return;
+        
+        const oldOption = selectedGroup.options.find(o => o.id === optionId);
+        if (!oldOption) return;
+        
+        startTransition(async () => {
+            const result = await updateChoiceGroupOptionAction(restaurantData.id, selectedGroup.id, optionId, { [field]: value });
+            if (result?.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            } else {
+                setUndoAction({
+                    description: `Updated ${String(field)} for option in "${selectedGroup.name}"`,
+                    execute: async () => {
+                        await updateChoiceGroupOptionAction(restaurantData.id, selectedGroup.id, optionId, { [field]: oldOption[field as keyof typeof oldOption] });
+                    }
+                });
+            }
+        });
+    };
 
     return (
         <div>
@@ -61,17 +109,23 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                         <Card>
                             <CardHeader>
                                 <div className="flex justify-between items-start">
-                                    <div>
-                                        {showEn && <CardTitle>{selectedGroup.name}</CardTitle>}
-                                        {showTh && <CardTitle className={showEn ? 'mt-1' : ''}>{selectedGroup.name_th}</CardTitle>}
-                                        {showEn && <CardDescription className="mt-1">{selectedGroup.description}</CardDescription>}
-                                        {showTh && <CardDescription>{selectedGroup.description_th}</CardDescription>}
+                                    <div className="space-y-1 flex-1 pr-4">
+                                        {showEn && <EditableField initialValue={selectedGroup.name} onSave={(value) => handleGroupSave('name', value as string)} label="Group Name (EN)" textClassName="text-xl font-bold" />}
+                                        {showTh && <EditableField initialValue={selectedGroup.name_th} onSave={(value) => handleGroupSave('name_th', value as string)} label="Group Name (TH)" textClassName="text-xl font-bold" />}
+                                        {showEn && <EditableField initialValue={selectedGroup.description} onSave={(value) => handleGroupSave('description', value as string)} label="Group Description (EN)" textClassName="text-sm text-muted-foreground mt-1" as="textarea" />}
+                                        {showTh && <EditableField initialValue={selectedGroup.description_th} onSave={(value) => handleGroupSave('description_th', value as string)} label="Group Description (TH)" textClassName="text-sm text-muted-foreground" as="textarea" />}
                                     </div>
                                     <Button variant="outline">Edit Group</Button>
                                 </div>
-                                <div className="text-sm text-muted-foreground pt-4">
-                                    <span>Min choices: {selectedGroup.quantity_minimum}</span>
-                                    <span className="ml-4">Max choices: {selectedGroup.quantity_maximum}</span>
+                                <div className="text-sm text-muted-foreground pt-4 flex items-center gap-4">
+                                    <div className="flex items-center gap-1">
+                                        Min choices: 
+                                        <EditableField initialValue={selectedGroup.quantity_minimum} onSave={(value) => handleGroupSave('quantity_minimum', value as number)} inputType="number" label="Min choices" textClassName="font-medium" className="w-16" />
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                        Max choices: 
+                                        <EditableField initialValue={selectedGroup.quantity_maximum} onSave={(value) => handleGroupSave('quantity_maximum', value as number)} inputType="number" label="Max choices" textClassName="font-medium" className="w-16"/>
+                                    </div>
                                 </div>
                             </CardHeader>
                             <CardContent>
@@ -88,11 +142,11 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             {selectedGroup.options.map(option => (
                                                 <TableRow key={option.id}>
                                                     <TableCell>
-                                                        {showEn && <div className="font-medium">{option.name}</div>}
-                                                        {showTh && <div className="text-muted-foreground">{option.name_th}</div>}
+                                                        {showEn && <EditableField initialValue={option.name} onSave={(value) => handleOptionSave(option.id, 'name', value as string)} label="Option Name (EN)" textClassName="font-medium" />}
+                                                        {showTh && <EditableField initialValue={option.name_th} onSave={(value) => handleOptionSave(option.id, 'name_th', value as string)} label="Option Name (TH)" textClassName="text-muted-foreground" />}
                                                     </TableCell>
                                                     <TableCell className="text-right">
-                                                        ฿{option.price.toFixed(2)}
+                                                         <EditableField initialValue={option.price} onSave={(value) => handleOptionSave(option.id, 'price', value as number)} label="Option Price" inputType="number" textClassName="text-right" />
                                                     </TableCell>
                                                 </TableRow>
                                             ))}

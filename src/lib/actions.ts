@@ -307,3 +307,91 @@ export async function updateSectionVisibilityAction(restaurantId: number, sectio
         return { error: 'Database operation failed.' };
     }
 }
+
+const UpdateChoiceGroupSchema = z.object({
+  name: z.string().optional(),
+  name_th: z.string().optional(),
+  description: z.string().optional(),
+  description_th: z.string().optional(),
+  quantity_minimum: z.coerce.number().optional(),
+  quantity_maximum: z.coerce.number().optional(),
+});
+
+export async function updateChoiceGroupAction(restaurantId: number, groupId: number, data: z.infer<typeof UpdateChoiceGroupSchema>) {
+    const validatedFields = UpdateChoiceGroupSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid data.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const updateFields: { [key: string]: any } = {};
+        for (const [key, value] of Object.entries(validatedFields.data)) {
+            if (value !== undefined) {
+                updateFields[`menu.toppings.${groupId}.${key}`] = value;
+            }
+        }
+        
+        if (Object.keys(updateFields).length === 0) {
+            return { success: true };
+        }
+
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: updateFields }
+        );
+
+        revalidatePath('/choice-groups');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to update choice group.' };
+    }
+}
+
+const UpdateChoiceGroupOptionSchema = z.object({
+    name: z.string().optional(),
+    name_th: z.string().optional(),
+    price: z.coerce.number().optional(),
+});
+
+export async function updateChoiceGroupOptionAction(restaurantId: number, groupId: number, optionId: number, data: z.infer<typeof UpdateChoiceGroupOptionSchema>) {
+    const validatedFields = UpdateChoiceGroupOptionSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid data.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const updateFields: { [key: string]: any } = {};
+        for (const [key, value] of Object.entries(validatedFields.data)) {
+            if (value !== undefined) {
+                updateFields[`menu.toppings.${groupId}.options.$[opt].${key}`] = value;
+            }
+        }
+        
+        if (Object.keys(updateFields).length === 0) {
+            return { success: true };
+        }
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: updateFields },
+            { arrayFilters: [{ 'opt.id': optionId }] }
+        );
+
+        if (result.modifiedCount === 0) {
+            console.warn(`Option ${optionId} in group ${groupId} for restaurant ${restaurantId} not updated. It might not exist or data was identical.`);
+        }
+
+        revalidatePath('/choice-groups');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to update choice group option.' };
+    }
+}
