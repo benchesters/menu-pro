@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -562,7 +563,7 @@ const ScheduleSchema = z.object({
 });
 
 const OpeningTimesFormSchema = z.object({
-  schedules: z.array(ScheduleSchema),
+  schedules: z.array(ScheduleSchema).length(14, "There must be exactly 14 schedule entries."),
 });
 
 export async function updateOpeningTimesAction(restaurantId: number, data: z.infer<typeof OpeningTimesFormSchema>) {
