@@ -1,8 +1,4 @@
 
-
-
-
-
 // This is the shape the frontend components will use.
 // It's transformed from the raw DB product data.
 export interface MenuItem {
@@ -49,7 +45,7 @@ export interface Product {
     section_th: string;
     food_name_th: string;
     description_th: string;
-    deletedAt?: Date;
+    deletedAt?: string;
 }
 
 export interface MenuCategory {

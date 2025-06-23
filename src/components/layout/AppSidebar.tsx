@@ -29,7 +29,6 @@ export function AppSidebar() {
 
   const handleNavigate = (path: string) => {
     const currentParams = new URLSearchParams(searchParams.toString());
-    currentParams.delete('view');
     router.push(`${path}?${currentParams.toString()}`);
   }
   

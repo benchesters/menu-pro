@@ -124,12 +124,12 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
                 .map((s: any) => [s.name, s])
         );
 
-        const allSectionNames = new Set([
+        const allKnownSectionNames = new Set([
             ...definedSectionsMap.keys(),
             ...foodItemsBySection.keys()
         ]);
         
-        const allCategories = Array.from(allSectionNames).map((sectionName): MenuCategory => {
+        const allCategories = Array.from(allKnownSectionNames).map((sectionName): MenuCategory => {
             const definedSection = definedSectionsMap.get(sectionName);
             const products = foodItemsBySection.get(sectionName) || [];
             

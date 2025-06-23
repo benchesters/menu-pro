@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import clientPromise from './mongodb';
 import { ObjectId } from 'mongodb';
-import { getDeletedData, getRestaurantChoiceGroups, getRestaurants } from './data';
+import { getRestaurants } from './data';
 
 const VariationSchema = z.object({
   id: z.number().optional(),
@@ -550,20 +550,6 @@ export async function restoreChoiceGroupAction(restaurantId: number, groupId: nu
         console.error(e);
         return { error: 'Failed to restore choice group.' };
     }
-}
-
-export async function getDeletedDataAction(restaurantId: number) {
-    const data = await getDeletedData(restaurantId);
-    if (!data) return null;
-    // Sanitize data before sending it to the client
-    return JSON.parse(JSON.stringify(data));
-}
-
-
-export async function getChoiceGroupsAction(restaurantId: number) {
-    const data = await getRestaurantChoiceGroups(restaurantId);
-    if (!data?.menu.toppings) return null;
-    return JSON.parse(JSON.stringify(data.menu.toppings));
 }
 
 export async function getRestaurantListAction() {
