@@ -70,8 +70,8 @@ export function UndoToast() {
                         <Clock className="h-4 w-4 text-muted-foreground" />
                         <h3 className="font-semibold text-sm">Action Performed</h3>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-6 w-6 -mr-2 -mt-2" onClick={handleDismiss} disabled={isPending}>
-                        <X className="h-4 w-4"/>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 -mt-2" onClick={handleDismiss} disabled={isPending}>
+                        <X className="h-6 w-6"/>
                     </Button>
                 </div>
                 <p className="text-sm text-muted-foreground mb-1 line-clamp-2">{lastAction.description}</p>
