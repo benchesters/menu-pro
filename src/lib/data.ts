@@ -62,6 +62,9 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
             dietary_attributes: v.dietary_attributes || {},
         })) || [];
 
+        const allToppingIds = variations.flatMap(v => v.topping_ids || []);
+        const uniqueToppingIds = [...new Set(allToppingIds)];
+
         const menuItem: MenuItem = {
           id: String(item.id),
           name: item.food_name,
@@ -74,6 +77,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
           imageUrl: item.food_image_url ? item.food_image_url.replace('%s', '100') : 'https://placehold.co/100x100.png',
           restaurantId: restaurantDoc.id,
           categoryId: sectionName,
+          topping_ids: uniqueToppingIds,
         };
         
         if (!menuCategories.has(sectionName)) {

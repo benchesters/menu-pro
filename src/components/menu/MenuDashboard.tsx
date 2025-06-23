@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useMemo, useTransition, memo } from 'react';
-import type { Restaurant } from '@/lib/types';
+import type { Restaurant, ToppingGroup } from '@/lib/types';
 import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
@@ -20,6 +20,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const { language } = useLanguage();
     const restaurantId = restaurantData.id;
     const allSections = restaurantData.menu.menu_categories || [];
+    const allChoiceGroups = restaurantData.menu.toppings || [];
 
     const [isPending, startTransition] = useTransition();
     const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
@@ -124,7 +125,11 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                 {(language === 'th' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name_th}</h2>}
                                 <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold">EDIT HOURS</Button></p>
                             </div>
-                            <AddItemDialog restaurantId={restaurantId} categories={allSections.map(s => ({id: s.id, name: s.name}))}/>
+                            <AddItemDialog 
+                                restaurantId={restaurantId} 
+                                categories={allSections.map(s => ({id: s.id, name: s.name}))}
+                                allChoiceGroups={allChoiceGroups}
+                            />
                         </div>
                         <div className="mt-4 flex justify-between items-center">
                             <div>
@@ -140,7 +145,13 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                             {!isSearching && <Button variant="link" className="text-primary font-semibold">EDIT SECTION</Button>}
                         </div>
                     </div>
-                    <MenuList items={itemsToDisplay} restaurantId={restaurantId} categories={allSections} language={language} />
+                    <MenuList 
+                        items={itemsToDisplay} 
+                        restaurantId={restaurantId} 
+                        categories={allSections} 
+                        language={language}
+                        allChoiceGroups={allChoiceGroups}
+                    />
                 </div>
                 </main>
             </div>

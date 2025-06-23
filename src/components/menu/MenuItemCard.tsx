@@ -1,9 +1,10 @@
+
 'use client';
 
 import Image from 'next/image';
-import type { MenuItem, MenuCategory } from '@/lib/types';
+import type { MenuItem, MenuCategory, ToppingGroup } from '@/lib/types';
 import { GripVertical, Edit, Trash2 } from 'lucide-react';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useMemo } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
@@ -13,6 +14,7 @@ import { createItemAction, updateItemAction, deleteItemAction } from '@/lib/acti
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { Button } from '../ui/button';
+import { Badge } from '../ui/badge';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,9 +33,10 @@ interface MenuItemCardProps {
   restaurantId: number;
   categories: MenuCategory[];
   language: Language;
+  allChoiceGroups: ToppingGroup[];
 }
 
-export function MenuItemCard({ item, restaurantId, categories, language }: MenuItemCardProps) {
+export function MenuItemCard({ item, restaurantId, categories, language, allChoiceGroups }: MenuItemCardProps) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isDeleting, startDeleteTransition] = useTransition();
     const { toast } = useToast();
@@ -53,7 +56,7 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
         transition,
     };
     
-    const handleFieldSave = async (field: keyof Omit<MenuItem, 'price' | 'variations'>, value: string | number) => {
+    const handleFieldSave = async (field: keyof Omit<MenuItem, 'price' | 'variations' | 'topping_ids'>, value: string | number) => {
         const oldValue = item[field as keyof typeof item];
         if (value === oldValue) return;
 
@@ -88,6 +91,7 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
                     variations: item.variations.map(v => ({name: v.name, price: v.price})),
                     categoryId: item.categoryId,
                     imageUrl: item.imageUrl,
+                    topping_ids: item.topping_ids
                 };
                 setUndoAction({
                     description: `Deleted item "${item.name}"`,
@@ -99,6 +103,10 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
             }
         });
     }
+
+    const assignedGroups = useMemo(() => {
+        return allChoiceGroups.filter(group => item.topping_ids.includes(group.id));
+    }, [allChoiceGroups, item.topping_ids]);
 
     const showEn = language === 'en' || language === 'both';
     const showTh = language === 'th' || language === 'both';
@@ -169,9 +177,18 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
                             textClassName="text-sm text-muted-foreground line-clamp-2"
                         />
                     )}
+                    {assignedGroups.length > 0 && (
+                        <div className="flex flex-wrap gap-2 pt-2">
+                            {assignedGroups.map(group => (
+                                <Badge key={group.id} variant="outline" className="bg-green-100 border-green-200 text-green-800 font-normal">
+                                    {group.name}
+                                </Badge>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
-            <div className="flex items-center gap-4 ml-4">
+            <div className="flex items-center gap-2 ml-4">
                 <div className="font-price font-semibold text-lg whitespace-nowrap text-right p-1">
                     {displayPrice}
                 </div>
@@ -205,6 +222,7 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
             item={item}
             restaurantId={restaurantId}
             categories={categories.map(c => ({id: c.id, name: c.name}))}
+            allChoiceGroups={allChoiceGroups}
             isOpen={isDrawerOpen}
             onOpenChange={setIsDrawerOpen}
         />

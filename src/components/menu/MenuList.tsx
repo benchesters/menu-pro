@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useTransition, memo } from 'react';
-import type { MenuItem, MenuCategory } from '@/lib/types';
+import type { MenuItem, MenuCategory, ToppingGroup } from '@/lib/types';
 import { MenuItemCard } from './MenuItemCard';
 import {
   DndContext,
@@ -27,9 +27,10 @@ interface MenuListProps {
   restaurantId: number;
   categories: MenuCategory[];
   language: Language;
+  allChoiceGroups: ToppingGroup[];
 }
 
-export const MenuList = memo(({ items, restaurantId, categories, language }: MenuListProps) => {
+export const MenuList = memo(({ items, restaurantId, categories, language, allChoiceGroups }: MenuListProps) => {
   const [activeItems, setActiveItems] = useState(items);
   const [, startTransition] = useTransition();
   const { toast } = useToast();
@@ -98,7 +99,14 @@ export const MenuList = memo(({ items, restaurantId, categories, language }: Men
       <SortableContext items={activeItems} strategy={verticalListSortingStrategy}>
         <div className="divide-y">
           {activeItems.map((item) => (
-            <MenuItemCard key={item.id} item={item} restaurantId={restaurantId} categories={categories} language={language} />
+            <MenuItemCard 
+              key={item.id} 
+              item={item} 
+              restaurantId={restaurantId} 
+              categories={categories} 
+              language={language}
+              allChoiceGroups={allChoiceGroups}
+            />
           ))}
         </div>
       </SortableContext>

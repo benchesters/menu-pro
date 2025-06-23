@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition, useEffect, useRef } from 'react';
@@ -6,10 +7,12 @@ import Image from 'next/image';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createItemAction, updateItemAction, deleteItemAction } from '@/lib/actions';
-import type { MenuItem } from '@/lib/types';
+import type { MenuItem, ToppingGroup } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Sheet,
   SheetContent,
@@ -51,6 +54,7 @@ const ItemEditorSchema = z.object({
   variations: z.array(VariationSchema).min(1, 'At least one variation is required.'),
   categoryId: z.string().min(1, 'Category is required.'),
   imageUrl: z.string().optional().or(z.literal('')),
+  topping_ids: z.array(z.number()).optional(),
 });
 
 type ItemFormValues = z.infer<typeof ItemEditorSchema>;
@@ -59,11 +63,12 @@ interface ItemEditorDrawerProps {
   item?: MenuItem;
   restaurantId: number;
   categories: { id: string; name: string }[];
+  allChoiceGroups: ToppingGroup[];
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpenChange }: ItemEditorDrawerProps) {
+export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGroups, isOpen, onOpenChange }: ItemEditorDrawerProps) {
   const [isPending, startTransition] = useTransition();
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -82,6 +87,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
       variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
       categoryId: item.categoryId,
       imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
+      topping_ids: item.topping_ids || [],
     } : {
       name: '',
       name_th: '',
@@ -90,6 +96,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
       variations: [{ name: 'Regular', price: 0 }],
       categoryId: categories[0]?.id || '',
       imageUrl: '',
+      topping_ids: [],
     },
   });
 
@@ -110,6 +117,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
             variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
             categoryId: item.categoryId,
             imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
+            topping_ids: item.topping_ids || [],
         } : {
             name: '',
             name_th: '',
@@ -118,6 +126,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
             variations: [{ name: 'Regular', price: 0 }],
             categoryId: categories[0]?.id || '',
             imageUrl: '',
+            topping_ids: [],
         });
     }
   }, [item, isEditMode, form, isOpen, categories]);
@@ -133,6 +142,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
             variations: item.variations.map(v => ({id: v.id, name: v.name, price: v.price})),
             categoryId: item.categoryId,
             imageUrl: item.imageUrl,
+            topping_ids: item.topping_ids,
         };
         const result = await updateItemAction(item.id, restaurantId, data);
         if (result?.error) {
@@ -191,6 +201,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
                     variations: item.variations.map(v => ({name: v.name, price: v.price})),
                     categoryId: item.categoryId,
                     imageUrl: item.imageUrl,
+                    topping_ids: item.topping_ids,
                 };
                 setUndoAction({
                     description: `Deleted item "${item.name}"`,
@@ -384,6 +395,45 @@ export function ItemEditorDrawer({ item, restaurantId, categories, isOpen, onOpe
                     Add Variation
                 </Button>
 
+                <p className="text-sm font-medium pt-2">Choice Groups</p>
+                <FormField
+                  control={form.control}
+                  name="topping_ids"
+                  render={() => (
+                    <FormItem>
+                      <ScrollArea className="h-40 rounded-md border p-4">
+                        <div className="space-y-4">
+                            {allChoiceGroups.map((group) => (
+                            <FormField
+                                key={group.id}
+                                control={form.control}
+                                name="topping_ids"
+                                render={({ field }) => {
+                                const fieldValues = field.value || [];
+                                return (
+                                    <FormItem key={group.id} className="flex flex-row items-center space-x-3 space-y-0">
+                                    <FormControl>
+                                        <Checkbox
+                                        checked={fieldValues.includes(group.id)}
+                                        onCheckedChange={(checked) => {
+                                            return checked
+                                            ? field.onChange([...fieldValues, group.id])
+                                            : field.onChange(fieldValues.filter((id) => id !== group.id));
+                                        }}
+                                        />
+                                    </FormControl>
+                                    <FormLabel className="font-normal">{group.name}</FormLabel>
+                                    </FormItem>
+                                );
+                                }}
+                            />
+                            ))}
+                        </div>
+                      </ScrollArea>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <p className="text-sm font-medium pt-2">Image</p>
                 <FormItem>

@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -19,6 +20,7 @@ const ItemSchema = z.object({
   variations: z.array(VariationSchema).min(1, 'At least one variation is required.'),
   categoryId: z.string().min(1, 'Category is required.'),
   imageUrl: z.string().optional().or(z.literal('')),
+  topping_ids: z.array(z.number()).optional(),
 });
 
 const UpdateItemSchema = ItemSchema.partial();
@@ -35,7 +37,7 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
   try {
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
-    const { name, name_th, description, description_th, variations, categoryId, imageUrl } = validatedFields.data;
+    const { name, name_th, description, description_th, variations, categoryId, imageUrl, topping_ids } = validatedFields.data;
     
     const newProductId = existingId ?? Math.floor(Math.random() * 1000000000);
 
@@ -47,7 +49,7 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
         code: new ObjectId().toString(),
         remote_code: '',
         container_price: 0,
-        topping_ids: [],
+        topping_ids: topping_ids || [],
         topping_properties: [],
         unit_pricing: null,
         total_price: 0,
@@ -112,7 +114,7 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
         throw new Error('Food item not found');
     }
 
-    const { name, name_th, description, description_th, categoryId, imageUrl, variations } = validatedFields.data;
+    const { name, name_th, description, description_th, categoryId, imageUrl, variations, topping_ids } = validatedFields.data;
 
     const updateFields: { [key: string]: any } = {};
 
@@ -128,10 +130,12 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
 
     if (variations) {
         const existingVariationsMap = new Map(foodItem.variations.map((v: any) => [v.id, v]));
+        const finalToppingIds = topping_ids !== undefined ? topping_ids : (foodItem.variations[0]?.topping_ids || []);
+
         const updatedVariations = variations.map(v => {
             const existingVar = v.id ? existingVariationsMap.get(v.id) : undefined;
             if (existingVar) {
-                return { ...existingVar, name: v.name, price: v.price };
+                return { ...existingVar, name: v.name, price: v.price, topping_ids: finalToppingIds };
             }
             return {
                 id: Math.floor(Math.random() * 1000000000),
@@ -141,7 +145,7 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
                 code: new ObjectId().toString(),
                 remote_code: '',
                 container_price: 0,
-                topping_ids: [],
+                topping_ids: finalToppingIds,
                 topping_properties: [],
                 unit_pricing: null,
                 total_price: 0,
@@ -149,7 +153,12 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
             };
         });
         updateFields['menu.foods.$.variations'] = updatedVariations;
+    } else if (topping_ids !== undefined) {
+        // This handles cases where only topping IDs are updated without touching variations (e.g. from a future dedicated tool)
+        const updatedVariations = foodItem.variations.map((v: any) => ({ ...v, topping_ids }));
+        updateFields['menu.foods.$.variations'] = updatedVariations;
     }
+
 
     if (Object.keys(updateFields).length === 0) {
         return { success: true, message: "No fields to update." };
@@ -168,6 +177,7 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
     }
 
     revalidatePath('/');
+    revalidatePath('/choice-groups');
     return { success: true };
   } catch (error) {
     console.error(error);

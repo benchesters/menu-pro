@@ -1,11 +1,13 @@
+
 'use client';
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ItemEditorDrawer } from './ItemEditorDrawer';
 import { Plus } from 'lucide-react';
+import type { ToppingGroup } from '@/lib/types';
 
-export function AddItemDialog({ restaurantId, categories }: { restaurantId: number, categories: {id: string, name: string}[] }) {
+export function AddItemDialog({ restaurantId, categories, allChoiceGroups }: { restaurantId: number, categories: {id: string, name: string}[], allChoiceGroups: ToppingGroup[] }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -19,6 +21,7 @@ export function AddItemDialog({ restaurantId, categories }: { restaurantId: numb
         onOpenChange={setIsOpen}
         restaurantId={restaurantId}
         categories={categories}
+        allChoiceGroups={allChoiceGroups}
       />
     </>
   );

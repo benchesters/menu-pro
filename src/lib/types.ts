@@ -15,6 +15,7 @@ export interface MenuItem {
   imageUrl: string;
   restaurantId: number;
   categoryId: string;
+  topping_ids: number[];
 }
 
 export interface ProductVariation {
