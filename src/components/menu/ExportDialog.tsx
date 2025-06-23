@@ -114,7 +114,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
             Select the sections you want to include in the CSV export.
           </p>
           <div className="flex items-center justify-between border-b pb-2 mb-2 gap-4">
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-3 flex-shrink-0">
               <Checkbox
                 id="select-all"
                 checked={allFilteredSelected ? true : isFilteredIndeterminate ? 'indeterminate' : false}
@@ -123,7 +123,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
               />
               <Label htmlFor="select-all" className="font-semibold text-sm whitespace-nowrap">Select All</Label>
             </div>
-            <div className="relative w-full max-w-xs">
+            <div className="relative w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Filter sections..."
