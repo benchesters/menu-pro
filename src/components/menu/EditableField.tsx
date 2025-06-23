@@ -70,8 +70,10 @@ export function EditableField({
 
   if (isEditing) {
     const InputComponent = as === 'textarea' ? Textarea : Input;
+    const isNumeric = inputType === 'number';
     return (
       <div className={cn('relative', className)}>
+        {isNumeric && <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>}
         <InputComponent
           // @ts-ignore
           ref={inputRef}
@@ -82,7 +84,11 @@ export function EditableField({
           type={inputType === 'number' ? 'text' : inputType}
           inputMode={inputType === 'number' ? 'decimal' : 'text'}
           aria-label={`Edit ${label}`}
-          className={cn('pr-16', textClassName, 'h-auto py-1')}
+          className={cn(
+            'pr-16 h-auto py-1',
+            isNumeric && 'pl-8', // Add left padding for symbol
+            textClassName
+          )}
           disabled={isPending}
         />
         <div className="absolute top-1/2 right-1 -translate-y-1/2 flex items-center gap-0">
