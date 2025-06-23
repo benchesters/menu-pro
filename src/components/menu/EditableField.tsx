@@ -79,17 +79,17 @@ export function EditableField({
           onKeyDown={handleKeyDown}
           type={inputType}
           aria-label={`Edit ${label}`}
-          className={cn(inputType === 'number' ? 'pr-16' : 'pr-16', textClassName)}
+          className={cn(inputType === 'number' ? 'pr-16' : 'pr-16', textClassName, 'h-auto py-1')}
           step={inputType === 'number' ? '0.01' : undefined}
           disabled={isPending}
         />
-        <div className="absolute top-1/2 right-2 -translate-y-1/2 flex items-center gap-1">
+        <div className="absolute top-1/2 right-1 -translate-y-1/2 flex items-center gap-0">
             {isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
              <>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleSave}><Check className="h-4 w-4"/></Button>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleCancel}><X className="h-4 w-4"/></Button>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={handleSave}><Check className="h-4 w-4"/></Button>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={handleCancel}><X className="h-4 w-4"/></Button>
              </>
             )}
         </div>
@@ -97,15 +97,18 @@ export function EditableField({
     );
   }
 
+  const currencyFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'THB', minimumFractionDigits: 2 });
+  const displayValue = inputType === 'number' ? currencyFormatter.format(Number(initialValue)).replace('THB', '฿') : initialValue;
+
   return (
     <div
       onClick={() => setIsEditing(true)}
-      className={cn('hover:bg-muted/50 p-2 -m-2 rounded-md cursor-pointer transition-colors', className)}
+      className={cn('hover:bg-muted/50 p-1 -m-1 rounded-md cursor-pointer transition-colors w-full', className)}
       role="button"
       tabIndex={0}
       onFocus={() => setIsEditing(true)}
     >
-      <span className={textClassName}>{value}</span>
+      <span className={cn(textClassName, 'block w-full')}>{displayValue}</span>
     </div>
   );
 }

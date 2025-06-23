@@ -14,12 +14,12 @@ const ItemSchema = z.object({
 });
 
 const UpdateItemSchema = z.object({
-  name: z.string().min(3, 'Name must be at least 3 characters.'),
+  name: z.string().min(3, 'Name must be at least 3 characters.').optional(),
   name_th: z.string().optional(),
-  description: z.string().min(3, 'Description must be at least 3 characters.'),
+  description: z.string().min(3, 'Description must be at least 3 characters.').optional(),
   description_th: z.string().optional(),
-  price: z.coerce.number().positive('Price must be a positive number.'),
-  categoryId: z.string().min(1, 'Category is required.'),
+  price: z.coerce.number().positive('Price must be a positive number.').optional(),
+  categoryId: z.string().min(1, 'Category is required.').optional(),
   imageUrl: z.string().url('Must be a valid image URL.').optional().or(z.literal('')),
 });
 
@@ -84,7 +84,7 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
 }
 
 export async function updateItemAction(itemId: string, restaurantId: number, data: z.infer<typeof UpdateItemSchema>) {
-  const validatedFields = UpdateItemSchema.safeParse(data);
+  const validatedFields = UpdateItemSchema.partial().safeParse(data);
 
   if (!validatedFields.success) {
     return {
@@ -101,20 +101,28 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
     const { name, name_th, description, description_th, price, categoryId, imageUrl } = validatedFields.data;
+
+    const updateFields: { [key: string]: any } = {};
+
+    if (name !== undefined) updateFields['menu.foods.$.food_name'] = name;
+    if (name_th !== undefined) updateFields['menu.foods.$.food_name_th'] = name_th;
+    if (description !== undefined) updateFields['menu.foods.$.description'] = description;
+    if (description_th !== undefined) updateFields['menu.foods.$.description_th'] = description_th;
+    if (categoryId !== undefined) {
+      updateFields['menu.foods.$.section'] = categoryId;
+      updateFields['menu.foods.$.section_th'] = categoryId; // Assuming section_th is same as categoryId
+    }
+    if (imageUrl !== undefined) updateFields['menu.foods.$.food_image_url'] = imageUrl;
+    if (price !== undefined) updateFields['menu.foods.$.variations.0.price'] = price;
+
+    if (Object.keys(updateFields).length === 0) {
+        return { success: true, message: "No fields to update." };
+    }
     
     const result = await db.collection('restaurants').updateOne(
       { id: restaurantId, "menu.foods.id": numericItemId },
       { 
-        $set: { 
-          "menu.foods.$.food_name": name,
-          "menu.foods.$.food_name_th": name_th || '',
-          "menu.foods.$.description": description,
-          "menu.foods.$.description_th": description_th || '',
-          "menu.foods.$.section": categoryId,
-          "menu.foods.$.section_th": categoryId,
-          "menu.foods.$.food_image_url": imageUrl || '',
-          "menu.foods.$.variations.0.price": price,
-        } 
+        $set: updateFields
       }
     );
 

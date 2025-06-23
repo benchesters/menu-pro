@@ -2,12 +2,27 @@
 
 import Image from 'next/image';
 import type { MenuItem, MenuCategory } from '@/lib/types';
-import { GripVertical } from 'lucide-react';
-import { useState } from 'react';
+import { GripVertical, Edit, Trash2 } from 'lucide-react';
+import { useState, useTransition } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
 import { EditItemDrawer } from './EditItemDrawer';
+import { EditableField } from './EditableField';
+import { updateItemAction, deleteItemAction } from '@/lib/actions';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '../ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 interface MenuItemCardProps {
   item: MenuItem;
@@ -17,6 +32,8 @@ interface MenuItemCardProps {
 
 export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardProps) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [isDeleting, startDeleteTransition] = useTransition();
+    const { toast } = useToast();
 
     const {
       attributes,
@@ -31,6 +48,33 @@ export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardPro
         transform: CSS.Transform.toString(transform),
         transition,
     };
+    
+    const handleFieldSave = async (field: keyof MenuItem, value: string | number) => {
+        const result = await updateItemAction(item.id, restaurantId, { [field]: value });
+        if (result?.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Success', description: `${field} updated.` });
+        }
+    };
+
+    const handleDelete = () => {
+        startDeleteTransition(async () => {
+            const result = await deleteItemAction(item.restaurantId, item.categoryId, item.id);
+            if (result?.error) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Error deleting item',
+                    description: result.error,
+                });
+            } else {
+                toast({
+                    title: 'Item deleted',
+                    description: `"${item.name}" has been removed from the menu.`,
+                });
+            }
+        });
+    }
 
   return (
     <>
@@ -38,33 +82,70 @@ export function MenuItemCard({ item, restaurantId, categories }: MenuItemCardPro
             ref={setNodeRef}
             style={style}
             className={cn(
-                "flex items-center p-4 hover:bg-muted/50 transition-colors group cursor-pointer", 
-                isDragging && "opacity-50 z-50 shadow-lg"
+                "flex items-center p-4 group", 
+                isDragging && "opacity-50 z-50 shadow-lg bg-white"
             )}
-            onClick={() => setIsDrawerOpen(true)}
         >
             <div className="flex items-center gap-4 flex-1">
-                <button {...attributes} {...listeners} className="cursor-move p-2 -m-2">
+                <button {...attributes} {...listeners} className="cursor-move p-2 -m-2 touch-none">
                     <GripVertical className="h-5 w-5 text-muted-foreground" />
                 </button>
                 <Image
-                    src={item.imageUrl || 'https://placehold.co/100x100.png'}
+                    src={item.imageUrl || 'https://placehold.co/80x80.png'}
                     alt={item.name}
                     width={80}
                     height={80}
                     className="rounded-md object-cover w-[80px] h-[80px]"
                     data-ai-hint="food meal"
                 />
-                <div className="flex-1">
-                    <h4 className="font-semibold">{item.name}</h4>
-                    <p className="text-sm text-muted-foreground line-clamp-1">{item.description}</p>
-                    <p className="text-sm text-muted-foreground">{item.description_th}</p>
+                <div className="flex-1 space-y-1">
+                    <EditableField
+                        initialValue={item.name}
+                        onSave={(value) => handleFieldSave('name', value as string)}
+                        label="Item Name"
+                        textClassName="font-semibold text-base"
+                    />
+                    <EditableField
+                        initialValue={item.description}
+                        onSave={(value) => handleFieldSave('description', value as string)}
+                        label="Item Description"
+                        as="textarea"
+                        textClassName="text-sm text-muted-foreground line-clamp-2"
+                    />
                 </div>
             </div>
-            <div className="flex items-center gap-6 ml-4">
-                <div className="font-price font-semibold text-lg whitespace-nowrap w-24 text-right">
-                    ฿{item.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
+            <div className="flex items-center gap-2 ml-4">
+                <EditableField
+                    initialValue={item.price}
+                    onSave={(value) => handleFieldSave('price', Number(value))}
+                    label="Price"
+                    inputType="number"
+                    textClassName="font-price font-semibold text-lg whitespace-nowrap w-24 text-right"
+                />
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsDrawerOpen(true)}>
+                    <Edit className="h-4 w-4" />
+                </Button>
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive">
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently delete "{item.name}" from the menu.
+                        </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} disabled={isDeleting}>
+                            {isDeleting ? 'Deleting...' : 'Delete'}
+                        </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </div>
         <EditItemDrawer
