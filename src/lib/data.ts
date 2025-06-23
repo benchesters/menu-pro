@@ -44,8 +44,8 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     const allFoods: Product[] = restaurantDoc.menu?.foods || [];
     
     const foods = options.includeDeleted 
-        ? allFoods.filter((food: any) => food.deletedAt)
-        : allFoods.filter((food: any) => !food.deletedAt);
+        ? allFoods.filter((food: any) => food && food.deletedAt)
+        : allFoods.filter((food: any) => food && !food.deletedAt);
 
     for (const item of foods) {
         if (!item || !item.section || item.id == null) {
@@ -55,7 +55,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         const sectionName = item.section;
         const sectionNameTh = item.section_th || sectionName;
         
-        const variations: ProductVariation[] = item.variations?.map((v: any) => ({
+        const variations: ProductVariation[] = (item.variations || []).map((v: any) => ({
             id: v.id,
             name: v.name || '',
             price: v.price ?? 0,
@@ -68,7 +68,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             unit_pricing: v.unit_pricing || null,
             total_price: v.total_price ?? 0,
             dietary_attributes: v.dietary_attributes || {},
-        })) || [];
+        }));
 
         const allToppingIds = variations.flatMap(v => v.topping_ids || []);
         const uniqueToppingIds = [...new Set(allToppingIds)];
@@ -96,8 +96,8 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         menuCategories.get(sectionName)!.push(menuItem);
     }
 
-    const originalFoods = restaurantDoc.menu?.foods || [];
-    const sectionsInOrder = [...new Map(originalFoods.filter(f => f && f.section).map((f: any) => [f.section, f])).keys()];
+    const originalFoods = restaurantDoc.menu?.foods?.filter(f => f && f.section) || [];
+    const sectionsInOrder = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
     const visibilityMap = new Map(
       (restaurantDoc.menu?.menu_sections || [])
         ?.filter(Boolean) // Safely filter out null/undefined entries
@@ -115,21 +115,20 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
               visible: visibilityMap.get(sectionName) ?? true,
           };
       })
-      .filter(category => category.products.length > 0);
+      .filter(category => category.products.length > 0 || options.includeDeleted); // Keep section if we are just looking for deleted items, even if empty now
 
     // Process Toppings / Choice Groups
     const rawToppings = restaurantDoc.menu?.toppings || {};
     const allToppings = Object.values(rawToppings);
     
     // Filter for valid, non-null group objects before processing
-    const validToppings = allToppings.filter((group): group is object => group && typeof group === 'object');
+    const validToppings = allToppings.filter((group): group is object => group && typeof group === 'object' && group.id != null);
     
     const toppingsToProcess = options.includeDeleted
         ? validToppings.filter((group: any) => group.deletedAt)
         : validToppings.filter((group: any) => !group.deletedAt);
 
     const transformedToppings: ToppingGroup[] = toppingsToProcess
-      .filter((group: any) => group.id != null)
       .map((group: any) => ({
         id: group.id,
         name: group.name || '',
@@ -139,7 +138,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         quantity_minimum: group.quantity_minimum || 0,
         quantity_maximum: group.quantity_maximum ?? 1,
         options: (group.options || [])
-            .filter((opt: any) => opt.id != null)
+            .filter((opt: any) => opt && opt.id != null)
             .map((opt: any) => ({
                 id: opt.id,
                 product_id: opt.product_id || 0,
