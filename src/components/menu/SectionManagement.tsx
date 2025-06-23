@@ -5,18 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { Eye, EyeOff, Settings } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
 import { updateSectionVisibilityAction } from '@/lib/actions';
 import { cn } from '@/lib/utils';
 import { HideSectionDialog } from './HideSectionDialog';
 import type { Language } from '@/hooks/use-language';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 interface SectionManagementProps {
     sections: MenuCategory[];
@@ -68,20 +62,10 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
         <div className={cn("border rounded-lg bg-white p-4 h-full transition-opacity", isSearching && "opacity-50 pointer-events-none")}>
             <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Section Management</h3>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <Settings className="h-4 w-4" />
-                            <span className="sr-only">Section Options</span>
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setIsVisibilityMode(!isVisibilityMode)}>
-                            {isVisibilityMode ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
-                            <span>{isVisibilityMode ? 'Exit Visibility Mode' : 'Manage Visibility'}</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsVisibilityMode(!isVisibilityMode)}>
+                    {isVisibilityMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    <span className="sr-only">Toggle Visibility Mode</span>
+                </Button>
             </div>
 
             {isVisibilityMode ? (
