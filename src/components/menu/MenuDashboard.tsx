@@ -8,13 +8,6 @@ import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, X, Loader2, Upload } from 'lucide-react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
@@ -78,21 +71,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     
     return (
         <>
-            <div className="hidden md:flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                    <div className="p-3 border rounded-md bg-gray-100 flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-600"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
-                    </div>
-                    <Select defaultValue="main-menu">
-                    <SelectTrigger className="w-[200px] font-semibold text-lg h-12">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="main-menu">Main Menu</SelectItem>
-                        <SelectItem value="drinks-menu">Drinks Menu</SelectItem>
-                    </SelectContent>
-                    </Select>
-                </div>
+            <div className="hidden md:flex items-center justify-end mb-4">
                 <div className="flex items-center gap-4">
                     <div className="relative w-full max-w-sm">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

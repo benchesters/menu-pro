@@ -22,23 +22,32 @@ export function Header({ restaurants }: HeaderProps) {
     const handleRestaurantChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
         params.set('restaurant_id', value);
-        // Reset section when changing restaurant, if on the main page
         if (pathname === '/') {
             params.delete('section'); 
         }
         router.push(`${pathname}?${params.toString()}`);
     }
 
+    const handlePageChange = (value: string) => {
+        const params = new URLSearchParams(searchParams.toString());
+        router.push(`${value}?${params.toString()}`);
+    }
+
+    const currentPage = pathname.startsWith('/choice-groups') ? '/choice-groups' : '/';
+
   return (
     <header className="sticky top-0 z-10 hidden h-20 items-center gap-4 border-b bg-background px-4 md:px-6 md:flex">
       <div className="flex items-center gap-4 flex-1">
         <SidebarTrigger className="md:hidden" />
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Menu Management</h1>
-          <p className="text-muted-foreground text-sm">
-            Edit your offerings by easily changing anything about your menu below
-          </p>
-        </div>
+        <Select value={currentPage} onValueChange={handlePageChange}>
+            <SelectTrigger className="w-[280px] h-12 text-lg font-semibold">
+                <SelectValue placeholder="Select an area" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="/">Menu Management</SelectItem>
+                <SelectItem value="/choice-groups">Choice Groups</SelectItem>
+            </SelectContent>
+        </Select>
       </div>
       <div className="flex items-center gap-4 ml-auto">
         <div className="flex items-center gap-2">
