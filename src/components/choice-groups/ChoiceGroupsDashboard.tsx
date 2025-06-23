@@ -26,6 +26,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { ExportChoiceGroupsDialog } from './ExportChoiceGroupsDialog';
+import { ImportChoiceGroupsDialog } from './ImportChoiceGroupsDialog';
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -134,6 +135,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     <p className="text-muted-foreground">Manage your topping and choice groups here.</p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
+                    <ImportChoiceGroupsDialog restaurantId={restaurantData.id} />
                     <ExportChoiceGroupsDialog choiceGroups={choiceGroups} restaurantName={restaurantData.restaurant_name} />
                     <Button onClick={handleAddGroupClick} className="w-full md:w-auto">
                         <Plus className="mr-2 h-4 w-4" />
@@ -248,7 +250,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             <TableRow>
                                                 <TableHead>Name (EN)</TableHead>
                                                 <TableHead>Name (TH)</TableHead>
-                                                <TableHead className="text-right w-40">Price</TableHead>
+                                                <TableHead className="text-right">Price</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>

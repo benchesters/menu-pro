@@ -1,0 +1,229 @@
+
+'use client';
+
+import { useState, useTransition } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { Upload, Download, Loader2, FileCheck2, AlertCircle } from 'lucide-react';
+import { parse, unparse } from 'papaparse';
+import { importChoiceGroupsAction } from '@/lib/actions';
+import { useRouter } from 'next/navigation';
+
+interface ImportChoiceGroupsDialogProps {
+  restaurantId: number;
+}
+
+interface ChoiceGroupImportData {
+    group_name: string;
+    group_name_th?: string;
+    group_description?: string;
+    group_description_th?: string;
+    quantity_minimum: number;
+    quantity_maximum: number;
+    options: {
+        option_name: string;
+        option_name_th?: string;
+        option_price: number;
+    }[];
+}
+
+export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDialogProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [file, setFile] = useState<File | null>(null);
+  const [parsedData, setParsedData] = useState<ChoiceGroupImportData[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
+  const router = useRouter();
+
+  const resetState = () => {
+    setFile(null);
+    setParsedData([]);
+    setError(null);
+  }
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    resetState();
+    const selectedFile = event.target.files?.[0];
+    if (selectedFile) {
+        if (selectedFile.type !== 'text/csv') {
+            setError('Please upload a valid CSV file.');
+            return;
+        }
+        setFile(selectedFile);
+        parse(selectedFile, {
+            header: true,
+            skipEmptyLines: true,
+            complete: (results) => {
+                processParsedData(results.data);
+            },
+            error: (err) => {
+                setError(`Error parsing CSV: ${err.message}`);
+            }
+        });
+    }
+  };
+
+  const processParsedData = (data: any[]) => {
+    if (data.length === 0) {
+        setError('CSV file is empty or invalid.');
+        return;
+    }
+    const requiredHeaders = ['group_name', 'quantity_minimum', 'quantity_maximum', 'option_name', 'option_price'];
+    const headers = Object.keys(data[0]);
+    if (!requiredHeaders.every(h => headers.includes(h))) {
+        setError(`CSV is missing required headers. Required: ${requiredHeaders.join(', ')}`);
+        return;
+    }
+
+    const groupsMap = new Map<string, ChoiceGroupImportData>();
+    
+    for (const row of data) {
+        if (!row.group_name) continue;
+
+        if (!groupsMap.has(row.group_name)) {
+            groupsMap.set(row.group_name, {
+                group_name: row.group_name,
+                group_name_th: row.group_name_th || '',
+                group_description: row.group_description || '',
+                group_description_th: row.group_description_th || '',
+                quantity_minimum: parseInt(row.quantity_minimum, 10) || 1,
+                quantity_maximum: parseInt(row.quantity_maximum, 10) || 1,
+                options: [],
+            });
+        }
+
+        const group = groupsMap.get(row.group_name)!;
+        if (row.option_name) {
+             group.options.push({
+                option_name: row.option_name,
+                option_name_th: row.option_name_th || '',
+                option_price: parseFloat(row.option_price) || 0,
+            });
+        }
+    }
+
+    const finalData = Array.from(groupsMap.values());
+    if(finalData.length === 0) {
+        setError('No valid group data found in the CSV.');
+        return;
+    }
+
+    setParsedData(finalData);
+  };
+
+  const handleImport = () => {
+    if (parsedData.length === 0) {
+        toast({ variant: 'destructive', title: 'No data to import' });
+        return;
+    }
+    startTransition(async () => {
+        const result = await importChoiceGroupsAction(restaurantId, parsedData);
+        if (result?.error) {
+            toast({ variant: 'destructive', title: 'Import failed', description: result.error });
+        } else {
+            toast({ title: 'Import successful', description: `${result.count} new groups have been added.` });
+            setIsOpen(false);
+            router.refresh();
+        }
+    });
+  };
+
+  const downloadTemplate = () => {
+    const templateData = [{
+      group_name: 'Example Size Group',
+      group_name_th: 'กลุ่มขนาดตัวอย่าง',
+      group_description: 'Choose your size',
+      group_description_th: 'เลือกขนาดของคุณ',
+      quantity_minimum: 1,
+      quantity_maximum: 1,
+      option_name: 'Small',
+      option_name_th: 'เล็ก',
+      option_price: 0,
+    }, {
+      group_name: 'Example Size Group',
+      group_name_th: '',
+      group_description: '',
+      group_description_th: '',
+      quantity_minimum: 1,
+      quantity_maximum: 1,
+      option_name: 'Large',
+      option_name_th: 'ใหญ่',
+      option_price: 20,
+    }];
+    const csvString = unparse(templateData, {
+        columns: [
+            'group_name', 'group_name_th', 'group_description', 'group_description_th',
+            'quantity_minimum', 'quantity_maximum',
+            'option_name', 'option_name_th', 'option_price'
+        ]
+    });
+    const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `choice_group_import_template.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  const totalOptions = parsedData.reduce((acc, group) => acc + group.options.length, 0);
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => {
+        if(!open) resetState();
+        setIsOpen(open);
+    }}>
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <Upload className="mr-2 h-4 w-4" />
+          Import Groups
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Import Choice Groups from CSV</DialogTitle>
+          <DialogDescription>
+            Upload a CSV file to add new choice groups in bulk. Any groups with names that already exist will be skipped.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-4 space-y-4">
+            <div className="space-y-2">
+                <label htmlFor="csv-upload" className="text-sm font-medium">CSV File</label>
+                <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileChange} />
+            </div>
+
+            {error && (
+                <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4" />
+                    <span>{error}</span>
+                </div>
+            )}
+
+            {file && !error && parsedData.length > 0 && (
+                <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-center gap-2">
+                    <FileCheck2 className="h-4 w-4" />
+                    <span>File processed successfully. Found <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong> to import.</span>
+                </div>
+            )}
+        </div>
+        <DialogFooter className="justify-between sm:justify-between flex-col-reverse sm:flex-row gap-2">
+            <Button variant="ghost" onClick={downloadTemplate}>
+                <Download className="mr-2 h-4 w-4" />
+                Download Template
+            </Button>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+              <Button onClick={handleImport} disabled={isPending || parsedData.length === 0 || !!error}>
+                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Import
+              </Button>
+            </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -592,3 +592,86 @@ export async function updateOpeningTimesAction(restaurantId: number, data: z.inf
         return { error: 'Failed to update opening times.' };
     }
 }
+
+const ChoiceGroupImportSchema = z.object({
+    group_name: z.string(),
+    group_name_th: z.string().optional(),
+    group_description: z.string().optional(),
+    group_description_th: z.string().optional(),
+    quantity_minimum: z.number(),
+    quantity_maximum: z.number(),
+    options: z.array(z.object({
+        option_name: z.string(),
+        option_name_th: z.string().optional(),
+        option_price: z.number(),
+    })),
+});
+
+export async function importChoiceGroupsAction(restaurantId: number, data: z.infer<typeof ChoiceGroupImportSchema>[]) {
+    const validatedFields = z.array(ChoiceGroupImportSchema).safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid data format received by server.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+        
+        if (!restaurant) {
+            return { error: 'Restaurant not found.' };
+        }
+
+        const existingToppings = restaurant.menu.toppings || {};
+        const existingGroupNames = new Set(Object.values(existingToppings).map((g: any) => g.name));
+
+        const newGroupsData = validatedFields.data.filter(group => !existingGroupNames.has(group.group_name));
+
+        if (newGroupsData.length === 0) {
+            return { error: 'No new groups to import. All group names in the file already exist or the file is empty.' };
+        }
+
+        const updates: { [key: string]: any } = {};
+
+        for (const group of newGroupsData) {
+            const groupId = Math.floor(100000 + Math.random() * 900000);
+            
+            const newOptions = group.options.map(opt => ({
+                id: Math.floor(Math.random() * 1000000000),
+                product_id: 0,
+                name: opt.option_name,
+                name_th: opt.option_name_th || '',
+                description: '',
+                description_th: '',
+                price: opt.option_price,
+            }));
+
+            const newGroupPayload = {
+                id: groupId,
+                name: group.group_name,
+                name_th: group.group_name_th || '',
+                description: group.group_description || '',
+                description_th: group.group_description_th || '',
+                quantity_minimum: group.quantity_minimum,
+                quantity_maximum: group.quantity_maximum,
+                options: newOptions,
+            };
+
+            updates[`menu.toppings.${groupId}`] = newGroupPayload;
+        }
+
+        if (Object.keys(updates).length > 0) {
+            await db.collection('restaurants').updateOne(
+                { id: restaurantId },
+                { $set: updates }
+            );
+        }
+        
+        revalidatePath('/choice-groups');
+        return { success: true, count: newGroupsData.length };
+
+    } catch (e) {
+        console.error(e);
+        return { error: 'An unexpected error occurred during import.' };
+    }
+}
