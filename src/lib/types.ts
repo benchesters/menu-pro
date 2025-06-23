@@ -17,18 +17,30 @@ export interface MenuItem {
 
 export interface ProductVariation {
     id: number;
+    code: string;
+    remote_code: string;
+    container_price: number;
     price: number;
+    price_before_discount: number;
+    topping_ids: number[];
+    topping_properties: any[];
+    unit_pricing: null | any;
+    total_price: number;
+    dietary_attributes: object;
 }
 
 // Raw product structure from the database based on user-provided schema
 export interface Product {
     id: number;
-    food_name: string;
-    food_name_th: string;
-    description: string;
+    restaurant_url: string;
     section: string;
+    food_name: string;
+    description: string;
+    food_image_filename: string;
     food_image_url: string;
     variations: ProductVariation[];
+    section_th: string;
+    food_name_th: string;
     description_th: string;
 }
 
@@ -36,6 +48,12 @@ export interface MenuCategory {
     id: string;
     name: string;
     products: MenuItem[];
+    visible: boolean;
+}
+
+export interface MenuSection {
+  name: string;
+  visible: boolean;
 }
 
 export interface Restaurant {
@@ -47,5 +65,6 @@ export interface Restaurant {
     menu: {
         // This is the structure of the data AFTER transformation in getRestaurantData
         menu_categories: MenuCategory[];
+        menu_sections?: MenuSection[]; // For storing visibility
     };
 }

@@ -1,44 +1,106 @@
 
 'use client';
+import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
-import { Eye, Settings } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
+import { Eye, EyeOff, Settings } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
+import { updateSectionVisibilityAction } from '@/lib/actions';
+import { cn } from '@/lib/utils';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
+    visibleSections: MenuCategory[];
     activeSectionName: string;
     onSectionSelect: (sectionName: string) => void;
+    restaurantId: number;
 }
 
-export function SectionManagement({ sections, activeSectionName, onSectionSelect }: SectionManagementProps) {
+export function SectionManagement({ sections, visibleSections, activeSectionName, onSectionSelect, restaurantId }: SectionManagementProps) {
+    const [isVisibilityMode, setIsVisibilityMode] = useState(false);
+    const [isPending, startTransition] = useTransition();
+    const { toast } = useToast();
+
+    const handleVisibilityChange = (sectionName: string, visible: boolean) => {
+        startTransition(async () => {
+            const result = await updateSectionVisibilityAction(restaurantId, sectionName, visible);
+            if (result?.error) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Error updating visibility',
+                    description: result.error,
+                });
+            } else {
+                toast({
+                    title: 'Visibility updated',
+                    description: `${sectionName} is now ${visible ? 'visible' : 'hidden'}.`,
+                });
+            }
+        });
+    };
+
+    const sectionsToDisplay = isVisibilityMode ? sections : visibleSections;
 
     return (
         <div className="border rounded-lg bg-white p-4 h-full">
             <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Section Management</h3>
                 <div className="flex items-center gap-2">
-                    <button className="text-muted-foreground hover:text-foreground"><Eye className="h-4 w-4" /></button>
+                    <button onClick={() => setIsVisibilityMode(!isVisibilityMode)} className="text-muted-foreground hover:text-foreground">
+                        {isVisibilityMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                     <button className="text-muted-foreground hover:text-foreground"><Settings className="h-4 w-4" /></button>
                 </div>
             </div>
-            <ul className="space-y-1">
-                {sections.map((section) => {
-                    const isActive = activeSectionName === section.name;
-                    return (
-                        <li key={section.id}>
-                           <Button
-                                variant="ghost"
-                                className={`w-full justify-start pl-2 font-normal h-10 ${isActive ? 'bg-blue-100 text-primary hover:bg-blue-100' : ''}`}
-                                onClick={() => onSectionSelect(section.name)}
-                            >
-                                <span className={`h-2 w-2 rounded-full mr-3 ${isActive ? 'bg-green-500' : 'bg-gray-300'}`}></span>
-                                <span className="flex-1 text-left text-sm">{section.name}</span>
-                                <span className="text-muted-foreground text-xs">{section.products.length}</span>
-                            </Button>
+
+            {isVisibilityMode ? (
+                 <ul className="space-y-1">
+                    {sections.map((section) => (
+                        <li key={section.id} className="p-2 rounded-md hover:bg-muted/50">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <Eye className="h-4 w-4 text-muted-foreground" />
+                                    <div className="flex flex-col">
+                                        <span className="text-sm font-medium">{section.name} <span className="text-xs text-muted-foreground">({section.products.length})</span></span>
+                                        <span className={cn("text-xs font-bold", section.visible ? 'text-green-600' : 'text-red-600')}>
+                                            {section.visible ? 'VISIBLE' : 'HIDDEN'}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className='flex items-center gap-2'>
+                                    <Switch
+                                        checked={section.visible}
+                                        onCheckedChange={(checked) => handleVisibilityChange(section.name, checked)}
+                                        disabled={isPending}
+                                        aria-label={`Toggle visibility for ${section.name}`}
+                                    />
+                                    <button className="text-muted-foreground hover:text-foreground"><Settings className="h-4 w-4" /></button>
+                                </div>
+                            </div>
                         </li>
-                    )
-                })}
-            </ul>
+                    ))}
+                 </ul>
+            ) : (
+                <ul className="space-y-1">
+                    {sectionsToDisplay.map((section) => {
+                        const isActive = activeSectionName === section.name;
+                        return (
+                            <li key={section.id}>
+                            <Button
+                                    variant="ghost"
+                                    className={`w-full justify-start pl-2 font-normal h-10 ${isActive ? 'bg-blue-100 text-primary hover:bg-blue-100' : ''}`}
+                                    onClick={() => onSectionSelect(section.name)}
+                                >
+                                    <span className={`h-2 w-2 rounded-full mr-3 ${isActive ? 'bg-green-500' : 'bg-gray-300'}`}></span>
+                                    <span className="flex-1 text-left text-sm">{section.name}</span>
+                                    <span className="text-muted-foreground text-xs">{section.products.length}</span>
+                                </Button>
+                            </li>
+                        )
+                    })}
+                </ul>
+            )}
         </div>
     )
 }

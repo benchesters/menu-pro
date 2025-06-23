@@ -222,3 +222,31 @@ export async function updateMenuOrderAction(restaurantId: number, section: strin
     return { error: 'Failed to update menu order.' };
   }
 }
+
+export async function updateSectionVisibilityAction(restaurantId: number, sectionName: string, visible: boolean) {
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        // First, try to update an existing element in the menu_sections array
+        const result = await db.collection('restaurants').updateOne(
+          { id: restaurantId, 'menu.menu_sections.name': sectionName },
+          { $set: { 'menu.menu_sections.$.visible': visible } }
+        );
+
+        // If no element was matched and updated, it means the section is not in the array, so add it.
+        if (result.matchedCount === 0) {
+          await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $addToSet: { 'menu.menu_sections': { name: sectionName, visible: visible } } }
+          );
+        }
+        
+        revalidatePath('/');
+        return { success: true };
+
+    } catch (e) {
+        console.error('Failed to update section visibility:', e);
+        return { error: 'Database operation failed.' };
+    }
+}

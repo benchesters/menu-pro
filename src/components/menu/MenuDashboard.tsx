@@ -23,11 +23,12 @@ interface MenuDashboardProps {
 
 export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const restaurantId = restaurantData.id;
-    const sections = restaurantData.menu.menu_categories || [];
+    const allSections = restaurantData.menu.menu_categories || [];
+    const visibleSections = allSections.filter(s => s.visible);
 
-    const [activeSectionName, setActiveSectionName] = useState(sections[0]?.name || '');
+    const [activeSectionName, setActiveSectionName] = useState(visibleSections[0]?.name || '');
 
-    const activeSection = sections.find(s => s.name === activeSectionName);
+    const activeSection = allSections.find(s => s.name === activeSectionName);
     const displayedItems = activeSection?.products || [];
 
     const firstSchedule = restaurantData.schedules[0];
@@ -59,9 +60,11 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
             <div className="grid md:grid-cols-[300px_1fr] gap-6">
                 <aside>
                 <SectionManagement 
-                    sections={sections} 
+                    sections={allSections}
+                    visibleSections={visibleSections}
                     activeSectionName={activeSectionName}
                     onSectionSelect={setActiveSectionName}
+                    restaurantId={restaurantId}
                 />
                 </aside>
 
@@ -73,14 +76,14 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                 <h2 className="text-lg font-semibold">{restaurantData.restaurant_name}</h2>
                                 <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold">EDIT HOURS</Button></p>
                             </div>
-                            <AddItemDialog restaurantId={restaurantId} categories={sections.map(s => ({id: s.id, name: s.name}))}/>
+                            <AddItemDialog restaurantId={restaurantId} categories={allSections.map(s => ({id: s.id, name: s.name}))}/>
                         </div>
                         <div className="mt-4 flex justify-between items-center">
                             <h3 className="font-semibold">{activeSectionName}</h3>
                             <Button variant="link" className="text-primary font-semibold">EDIT SECTION</Button>
                         </div>
                     </div>
-                    <MenuList items={displayedItems} restaurantId={restaurantId} categories={sections} />
+                    <MenuList items={displayedItems} restaurantId={restaurantId} categories={allSections} />
                 </div>
                 </main>
             </div>

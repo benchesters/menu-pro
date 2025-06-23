@@ -35,7 +35,6 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
     
     const menuCategories = new Map<string, MenuItem[]>();
 
-    // This handles cases where menu or menu.foods might not exist
     const foods: Product[] = restaurantDoc.menu?.foods || [];
 
     for (const item of foods) {
@@ -67,6 +66,8 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
     const originalFoods = restaurantDoc.menu?.foods || [];
     const sectionsInOrder = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
 
+    const visibilityMap = new Map(restaurantDoc.menu.menu_sections?.map((s: any) => [s.name, s.visible]) || []);
+
     const transformedMenuCategories: MenuCategory[] = sectionsInOrder
       .map(sectionName => {
           const products = menuCategories.get(sectionName) || [];
@@ -74,6 +75,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
               id: sectionName,
               name: sectionName,
               products: products,
+              visible: visibilityMap.get(sectionName) ?? true, // Default to visible
           };
       })
       .filter(category => category.products.length > 0);
@@ -86,7 +88,8 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
       restaurant_name_th: restaurantDoc.restaurant_name_th,
       schedules: restaurantDoc.schedules,
       menu: {
-        menu_categories: transformedMenuCategories
+        menu_categories: transformedMenuCategories,
+        menu_sections: restaurantDoc.menu.menu_sections,
       }
     };
   } catch (error) {
