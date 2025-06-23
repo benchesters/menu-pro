@@ -48,6 +48,7 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
         const menuItem: MenuItem = {
           id: String(item.id),
           name: item.food_name,
+          name_th: item.food_name_th || '',
           description: item.description || '',
           description_th: item.description_th || '',
           price: item.variations?.[0]?.price ?? 0,
@@ -63,11 +64,20 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
         menuCategories.get(sectionName)!.push(menuItem);
     }
 
-    const transformedMenuCategories: MenuCategory[] = Array.from(menuCategories.entries()).map(([name, products]) => ({
-      id: name,
-      name: name,
-      products: products,
-    })).sort((a, b) => a.name.localeCompare(b.name));
+    const originalFoods = restaurantDoc.menu?.foods || [];
+    const sectionsInOrder = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
+
+    const transformedMenuCategories: MenuCategory[] = sectionsInOrder
+      .map(sectionName => {
+          const products = menuCategories.get(sectionName) || [];
+          return {
+              id: sectionName,
+              name: sectionName,
+              products: products,
+          };
+      })
+      .filter(category => category.products.length > 0);
+
 
     return {
       _id: restaurantDoc._id,

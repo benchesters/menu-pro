@@ -13,6 +13,17 @@ const ItemSchema = z.object({
   imageUrl: z.string().url('Must be a valid image URL.').optional().or(z.literal('')),
 });
 
+const UpdateItemSchema = z.object({
+  name: z.string().min(3, 'Name must be at least 3 characters.'),
+  name_th: z.string().optional(),
+  description: z.string().min(3, 'Description must be at least 3 characters.'),
+  description_th: z.string().optional(),
+  price: z.coerce.number().positive('Price must be a positive number.'),
+  categoryId: z.string().min(1, 'Category is required.'),
+  imageUrl: z.string().url('Must be a valid image URL.').optional().or(z.literal('')),
+});
+
+
 export async function createItemAction(restaurantId: number, data: z.infer<typeof ItemSchema>) {
   const validatedFields = ItemSchema.safeParse(data);
 
@@ -72,8 +83,54 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
   }
 }
 
-export async function updateItemAction(id: string, field: string, value: string | number) {
-    return { error: 'Update functionality is not implemented yet.' };
+export async function updateItemAction(itemId: string, restaurantId: number, data: z.infer<typeof UpdateItemSchema>) {
+  const validatedFields = UpdateItemSchema.safeParse(data);
+
+  if (!validatedFields.success) {
+    return {
+      error: "Invalid data provided."
+    };
+  }
+  
+  const numericItemId = parseInt(itemId, 10);
+  if (isNaN(numericItemId)) {
+    return { error: 'Invalid item ID.' };
+  }
+
+  try {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const { name, name_th, description, description_th, price, categoryId, imageUrl } = validatedFields.data;
+    
+    const result = await db.collection('restaurants').updateOne(
+      { id: restaurantId, "menu.foods.id": numericItemId },
+      { 
+        $set: { 
+          "menu.foods.$.food_name": name,
+          "menu.foods.$.food_name_th": name_th || '',
+          "menu.foods.$.description": description,
+          "menu.foods.$.description_th": description_th || '',
+          "menu.foods.$.section": categoryId,
+          "menu.foods.$.section_th": categoryId,
+          "menu.foods.$.food_image_url": imageUrl || '',
+          "menu.foods.$.variations.0.price": price,
+        } 
+      }
+    );
+
+    if (result.modifiedCount === 0) {
+        const itemExists = await db.collection('restaurants').findOne({ id: restaurantId, "menu.foods.id": numericItemId });
+        if (!itemExists) {
+          throw new Error('Could not find the item to update.');
+        }
+    }
+
+    revalidatePath('/');
+    return { success: true };
+  } catch (error) {
+    console.error(error);
+    return { error: 'Failed to update item.' };
+  }
 }
 
 export async function deleteItemAction(restaurantId: number, categoryId: string, productId: string) {
@@ -118,20 +175,28 @@ export async function updateMenuOrderAction(restaurantId: number, section: strin
     }
     
     const originalFoods = restaurant.menu.foods || [];
+    
+    // Create a map for quick lookups
     const foodMap = new Map(originalFoods.map((food: any) => [String(food.id), food]));
     
-    const sectionsInOrder = [...new Set(originalFoods.map((f: any) => f.section))];
+    // Get a unique list of all sections from the original data, preserving their relative order
+    const allSections = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
 
     const newFoods: any[] = [];
-    sectionsInOrder.forEach(sectionName => {
+    
+    // Iterate through all sections in their original order
+    allSections.forEach(sectionName => {
       if (sectionName === section) {
+        // If it's the section we're reordering, use the new order
         orderedIds.forEach(id => {
           const foodItem = foodMap.get(id);
           if (foodItem) {
             newFoods.push(foodItem);
+            foodMap.delete(id); // Remove from map to avoid duplication
           }
         });
       } else {
+        // Otherwise, add all items from that section
         const sectionItems = originalFoods.filter((f: any) => f.section === sectionName);
         newFoods.push(...sectionItems);
       }

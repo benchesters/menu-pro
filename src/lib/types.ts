@@ -5,6 +5,7 @@ import type { ObjectId } from "mongodb";
 export interface MenuItem {
   id: string;
   name: string;
+  name_th: string;
   description: string;
   description_th: string;
   price: number;
@@ -23,6 +24,7 @@ export interface ProductVariation {
 export interface Product {
     id: number;
     food_name: string;
+    food_name_th: string;
     description: string;
     section: string;
     food_image_url: string;

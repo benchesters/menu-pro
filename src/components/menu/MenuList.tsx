@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useTransition } from 'react';
-import type { MenuItem } from '@/lib/types';
+import type { MenuItem, MenuCategory } from '@/lib/types';
 import { MenuItemCard } from './MenuItemCard';
 import {
   DndContext,
@@ -21,9 +21,11 @@ import { updateMenuOrderAction } from '@/lib/actions';
 
 interface MenuListProps {
   items: MenuItem[];
+  restaurantId: number;
+  categories: MenuCategory[];
 }
 
-export function MenuList({ items }: MenuListProps) {
+export function MenuList({ items, restaurantId, categories }: MenuListProps) {
   const [activeItems, setActiveItems] = useState(items);
   const [, startTransition] = useTransition();
   const { toast } = useToast();
@@ -88,7 +90,7 @@ export function MenuList({ items }: MenuListProps) {
       <SortableContext items={activeItems} strategy={verticalListSortingStrategy}>
         <div className="divide-y">
           {activeItems.map((item) => (
-            <MenuItemCard key={item.id} item={item} />
+            <MenuItemCard key={item.id} item={item} restaurantId={restaurantId} categories={categories} />
           ))}
         </div>
       </SortableContext>

@@ -83,7 +83,7 @@ export default async function MenuManagementPage({ searchParams }: { searchParam
                     <Button variant="link" className="text-primary font-semibold">EDIT SECTION</Button>
                 </div>
             </div>
-            <MenuList items={displayedItems} />
+            <MenuList items={displayedItems} restaurantId={restaurantId} categories={sections} />
           </div>
         </main>
       </div>
