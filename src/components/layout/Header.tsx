@@ -22,37 +22,14 @@ export function Header({ restaurants }: HeaderProps) {
     const handleRestaurantChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
         params.set('restaurant_id', value);
-        if (pathname === '/') {
-            params.delete('section'); 
-        }
         router.push(`${pathname}?${params.toString()}`);
-    }
-
-    const handlePageChange = (value: string) => {
-        const params = new URLSearchParams(searchParams.toString());
-        router.push(`${value}?${params.toString()}`);
-    }
-
-    const getCurrentPage = () => {
-        if (pathname.startsWith('/choice-groups')) return '/choice-groups';
-        if (pathname.startsWith('/trash')) return '/trash';
-        return '/';
     }
 
   return (
     <header className="sticky top-0 z-10 hidden h-20 items-center gap-4 border-b bg-background px-4 md:px-6 md:flex">
       <div className="flex items-center gap-4 flex-1">
         <SidebarTrigger className="md:hidden" />
-        <Select value={getCurrentPage()} onValueChange={handlePageChange}>
-            <SelectTrigger className="w-[280px] h-12 text-lg font-semibold">
-                <SelectValue placeholder="Select an area" />
-            </SelectTrigger>
-            <SelectContent>
-                <SelectItem value="/">Menu Management</SelectItem>
-                <SelectItem value="/choice-groups">Choice Groups</SelectItem>
-                <SelectItem value="/trash">Trash</SelectItem>
-            </SelectContent>
-        </Select>
+        <h1 className="text-xl font-semibold tracking-tight">Menu Management</h1>
       </div>
       <div className="flex items-center gap-4 ml-auto">
         <div className="flex items-center gap-2">

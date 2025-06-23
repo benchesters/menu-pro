@@ -1,5 +1,6 @@
+
 'use client';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Sidebar,
   SidebarHeader,
@@ -22,13 +23,15 @@ import {
 } from 'lucide-react';
 
 export function AppSidebar() {
-  const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeView = searchParams.get('view') || 'menu';
 
-  const handleNavigate = (path: string) => {
-    // Preserve existing query params
+  const handleNavigate = (view: string) => {
     const currentParams = new URLSearchParams(window.location.search);
-    router.push(`${path}?${currentParams.toString()}`);
+    currentParams.set('view', view);
+    // Always navigate to the root page, but change the view parameter
+    router.push(`/?${currentParams.toString()}`);
   }
 
   return (
@@ -59,19 +62,19 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/')} tooltip={{children: 'Menu Management', side:'right'}} isActive={pathname === '/'}>
+            <SidebarMenuButton onClick={() => handleNavigate('menu')} tooltip={{children: 'Menu Management', side:'right'}} isActive={activeView === 'menu'}>
               <Settings />
               Menu Management
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/choice-groups')} tooltip={{children: 'Choice Groups', side:'right'}} isActive={pathname.startsWith('/choice-groups')}>
+            <SidebarMenuButton onClick={() => handleNavigate('choices')} tooltip={{children: 'Choice Groups', side:'right'}} isActive={activeView === 'choices'}>
               <Boxes />
               Choice Groups
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/trash')} tooltip={{children: 'Trash', side:'right'}} isActive={pathname.startsWith('/trash')}>
+            <SidebarMenuButton onClick={() => handleNavigate('trash')} tooltip={{children: 'Trash', side:'right'}} isActive={activeView === 'trash'}>
               <Trash />
               Trash
             </SidebarMenuButton>
