@@ -2,7 +2,7 @@
 'use client';
 import { useState, useTransition, useMemo } from 'react';
 import type { Restaurant, ToppingGroup, ToppingOption } from '@/lib/types';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
