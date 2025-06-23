@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -9,8 +9,9 @@ import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MenuCategory, MenuItem } from '@/lib/types';
 import { unparse } from 'papaparse';
-import { Download } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Input } from '@/components/ui/input';
 
 interface ExportDialogProps {
   sections: MenuCategory[];
@@ -19,8 +20,15 @@ interface ExportDialogProps {
 
 export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedSections, setSelectedSections] = useState<string[]>(() => sections.map(s => s.id));
   const { toast } = useToast();
+
+  const filteredSections = useMemo(() => {
+    return sections.filter(section => 
+        section.name.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [sections, searchQuery]);
 
   const handleSectionToggle = (sectionId: string, checked: boolean) => {
     setSelectedSections(prev => 
@@ -75,9 +83,18 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
     
     setIsOpen(false);
   };
-  
-  const allSelected = sections.length > 0 && selectedSections.length === sections.length;
-  const isIndeterminate = selectedSections.length > 0 && !allSelected;
+
+  const handleSelectAllFiltered = (checked: boolean) => {
+    const filteredIds = filteredSections.map(s => s.id);
+    if (checked) {
+        setSelectedSections(prev => [...new Set([...prev, ...filteredIds])]);
+    } else {
+        setSelectedSections(prev => prev.filter(id => !filteredIds.includes(id)));
+    }
+  }
+
+  const allFilteredSelected = filteredSections.length > 0 && filteredSections.every(s => selectedSections.includes(s.id));
+  const isFilteredIndeterminate = filteredSections.some(s => selectedSections.includes(s.id)) && !allFilteredSelected;
   const totalItemsToExport = selectedSections.reduce((acc, curr) => acc + (sections.find(s => s.id === curr)?.products.length ?? 0), 0)
 
   return (
@@ -96,18 +113,29 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
           <p className="text-sm text-muted-foreground mb-4">
             Select the sections you want to include in the CSV export.
           </p>
-          <div className="flex items-center space-x-3 border-b pb-2 mb-2">
-            <Checkbox
-              id="select-all"
-              checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-              onCheckedChange={(checked) => setSelectedSections(checked ? sections.map(s => s.id) : [])}
-              aria-label="Select all sections"
-            />
-            <Label htmlFor="select-all" className="font-semibold text-sm">Select All Sections</Label>
+          <div className="flex items-center justify-between border-b pb-2 mb-2 gap-4">
+            <div className="flex items-center space-x-3">
+              <Checkbox
+                id="select-all"
+                checked={allFilteredSelected ? true : isFilteredIndeterminate ? 'indeterminate' : false}
+                onCheckedChange={(checked) => handleSelectAllFiltered(!!checked)}
+                aria-label="Select all sections"
+              />
+              <Label htmlFor="select-all" className="font-semibold text-sm whitespace-nowrap">Select All</Label>
+            </div>
+            <div className="relative w-full max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Filter sections..."
+                className="pl-9 h-8"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
           </div>
           <ScrollArea className="h-64">
             <div className="space-y-1 p-1">
-              {sections.map(section => (
+              {filteredSections.map(section => (
                 <div key={section.id} className="flex items-center space-x-3 p-1">
                   <Checkbox
                     id={`section-${section.id}`}
