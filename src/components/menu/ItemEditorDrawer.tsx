@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useTransition, useEffect, useRef } from 'react';
+import { useState, useTransition, useEffect, useRef, useMemo } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import Image from 'next/image';
 import { z } from 'zod';
@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { Loader2, Trash2, UploadCloud, Plus } from 'lucide-react';
+import { Loader2, Trash2, UploadCloud, Plus, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const VariationSchema = z.object({
@@ -74,6 +74,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { setUndoAction } = useUndo();
+  const [choiceGroupSearch, setChoiceGroupSearch] = useState('');
   
   const isEditMode = !!item;
 
@@ -106,6 +107,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
   });
 
   const imageUrl = form.watch('imageUrl');
+  const toppingIds = form.watch('topping_ids') || [];
 
   useEffect(() => {
     if (isOpen) {
@@ -128,8 +130,24 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
             imageUrl: '',
             topping_ids: [],
         });
+        setChoiceGroupSearch('');
     }
   }, [item, isEditMode, form, isOpen, categories]);
+
+  const filteredAndSortedGroups = useMemo(() => {
+    return allChoiceGroups
+        .filter(group => 
+            group.name.toLowerCase().includes(choiceGroupSearch.toLowerCase()) ||
+            group.name_th.toLowerCase().includes(choiceGroupSearch.toLowerCase())
+        )
+        .sort((a, b) => {
+            const aIsSelected = toppingIds.includes(a.id);
+            const bIsSelected = toppingIds.includes(b.id);
+            if (aIsSelected && !bIsSelected) return -1;
+            if (!aIsSelected && bIsSelected) return 1;
+            return a.name.localeCompare(b.name);
+        });
+  }, [allChoiceGroups, choiceGroupSearch, toppingIds]);
 
   const onSubmit = (data: ItemFormValues) => {
     startTransition(async () => {
@@ -400,10 +418,19 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
                   control={form.control}
                   name="topping_ids"
                   render={() => (
-                    <FormItem>
-                      <ScrollArea className="h-40 rounded-md border p-4">
-                        <div className="space-y-4">
-                            {allChoiceGroups.map((group) => (
+                    <FormItem className="space-y-2">
+                        <div className="relative">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search choice groups..."
+                                value={choiceGroupSearch}
+                                onChange={(e) => setChoiceGroupSearch(e.target.value)}
+                                className="pl-8"
+                            />
+                        </div>
+                      <ScrollArea className="h-40 rounded-md border p-2">
+                        <div className="space-y-1">
+                            {filteredAndSortedGroups.map((group) => (
                             <FormField
                                 key={group.id}
                                 control={form.control}
@@ -411,7 +438,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
                                 render={({ field }) => {
                                 const fieldValues = field.value || [];
                                 return (
-                                    <FormItem key={group.id} className="flex flex-row items-center space-x-3 space-y-0">
+                                    <FormItem key={group.id} className="flex flex-row items-start space-x-3 space-y-0 rounded-md p-2 hover:bg-muted">
                                     <FormControl>
                                         <Checkbox
                                         checked={fieldValues.includes(group.id)}
@@ -422,12 +449,18 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
                                         }}
                                         />
                                     </FormControl>
-                                    <FormLabel className="font-normal">{group.name}</FormLabel>
+                                    <div className="space-y-1 leading-none">
+                                        <FormLabel className="font-normal">{group.name}</FormLabel>
+                                        <p className="text-xs text-muted-foreground">{group.name_th}</p>
+                                    </div>
                                     </FormItem>
                                 );
                                 }}
                             />
                             ))}
+                             {filteredAndSortedGroups.length === 0 && (
+                                <p className="text-sm text-muted-foreground text-center py-4">No groups found.</p>
+                            )}
                         </div>
                       </ScrollArea>
                       <FormMessage />
