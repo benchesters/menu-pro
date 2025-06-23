@@ -171,8 +171,8 @@ export function MenuItemCard({ item, restaurantId, categories, language }: MenuI
                     )}
                 </div>
             </div>
-            <div className="flex items-center gap-2 ml-4">
-                <div className="font-price font-semibold text-lg whitespace-nowrap text-right w-36 p-1">
+            <div className="flex items-center gap-4 ml-4">
+                <div className="font-price font-semibold text-lg whitespace-nowrap text-right p-1">
                     {displayPrice}
                 </div>
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsDrawerOpen(true)}>
