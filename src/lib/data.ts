@@ -99,7 +99,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
           restaurantId: restaurantDoc.id,
           categoryId: sectionName,
           topping_ids: uniqueToppingIds,
-          deletedAt: item.deletedAt,
+          deletedAt: item.deletedAt ? new Date(item.deletedAt).toISOString() : undefined,
         };
         
         if (!menuCategories.has(sectionName)) {
@@ -161,7 +161,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
                 description_th: opt.description_th || '',
                 price: opt.price || 0,
             })),
-        deletedAt: group.deletedAt,
+        deletedAt: group.deletedAt ? new Date(group.deletedAt).toISOString() : undefined,
     }));
 
     const transformedMenuSections: MenuSection[] = (restaurantDoc.menu?.menu_sections || [])
@@ -171,7 +171,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         hide_reason: s.hide_reason
           ? {
               ...s.hide_reason,
-              timestamp: s.hide_reason.timestamp,
+              timestamp: s.hide_reason.timestamp ? new Date(s.hide_reason.timestamp).toISOString() : '',
             }
           : undefined,
       }));
