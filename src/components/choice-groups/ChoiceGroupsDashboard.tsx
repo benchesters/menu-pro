@@ -1,12 +1,13 @@
 
 'use client';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useMemo } from 'react';
 import type { Restaurant, ToppingGroup, ToppingOption } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Plus } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Plus, Edit, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { EditableField } from '@/components/menu/EditableField';
@@ -19,9 +20,21 @@ interface ChoiceGroupsDashboardProps {
 export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardProps) {
     const choiceGroups = restaurantData.menu.toppings || [];
     const [selectedGroup, setSelectedGroup] = useState<ToppingGroup | null>(choiceGroups[0] || null);
+    const [searchQuery, setSearchQuery] = useState('');
     const [, startTransition] = useTransition();
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
+
+    const filteredChoiceGroups = useMemo(() => {
+        if (!searchQuery) {
+            return choiceGroups;
+        }
+        const lowerCaseQuery = searchQuery.toLowerCase();
+        return choiceGroups.filter(group => 
+            group.name.toLowerCase().includes(lowerCaseQuery) ||
+            group.name_th.toLowerCase().includes(lowerCaseQuery)
+        );
+    }, [choiceGroups, searchQuery]);
 
     const handleGroupSave = (field: keyof Omit<ToppingGroup, 'options' | 'id'>, value: string | number) => {
         if (!selectedGroup) return;
@@ -80,9 +93,18 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             <div className="grid md:grid-cols-[300px_1fr] gap-6">
                 <aside>
                     <div className="border rounded-lg bg-white p-4 h-full">
-                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">Groups</h3>
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Groups</h3>
+                        <div className="relative mb-4">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search groups..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="pl-8"
+                            />
+                        </div>
                         <ul className="space-y-1">
-                            {choiceGroups.map(group => (
+                            {filteredChoiceGroups.map(group => (
                                 <li 
                                     key={group.id} 
                                     className={cn(
@@ -98,6 +120,11 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                     <span className="text-xs text-muted-foreground">({group.options.length})</span>
                                 </li>
                             ))}
+                            {filteredChoiceGroups.length === 0 && (
+                                <li className="text-center text-sm text-muted-foreground py-4">
+                                    No groups found.
+                                </li>
+                            )}
                         </ul>
                     </div>
                 </aside>
@@ -120,7 +147,10 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             </div>
                                         </div>
                                     </div>
-                                    <Button variant="outline">Edit Group</Button>
+                                    <Button variant="outline">
+                                        <Edit className="mr-2 h-4 w-4" />
+                                        Edit Group
+                                    </Button>
                                 </div>
                                 <div className="text-sm text-muted-foreground pt-4 flex items-center gap-4">
                                     <div className="flex items-center gap-1">
