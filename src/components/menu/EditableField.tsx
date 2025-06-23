@@ -85,8 +85,8 @@ export function EditableField({
           inputMode={inputType === 'number' ? 'decimal' : 'text'}
           aria-label={`Edit ${label}`}
           className={cn(
-            'pr-16 h-auto py-1',
-            isNumeric && 'pl-8', // Add left padding for symbol
+            'pr-14 h-auto py-1',
+            isNumeric && 'pl-7',
             textClassName
           )}
           disabled={isPending}

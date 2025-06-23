@@ -255,7 +255,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             <TableRow>
                                                 <TableHead>Name (EN)</TableHead>
                                                 <TableHead>Name (TH)</TableHead>
-                                                <TableHead className="w-[120px] text-right">Price</TableHead>
+                                                <TableHead className="text-right">Price</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
