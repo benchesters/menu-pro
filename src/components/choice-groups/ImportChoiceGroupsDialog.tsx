@@ -6,13 +6,15 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Upload, Download, Loader2, FileCheck2, AlertCircle, Trash2 } from 'lucide-react';
+import { Upload, Download, Loader2, FileCheck2, AlertCircle, Trash2, ExternalLink, ChevronsRight } from 'lucide-react';
 import { parse, unparse } from 'papaparse';
 import { importChoiceGroupsAction } from '@/lib/actions';
 import { useRouter } from 'next/navigation';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
+import Link from 'next/link';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,15 +52,20 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const router = useRouter();
+  
   const [wipeData, setWipeData] = useState(false);
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
 
+  const [trashedConflicts, setTrashedConflicts] = useState<string[]>([]);
+  const [groupsToOverwrite, setGroupsToOverwrite] = useState<string[]>([]);
 
   const resetState = () => {
     setFile(null);
     setParsedData([]);
     setError(null);
     setWipeData(false);
+    setTrashedConflicts([]);
+    setGroupsToOverwrite([]);
   }
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -127,7 +134,6 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
         setError('No valid group data found in the CSV.');
         return;
     }
-
     setParsedData(finalData);
   };
 
@@ -136,11 +142,18 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
         toast({ variant: 'destructive', title: 'No data to import' });
         return;
     }
+    setError(null);
+    setTrashedConflicts([]);
+
     startTransition(async () => {
-        const result = await importChoiceGroupsAction(restaurantId, parsedData, wipeData);
+        const result = await importChoiceGroupsAction(restaurantId, parsedData, { wipeData, overwriteTrashed: groupsToOverwrite });
+
         if (result?.error) {
-            toast({ variant: 'destructive', title: 'Import failed', description: result.error });
-        } else {
+            setError(result.error);
+        } else if (result.success === false && result.conflicts?.trashed) {
+            setTrashedConflicts(result.conflicts.trashed);
+            setGroupsToOverwrite(result.conflicts.trashed); // Pre-select all for convenience
+        } else if (result.success) {
             let description = `${result.count ?? 0} new groups have been added.`;
             if (result.wipedCount && result.wipedCount > 0) {
                 description = `Replaced ${result.wipedCount} existing groups with ${result.count ?? 0} from your file.`
@@ -204,6 +217,8 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
 
   const totalOptions = parsedData.reduce((acc, group) => acc + group.options.length, 0);
 
+  const isConflictState = trashedConflicts.length > 0;
+
   return (
     <>
     <Dialog open={isOpen} onOpenChange={(open) => {
@@ -218,36 +233,57 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Import Choice Groups from CSV</DialogTitle>
+          <DialogTitle>{isConflictState ? 'Resolve Import Conflict' : 'Import Choice Groups from CSV'}</DialogTitle>
           <DialogDescription>
-            Upload a CSV file to add or replace choice groups. By default, groups with names that already exist will be skipped.
+            {isConflictState 
+                ? 'Some groups in your file already exist in the trash. Choose which ones to permanently delete to proceed.'
+                : 'Upload a CSV file to add or replace choice groups. By default, groups with names that already exist will be skipped.'
+            }
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
-            <div className="space-y-2">
-                <label htmlFor="csv-upload" className="text-sm font-medium">CSV File</label>
-                <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileChange} />
-            </div>
-
-            <Separator />
-            
-            <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
-                <div className="flex flex-col space-y-1">
-                    <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">
-                        Wipe and Replace
-                    </Label>
-                    <p className="text-sm text-yellow-800/80">
-                        Delete all current groups and replace them with the uploaded file.
-                    </p>
+            {isConflictState ? (
+                <div className="space-y-4">
+                    <div className="space-y-2">
+                        {trashedConflicts.map(groupName => (
+                            <div key={groupName} className="flex items-center space-x-3 p-2 rounded-md border">
+                                <Checkbox
+                                    id={`overwrite-${groupName}`}
+                                    checked={groupsToOverwrite.includes(groupName)}
+                                    onCheckedChange={(checked) => {
+                                        setGroupsToOverwrite(prev => 
+                                            checked 
+                                            ? [...prev, groupName] 
+                                            : prev.filter(g => g !== groupName)
+                                        );
+                                    }}
+                                />
+                                <Label htmlFor={`overwrite-${groupName}`} className="font-normal flex-1 text-sm">
+                                    Permanently delete existing <span className="font-semibold">{groupName}</span> and import new version.
+                                </Label>
+                            </div>
+                        ))}
+                    </div>
+                     <Link href="/trash" className={buttonVariants({ variant: 'link' }, "p-0 h-auto")}>
+                        Not sure? Review items in trash <ExternalLink className="ml-1 h-4 w-4" />
+                    </Link>
                 </div>
-                <Switch
-                    id="wipe-data-switch"
-                    checked={wipeData}
-                    onCheckedChange={handleWipeToggle}
-                    className="flex-shrink-0"
-                    aria-label="Wipe and replace all existing choice groups"
-                />
-            </div>
+            ) : (
+                <>
+                <div className="space-y-2">
+                    <label htmlFor="csv-upload" className="text-sm font-medium">CSV File</label>
+                    <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileChange} />
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
+                    <div className="flex flex-col space-y-1">
+                        <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">Wipe and Replace</Label>
+                        <p className="text-sm text-yellow-800/80">Delete all current groups and replace them with the uploaded file.</p>
+                    </div>
+                    <Switch id="wipe-data-switch" checked={wipeData} onCheckedChange={handleWipeToggle} className="flex-shrink-0" aria-label="Wipe and replace all existing choice groups"/>
+                </div>
+                </>
+            )}
 
             {error && (
                 <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
@@ -256,7 +292,7 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
                 </div>
             )}
 
-            {file && !error && (parsedData.length > 0 || wipeData) && (
+            {file && !error && !isConflictState && (parsedData.length > 0 || wipeData) && (
                 <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
                     <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
                     { wipeData ? (
@@ -268,15 +304,17 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
             )}
         </div>
         <DialogFooter className="justify-between sm:justify-between flex-col-reverse sm:flex-row gap-2">
-            <Button variant="ghost" onClick={downloadTemplate}>
-                <Download className="mr-2 h-4 w-4" />
-                Download Template
-            </Button>
+            {!isConflictState && (
+                <Button variant="ghost" onClick={downloadTemplate}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Download Template
+                </Button>
+            )}
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
               <Button onClick={handleImport} disabled={isPending || (parsedData.length === 0 && !wipeData) || !!error}>
                 {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {wipeData ? 'Wipe & Import' : 'Import'}
+                {isConflictState ? 'Overwrite & Import' : (wipeData ? 'Wipe & Import' : 'Import')}
               </Button>
             </div>
         </DialogFooter>

@@ -659,80 +659,86 @@ const ChoiceGroupImportSchema = z.object({
     })),
 });
 
-export async function importChoiceGroupsAction(restaurantId: number, data: z.infer<typeof ChoiceGroupImportSchema>[], wipeData: boolean) {
+export async function importChoiceGroupsAction(
+    restaurantId: number, 
+    data: z.infer<typeof ChoiceGroupImportSchema>[], 
+    options: { wipeData?: boolean, overwriteTrashed?: string[] } = {}
+) {
     const validatedFields = z.array(ChoiceGroupImportSchema).safeParse(data);
     if (!validatedFields.success) {
         return { error: 'Invalid data format received by server.' };
     }
 
+    const { wipeData = false, overwriteTrashed = [] } = options;
+
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+        let restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+        if (!restaurant) return { error: 'Restaurant not found.' };
+
+        const importedGroupNames = new Set(validatedFields.data.map(g => g.group_name));
         
-        if (!restaurant) {
-            return { error: 'Restaurant not found.' };
+        if (!wipeData) {
+            const allExistingGroups = Object.values(restaurant.menu.toppings || {});
+            const activeConflicts = allExistingGroups.filter((g: any) => !g.deletedAt && importedGroupNames.has(g.name)).map((g: any) => g.name);
+            if (activeConflicts.length > 0) {
+                return { error: `Cannot import. The following active groups already exist: ${activeConflicts.join(', ')}. Please rename them in your CSV or use the Wipe & Replace option.` };
+            }
+            const trashedConflicts = allExistingGroups.filter((g: any) => g.deletedAt && importedGroupNames.has(g.name)).map((g: any) => g.name);
+            const unhandledTrashedConflicts = trashedConflicts.filter(name => !overwriteTrashed.includes(name));
+
+            if (unhandledTrashedConflicts.length > 0) {
+                return { success: false, conflicts: { trashed: unhandledTrashedConflicts } };
+            }
         }
-
-        const existingToppings = restaurant.menu.toppings || {};
-        const updatePayload: { [key: string]: any } = {};
-        let wipedCount = 0;
-
-        if (wipeData) {
-            const now = new Date().toISOString();
-            for (const groupId in existingToppings) {
-                if (Object.prototype.hasOwnProperty.call(existingToppings, groupId)) {
-                    const group = existingToppings[groupId];
-                    if (group && !group.deletedAt) {
-                        updatePayload[`menu.toppings.${groupId}.deletedAt`] = now;
-                        wipedCount++;
-                    }
-                }
+        
+        // --- Write Path ---
+        if (overwriteTrashed.length > 0) {
+            const unsetPayload: { [key: string]: string } = {};
+            const restaurantToppings = restaurant.menu.toppings || {};
+            for (const groupName of overwriteTrashed) {
+                const groupId = Object.keys(restaurantToppings).find(key => restaurantToppings[key].name === groupName && restaurantToppings[key].deletedAt);
+                if (groupId) unsetPayload[`menu.toppings.${groupId}`] = "";
+            }
+            if (Object.keys(unsetPayload).length > 0) {
+                await db.collection('restaurants').updateOne({ id: restaurantId }, { $unset: unsetPayload });
+                restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+                if (!restaurant) return { error: 'Restaurant re-fetch failed.' };
             }
         }
 
-        const existingGroupNames = new Set(Object.values(existingToppings).map((g: any) => g.name));
-
-        const groupsToImport = wipeData 
-            ? validatedFields.data
-            : validatedFields.data.filter(group => !existingGroupNames.has(group.group_name));
-
-        if (groupsToImport.length === 0 && !wipeData) {
-             return { error: 'No new groups to import. All group names in the file already exist or the file is empty.' };
+        const updatePayload: { [key: string]: any } = {};
+        let wipedCount = 0;
+        if (wipeData) {
+            const now = new Date().toISOString();
+            const toppings = restaurant.menu.toppings || {};
+            for (const groupId in toppings) {
+                if (toppings[groupId] && !toppings[groupId].deletedAt) {
+                    updatePayload[`menu.toppings.${groupId}.deletedAt`] = now;
+                    wipedCount++;
+                }
+            }
         }
         
+        const finalExistingGroupNames = new Set(Object.values(restaurant.menu.toppings || {}).filter((g: any) => !g.deletedAt).map((g: any) => g.name));
+        const groupsToImport = validatedFields.data.filter(g => !finalExistingGroupNames.has(g.group_name));
+
         for (const group of groupsToImport) {
-            const groupId = Math.floor(100000 + Math.random() * 900000);
-            
+             const groupId = Math.floor(100000 + Math.random() * 900000);
             const newOptions = group.options.map(opt => ({
-                id: Math.floor(Math.random() * 1000000000),
-                product_id: 0,
-                name: opt.option_name,
-                name_th: opt.option_name_th || '',
-                description: '',
-                description_th: '',
-                price: opt.option_price,
+                id: Math.floor(Math.random() * 1000000000), product_id: 0, name: opt.option_name,
+                name_th: opt.option_name_th || '', description: '', description_th: '', price: opt.option_price,
             }));
-
-            const newGroupPayload = {
-                id: groupId,
-                name: group.group_name,
-                name_th: group.group_name_th || '',
-                description: group.group_description || '',
-                description_th: group.group_description_th || '',
-                quantity_minimum: group.quantity_minimum,
-                quantity_maximum: group.quantity_maximum,
-                options: newOptions,
+            updatePayload[`menu.toppings.${groupId}`] = {
+                id: groupId, name: group.group_name, name_th: group.group_name_th || '',
+                description: group.group_description || '', description_th: group.group_description_th || '',
+                quantity_minimum: group.quantity_minimum, quantity_maximum: group.quantity_maximum, options: newOptions,
             };
-
-            updatePayload[`menu.toppings.${groupId}`] = newGroupPayload;
         }
 
         if (Object.keys(updatePayload).length > 0) {
-            await db.collection('restaurants').updateOne(
-                { id: restaurantId },
-                { $set: updatePayload }
-            );
+            await db.collection('restaurants').updateOne({ id: restaurantId }, { $set: updatePayload });
         }
         
         revalidatePath('/choice-groups');
