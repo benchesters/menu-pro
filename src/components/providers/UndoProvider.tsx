@@ -2,34 +2,42 @@
 'use client';
 
 import { useState, useCallback, ReactNode } from 'react';
-import { UndoContext, UndoAction, UndoContextType } from '@/hooks/use-undo';
+import { UndoContext, UndoAction } from '@/hooks/use-undo';
+
+const MAX_UNDO_HISTORY = 10;
 
 export function UndoProvider({ children }: { children: ReactNode }) {
-  const [lastAction, setLastAction] = useState<UndoAction | null>(null);
+  const [undoStack, setUndoStack] = useState<UndoAction[]>([]);
 
   const setUndoAction = useCallback((action: Omit<UndoAction, 'id' | 'timestamp'>) => {
-    setLastAction({
+    const newAction = {
       ...action,
       id: new Date().getTime().toString(),
       timestamp: new Date(),
+    };
+    
+    setUndoStack(prevStack => {
+      const newStack = [newAction, ...prevStack];
+      return newStack.slice(0, MAX_UNDO_HISTORY);
     });
   }, []);
   
-  const clearUndoAction = useCallback(() => {
-    setLastAction(null);
+  const clearTopUndoAction = useCallback(() => {
+    setUndoStack(prevStack => prevStack.slice(1));
   }, []);
 
   const triggerUndo = useCallback(async () => {
-    if (lastAction) {
-      // Execute the action first, then clear it.
-      // The pending state in the toast will prevent multiple undos.
-      await lastAction.execute();
-      setLastAction(null);
+    const actionToUndo = undoStack[0];
+    if (actionToUndo) {
+      await actionToUndo.execute();
+      setUndoStack(prevStack => prevStack.slice(1));
     }
-  }, [lastAction]);
+  }, [undoStack]);
+
+  const lastAction = undoStack.length > 0 ? undoStack[0] : null;
 
   return (
-    <UndoContext.Provider value={{ lastAction, setUndoAction, clearUndoAction, triggerUndo }}>
+    <UndoContext.Provider value={{ lastAction, undoStack, setUndoAction, clearTopUndoAction, triggerUndo }}>
       {children}
     </UndoContext.Provider>
   );

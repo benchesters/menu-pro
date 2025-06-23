@@ -1,3 +1,4 @@
+
 'use client';
 
 import { createContext, useContext } from 'react';
@@ -10,10 +11,11 @@ export interface UndoAction {
 }
 
 export interface UndoContextType {
-  lastAction: UndoAction | null;
+  lastAction: UndoAction | null; // The most recent action, for the toast to display
+  undoStack: UndoAction[]; // The full history
   setUndoAction: (action: Omit<UndoAction, 'id' | 'timestamp'>) => void;
-  clearUndoAction: () => void;
-  triggerUndo: () => Promise<void>;
+  clearTopUndoAction: () => void; // Removes the last action without executing it
+  triggerUndo: () => Promise<void>; // Executes the last action and removes it
 }
 
 export const UndoContext = createContext<UndoContextType | null>(null);
