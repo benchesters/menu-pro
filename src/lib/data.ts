@@ -14,7 +14,10 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
     // Only fetch the two specified restaurants to prevent a slow query on a large database.
     const restaurants = await restaurantsCollection.find({ id: { $in: [99999, 398123] } }, {
       projection: { id: 1, restaurant_name: 1, _id: 0 }
-    }).sort({ restaurant_name: 1 }).toArray();
+    }).toArray();
+
+    // Sort in the application to reduce database load.
+    restaurants.sort((a, b) => (a.restaurant_name || '').localeCompare(b.restaurant_name || ''));
 
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
   } catch (error) {
@@ -57,7 +60,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         : allFoods.filter((food: any) => food && !food.deletedAt);
 
     const foodItemsBySection = new Map<string, MenuItem[]>();
-    const sectionThMap = new Map<string, string>();
 
     for (const item of foodsToProcess) {
         if (!item || !item.section || item.id == null) {
@@ -65,7 +67,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         }
 
         const sectionName = item.section;
-        const sectionNameTh = item.section_th || sectionName;
         
         const variations: ProductVariation[] = (item.variations || [])
             .filter(Boolean)
@@ -105,7 +106,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         
         if (!foodItemsBySection.has(sectionName)) {
           foodItemsBySection.set(sectionName, []);
-          sectionThMap.set(sectionName, sectionNameTh);
         }
         foodItemsBySection.get(sectionName)!.push(menuItem);
     }
@@ -122,7 +122,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
           return {
               id: section.name,
               name: section.name,
-              name_th: sectionThMap.get(section.name) || section.name,
+              name_th: section.name_th || section.name,
               products: products,
               visible: section.visible ?? true,
           };
@@ -134,7 +134,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     const rawToppings = restaurantDoc.menu?.toppings || {};
     const allToppings = Object.values(rawToppings);
     
-    const validToppings = allToppings.filter((group): group is object => group && typeof group === 'object' && group.id != null);
+    const validToppings = allToppings.filter((group): group is object => group && typeof group === 'object' && 'id' in group && group.id != null);
     
     const toppingsToProcess = options.includeDeleted
         ? validToppings.filter((group: any) => group.deletedAt)
@@ -151,7 +151,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         quantity_maximum: group.quantity_maximum ?? 1,
         options: (group.options || [])
             .filter(Boolean)
-            .filter((opt: any) => opt.id != null)
+            .filter((opt: any) => opt && opt.id != null)
             .map((opt: any) => ({
                 id: opt.id,
                 product_id: opt.product_id || 0,
