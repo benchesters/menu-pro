@@ -25,6 +25,9 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
   const { toast } = useToast();
 
   const filteredSections = useMemo(() => {
+    if (!searchQuery) {
+        return sections;
+    }
     return sections.filter(section => 
         section.name.toLowerCase().includes(searchQuery.toLowerCase())
     );
@@ -109,34 +112,42 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
         <DialogHeader>
           <DialogTitle>Export Menu to CSV</DialogTitle>
         </DialogHeader>
-        <div className="py-4">
-          <p className="text-sm text-muted-foreground mb-4">
+        <div className="py-4 space-y-4">
+          <p className="text-sm text-muted-foreground">
             Select the sections you want to include in the CSV export.
           </p>
-          <div className="flex items-center border-b pb-2 mb-2 gap-4">
-            <div className="flex items-center space-x-3 flex-shrink-0">
+
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Filter sections..."
+              className="pl-9 h-9 w-full"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          
+          <div className="flex items-center justify-between border-y py-2">
+            <div className="flex items-center space-x-3">
               <Checkbox
                 id="select-all"
                 checked={allFilteredSelected ? true : isFilteredIndeterminate ? 'indeterminate' : false}
                 onCheckedChange={(checked) => handleSelectAllFiltered(!!checked)}
-                aria-label="Select all sections"
+                aria-label="Select all filtered sections"
               />
-              <Label htmlFor="select-all" className="font-semibold text-sm whitespace-nowrap">Select All</Label>
+              <Label htmlFor="select-all" className="font-normal text-sm">
+                Select All {searchQuery && `(${filteredSections.length} matching)`}
+              </Label>
             </div>
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Filter sections..."
-                className="pl-9 h-8 w-full"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
+            <span className="text-sm text-muted-foreground">
+                {selectedSections.length} of {sections.length} selected
+            </span>
           </div>
-          <ScrollArea className="h-64">
+
+          <ScrollArea className="h-60 border-b">
             <div className="space-y-1 p-1">
               {filteredSections.map(section => (
-                <div key={section.id} className="flex items-center space-x-3 p-1">
+                <div key={section.id} className="flex items-center space-x-3 p-2 rounded-md hover:bg-muted">
                   <Checkbox
                     id={`section-${section.id}`}
                     checked={selectedSections.includes(section.id)}
@@ -147,6 +158,11 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
                   </Label>
                 </div>
               ))}
+               {filteredSections.length === 0 && (
+                <div className="text-center py-8 text-sm text-muted-foreground">
+                  No sections match your search.
+                </div>
+              )}
             </div>
           </ScrollArea>
         </div>
