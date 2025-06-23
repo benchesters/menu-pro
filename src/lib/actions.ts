@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import clientPromise from './mongodb';
 import { ObjectId } from 'mongodb';
-import { getDeletedData, getRestaurantChoiceGroups } from './data';
+import { getDeletedData, getRestaurantChoiceGroups, getRestaurants } from './data';
 
 const VariationSchema = z.object({
   id: z.number().optional(),
@@ -564,4 +564,9 @@ export async function getChoiceGroupsAction(restaurantId: number) {
     const data = await getRestaurantChoiceGroups(restaurantId);
     if (!data?.menu.toppings) return null;
     return JSON.parse(JSON.stringify(data.menu.toppings));
+}
+
+export async function getRestaurantListAction() {
+    const restaurants = await getRestaurants();
+    return JSON.parse(JSON.stringify(restaurants));
 }

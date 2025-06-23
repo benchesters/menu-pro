@@ -8,20 +8,17 @@ import { UndoProvider } from '@/components/providers/UndoProvider';
 import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
-import { getRestaurants } from '@/lib/data';
 
 export const metadata: Metadata = {
   title: 'Menu Management',
   description: 'Edit your offerings by easily changing anything about your menu below',
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const restaurants = await getRestaurants();
-
   return (
     <html lang="en" suppressHydrationWarning>
        <head>
@@ -35,8 +32,7 @@ export default async function RootLayout({
             <SidebarProvider>
                 <AppSidebar />
                 <SidebarInset>
-                    <Header restaurants={restaurants} />
-                    {children}
+                    <Header />
                 </SidebarInset>
             </SidebarProvider>
             <Toaster />

@@ -1,23 +1,35 @@
 
 'use client';
 
+import { useState, useEffect } from 'react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
+import { getRestaurantListAction } from '@/lib/actions';
 
-interface HeaderProps {
-    restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
-}
+type RestaurantListItem = Pick<Restaurant, 'id' | 'restaurant_name'>;
 
-export function Header({ restaurants }: HeaderProps) {
+export function Header() {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const currentRestaurantId = searchParams.get('restaurant_id') || '99999';
     const { language, setLanguage } = useLanguage();
+    
+    const [restaurants, setRestaurants] = useState<RestaurantListItem[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        getRestaurantListAction().then(data => {
+            if (data) {
+                setRestaurants(data);
+            }
+            setIsLoading(false);
+        });
+    }, []);
 
     const handleRestaurantChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -34,9 +46,9 @@ export function Header({ restaurants }: HeaderProps) {
       <div className="flex items-center gap-4 ml-auto">
         <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Restaurant</span>
-            <Select value={currentRestaurantId} onValueChange={handleRestaurantChange}>
+            <Select value={currentRestaurantId} onValueChange={handleRestaurantChange} disabled={isLoading}>
               <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Select restaurant" />
+                <SelectValue placeholder={isLoading ? "Loading..." : "Select restaurant"} />
               </SelectTrigger>
               <SelectContent>
                 {restaurants.map(r => (
