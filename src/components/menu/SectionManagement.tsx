@@ -18,10 +18,10 @@ interface SectionManagementProps {
     restaurantId: number;
     language: Language;
     isSearching?: boolean;
+    mode: 'list' | 'visibility';
 }
 
-export const SectionManagement = memo(({ sections, activeSectionName, onSectionSelect, restaurantId, language, isSearching = false }: SectionManagementProps) => {
-    const [isVisibilityMode, setIsVisibilityMode] = useState(false);
+export const SectionManagement = memo(({ sections, activeSectionName, onSectionSelect, restaurantId, language, isSearching = false, mode }: SectionManagementProps) => {
     const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
@@ -60,20 +60,12 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
     return (
         <div className={cn("border rounded-lg bg-white p-4 h-full transition-opacity", isSearching && "opacity-50 pointer-events-none")}>
             <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Section Management</h3>
-                <div className="flex items-center">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsVisibilityMode(!isVisibilityMode)}>
-                        {isVisibilityMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        <span className="sr-only">Manage Visibility</span>
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" disabled>
-                        <Settings className="h-4 w-4" />
-                        <span className="sr-only">Section Settings</span>
-                    </Button>
-                </div>
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    {mode === 'list' ? 'Sections' : 'Manage Visibility'}
+                </h3>
             </div>
 
-            {isVisibilityMode ? (
+            {mode === 'visibility' ? (
                  <ul className="space-y-1">
                     {sections.map((section) => (
                         <li key={section.id} className="p-2 rounded-md hover:bg-muted/50">
