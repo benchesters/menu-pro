@@ -1,13 +1,13 @@
 
 'use client';
 
-import { useState, useMemo, useTransition } from 'react';
+import { useState, useMemo, useTransition, memo } from 'react';
 import type { Restaurant } from '@/lib/types';
 import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, X, Loader2 } from 'lucide-react';
+import { Search, X, Loader2, Upload } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
+import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
 
 interface MenuDashboardProps {
@@ -93,25 +94,34 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     </SelectContent>
                     </Select>
                 </div>
-                <div className="relative w-full max-w-sm">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input 
-                        placeholder="Search menu items..." 
-                        className="pl-9 h-12 pr-9"
-                        value={inputValue}
-                        onChange={handleSearchChange}
-                    />
-                    {isPending && <Loader2 className="absolute right-10 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
-                    {inputValue && !isPending && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"
-                            onClick={clearSearch}
-                        >
-                            <X className="h-4 w-4" />
+                <div className="flex items-center gap-4">
+                    <div className="relative w-full max-w-sm">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                            placeholder="Search menu items..." 
+                            className="pl-9 h-12 pr-9"
+                            value={inputValue}
+                            onChange={handleSearchChange}
+                        />
+                        {isPending && <Loader2 className="absolute right-10 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
+                        {inputValue && !isPending && (
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"
+                                onClick={clearSearch}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                         <Button className="bg-green-600 hover:bg-green-700 text-white h-12">
+                            <Upload className="mr-2 h-4 w-4" />
+                            Import CSV
                         </Button>
-                    )}
+                        <ExportDialog sections={allSections} restaurantName={restaurantData.restaurant_name} />
+                    </div>
                 </div>
             </div>
 

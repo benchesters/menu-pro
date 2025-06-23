@@ -4,7 +4,6 @@
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Upload } from 'lucide-react';
 import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
@@ -58,10 +57,6 @@ export function Header({ restaurants }: HeaderProps) {
             <Button variant={language === 'th' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('th')} className={language === 'th' ? 'text-primary' : ''}>ไทย</Button>
             <Button variant={language === 'both' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('both')}>Both</Button>
         </div>
-        <Button className="bg-green-600 hover:bg-green-700 text-white">
-          <Upload className="mr-2 h-4 w-4" />
-          Import CSV
-        </Button>
       </div>
     </header>
   );
