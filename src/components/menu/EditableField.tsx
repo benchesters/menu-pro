@@ -16,6 +16,7 @@ interface EditableFieldProps {
   textClassName?: string;
   as?: 'input' | 'textarea';
   inputType?: 'text' | 'number';
+  isCurrency?: boolean;
 }
 
 export function EditableField({
@@ -26,11 +27,14 @@ export function EditableField({
   textClassName,
   as = 'input',
   inputType = 'text',
+  isCurrency = false,
 }: EditableFieldProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [value, setValue] = useState(initialValue);
   const [isPending, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+
+  const shouldFormatAsCurrency = inputType === 'number' && isCurrency;
 
   useEffect(() => {
     if (isEditing) {
@@ -70,10 +74,9 @@ export function EditableField({
 
   if (isEditing) {
     const InputComponent = as === 'textarea' ? Textarea : Input;
-    const isNumeric = inputType === 'number';
     return (
       <div className={cn('relative', className)}>
-        {isNumeric && <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>}
+        {shouldFormatAsCurrency && <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>}
         <InputComponent
           // @ts-ignore
           ref={inputRef}
@@ -86,7 +89,7 @@ export function EditableField({
           aria-label={`Edit ${label}`}
           className={cn(
             'pr-14 h-auto py-1',
-            isNumeric && 'pl-7',
+            shouldFormatAsCurrency && 'pl-7',
             textClassName
           )}
           disabled={isPending}
@@ -106,7 +109,7 @@ export function EditableField({
   }
 
   const currencyFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'THB', minimumFractionDigits: 2 });
-  const displayValue = inputType === 'number' ? currencyFormatter.format(Number(initialValue)).replace('THB', '฿') : initialValue;
+  const displayValue = shouldFormatAsCurrency ? currencyFormatter.format(Number(initialValue)).replace('THB', '฿') : initialValue;
 
   return (
     <div

@@ -65,21 +65,13 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const handleGroupSave = (field: keyof Omit<ToppingGroup, 'options' | 'id'>, value: string | number) => {
         if (!selectedGroup) return;
         
-        const oldGroupData = { ...selectedGroup };
-
         startTransition(async () => {
             const result = await updateChoiceGroupAction(restaurantData.id, selectedGroup.id, { [field]: value });
             if (result?.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             } else {
+                toast({ title: `Group updated`, description: `Updated ${String(field)} for "${selectedGroup.name}"` });
                 router.refresh();
-                setUndoAction({
-                    description: `Updated ${String(field)} for "${selectedGroup.name}"`,
-                    execute: async () => {
-                        await updateChoiceGroupAction(restaurantData.id, selectedGroup.id, { [field]: oldGroupData[field as keyof typeof oldGroupData] });
-                        router.refresh();
-                    }
-                });
             }
         });
     };
@@ -87,22 +79,13 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const handleOptionSave = (optionId: number, field: keyof Omit<ToppingOption, 'id'>, value: string | number) => {
         if (!selectedGroup) return;
         
-        const oldOption = selectedGroup.options.find(o => o.id === optionId);
-        if (!oldOption) return;
-        
         startTransition(async () => {
             const result = await updateChoiceGroupOptionAction(restaurantData.id, selectedGroup.id, optionId, { [field]: value });
             if (result?.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             } else {
+                toast({ title: `Option updated`, description: `Updated ${String(field)} in "${selectedGroup.name}"` });
                 router.refresh();
-                setUndoAction({
-                    description: `Updated ${String(field)} for option in "${selectedGroup.name}"`,
-                    execute: async () => {
-                        await updateChoiceGroupOptionAction(restaurantData.id, selectedGroup.id, optionId, { [field]: oldOption[field as keyof typeof oldOption] });
-                        router.refresh();
-                    }
-                });
             }
         });
     };
@@ -276,7 +259,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                                         <EditableField initialValue={option.name_th} onSave={(value) => handleOptionSave(option.id, 'name_th', value as string)} label="Option Name (TH)" textClassName="text-muted-foreground" />
                                                     </TableCell>
                                                     <TableCell className="text-right">
-                                                         <EditableField initialValue={option.price} onSave={(value) => handleOptionSave(option.id, 'price', value as number)} label="Option Price" inputType="number" textClassName="text-right" />
+                                                         <EditableField initialValue={option.price} onSave={(value) => handleOptionSave(option.id, 'price', value as number)} label="Option Price" inputType="number" textClassName="text-right" isCurrency={true} />
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
