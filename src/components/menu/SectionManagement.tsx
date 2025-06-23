@@ -1,10 +1,11 @@
+
 'use client';
 import { useState, useTransition, memo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { Settings, Eye, EyeOff } from 'lucide-react';
+import { Settings, Eye } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
 import { updateSectionVisibilityAction } from '@/lib/actions';
 import { cn } from '@/lib/utils';
@@ -18,10 +19,10 @@ interface SectionManagementProps {
     restaurantId: number;
     language: Language;
     isSearching?: boolean;
-    mode: 'list' | 'visibility';
 }
 
-export const SectionManagement = memo(({ sections, activeSectionName, onSectionSelect, restaurantId, language, isSearching = false, mode }: SectionManagementProps) => {
+export const SectionManagement = memo(({ sections, activeSectionName, onSectionSelect, restaurantId, language, isSearching = false }: SectionManagementProps) => {
+    const [mode, setMode] = useState<'list' | 'visibility'>('list');
     const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
@@ -63,6 +64,14 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     {mode === 'list' ? 'Sections' : 'Manage Visibility'}
                 </h3>
+                 <div className="flex items-center gap-1">
+                    <Button variant={mode === 'visibility' ? 'secondary' : 'ghost'} size="icon" className="h-7 w-7" onClick={() => setMode(prev => prev === 'list' ? 'visibility' : 'list')}>
+                        <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" disabled>
+                        <Settings className="h-4 w-4" />
+                    </Button>
+                </div>
             </div>
 
             {mode === 'visibility' ? (

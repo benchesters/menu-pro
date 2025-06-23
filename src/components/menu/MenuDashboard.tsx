@@ -7,11 +7,10 @@ import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, X, Loader2, Upload, Settings } from 'lucide-react';
+import { Search, X, Loader2, Upload } from 'lucide-react';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
@@ -27,7 +26,6 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
     const [inputValue, setInputValue] = useState('');
     const [filterQuery, setFilterQuery] = useState('');
-    const [sectionViewMode, setSectionViewMode] = useState<'list' | 'visibility'>('list');
 
     const allItems = useMemo(() => allSections.flatMap(s => s.products), [allSections]);
 
@@ -102,22 +100,6 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         Import CSV
                     </Button>
                     <ExportDialog sections={allSections} restaurantName={restaurantData.restaurant_name} />
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" className="h-12">
-                                <Settings className="mr-2 h-4 w-4" />
-                                Section Management
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => setSectionViewMode('list')}>
-                                Manage Sections
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setSectionViewMode('visibility')}>
-                                Manage Visibility
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
                     <AddItemDialog 
                         restaurantId={restaurantId} 
                         categories={allSections.map(s => ({id: s.id, name: s.name}))}
@@ -135,7 +117,6 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     restaurantId={restaurantId}
                     language={language}
                     isSearching={isSearching}
-                    mode={sectionViewMode}
                 />
                 </aside>
 
