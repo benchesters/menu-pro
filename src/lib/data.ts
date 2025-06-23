@@ -10,9 +10,10 @@ async function getRestaurantsCollection() {
 export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    const restaurants = await restaurantsCollection.find({}, {
+    // Only fetch the two specified restaurants
+    const restaurants = await restaurantsCollection.find({ id: { $in: [99999, 398123] } }, {
       projection: { id: 1, restaurant_name: 1, _id: 0 }
-    }).sort({ restaurant_name: 1 }).limit(10).toArray();
+    }).sort({ restaurant_name: 1 }).toArray();
 
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name }));
   } catch (error) {
@@ -31,14 +32,13 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
       console.log("Restaurant not found in DB for ID:", restaurantId);
       return null;
     }
-
+    
     const menuCategories = new Map<string, MenuItem[]>();
 
-    if (restaurantDoc.menu && Array.isArray(restaurantDoc.menu.foods)) {
-      // Use the correct Product type based on the new schema
-      const allItems: Product[] = restaurantDoc.menu.foods;
+    // This handles cases where menu or menu.foods might not exist
+    const foods: Product[] = restaurantDoc.menu?.foods || [];
 
-      for (const item of allItems) {
+    for (const item of foods) {
         if (!item || !item.section) {
           continue; 
         }
@@ -52,7 +52,6 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
           description_th: item.description_th || '',
           price: item.variations?.[0]?.price ?? 0,
           category: sectionName,
-          // Use food_image_url and replace the placeholder
           imageUrl: item.food_image_url ? item.food_image_url.replace('%s', '100') : 'https://placehold.co/100x100.png',
           restaurantId: restaurantDoc.id,
           categoryId: sectionName,
@@ -62,7 +61,6 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
           menuCategories.set(sectionName, []);
         }
         menuCategories.get(sectionName)!.push(menuItem);
-      }
     }
 
     const transformedMenuCategories: MenuCategory[] = Array.from(menuCategories.entries()).map(([name, products]) => ({
