@@ -10,7 +10,7 @@ async function getRestaurantsCollection() {
 export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    const restaurants = await restaurantsCollection.find({ id: 99999 }, {
+    const restaurants = await restaurantsCollection.find({}, {
       projection: { id: 1, restaurant_name: 1, _id: 0 }
     }).sort({ restaurant_name: 1 }).limit(10).toArray();
 
@@ -23,22 +23,29 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
 
 export async function getRestaurantData(restaurantId: number): Promise<Restaurant | null> {
   try {
-    console.log("Fetching restaurant data for ID:", restaurantId, "Type:", typeof restaurantId);
     const restaurantsCollection = await getRestaurantsCollection();
     
     const restaurant = await restaurantsCollection.findOne({ id: restaurantId });
-    console.log("Query result:", JSON.stringify(restaurant, null, 2));
 
     if (!restaurant) {
       console.log("Restaurant not found in DB for ID:", restaurantId);
       return null;
     }
 
-    // The raw data from the DB has menu categories under the 'foods' key.
-    const menuCategoriesSource: any[] = restaurant.menu?.foods || [];
+    if (!restaurant.menu || !Array.isArray(restaurant.menu.foods) || restaurant.menu.foods.length === 0) {
+        console.log(`Restaurant ${restaurantId} has no menu or menu.foods is empty/invalid.`);
+        return {
+            ...(restaurant as unknown as Restaurant),
+            menu: {
+                menu_categories: []
+            }
+        };
+    }
+    
+    const menuCategoriesSource: any[] = restaurant.menu.foods;
 
-    // We transform the raw product data into the flat MenuItem structure our components expect.
     const transformedMenuCategories = menuCategoriesSource.map((category: any) => {
+      if (!category || !category.name) return null; // Skip invalid categories
       const products: any[] = category.products || [];
       return {
         ...category,
@@ -53,14 +60,12 @@ export async function getRestaurantData(restaurantId: number): Promise<Restauran
           categoryId: category.id,
         })),
       };
-    });
+    }).filter(Boolean); // Filter out any null categories
 
-    // We return a Restaurant object where the menu data is under the `menu_categories` key,
-    // as this is what the rest of our application components expect.
     return {
       ...(restaurant as unknown as Restaurant),
       menu: {
-        menu_categories: transformedMenuCategories
+        menu_categories: transformedMenuCategories as MenuCategory[]
       }
     };
   } catch (error) {
