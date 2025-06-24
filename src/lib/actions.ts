@@ -525,6 +525,43 @@ export async function updateChoiceGroupOptionAction(restaurantId: number, groupI
     }
 }
 
+export async function deleteChoiceGroupOptionAction(restaurantId: number, groupId: number, optionId: number) {
+    if (!restaurantId || !groupId || !optionId) {
+        return { error: 'Invalid IDs provided.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { [`menu.toppings.${groupId}`]: 1 } });
+        if (!restaurant || !restaurant.menu?.toppings?.[groupId]) {
+            return { error: 'Group not found.' };
+        }
+
+        const group = restaurant.menu.toppings[groupId];
+        if (group.options?.length <= 1) {
+            return { error: 'Cannot delete the last option from a choice group.' };
+        }
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $pull: { [`menu.toppings.${groupId}.options`]: { id: optionId } } }
+        );
+
+        if (result.modifiedCount === 0) {
+            console.warn(`Option ${optionId} in group ${groupId} for restaurant ${restaurantId} not deleted. It might not exist.`);
+        }
+
+        revalidatePath('/choice-groups');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to delete choice group option.' };
+    }
+}
+
+
 const ChoiceOptionInputSchema = z.object({
     id: z.number().optional(),
     name: z.string().min(1, 'Option name cannot be empty.'),

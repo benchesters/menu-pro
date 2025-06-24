@@ -18,7 +18,8 @@ import {
     deleteChoiceGroupAction, 
     restoreChoiceGroupAction,
     bulkDeleteChoiceGroupsAction,
-    bulkRestoreChoiceGroupsAction
+    bulkRestoreChoiceGroupsAction,
+    deleteChoiceGroupOptionAction,
 } from '@/lib/actions';
 import { ChoiceGroupEditorDrawer } from './ChoiceGroupEditorDrawer';
 import {
@@ -149,6 +150,20 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             } else {
                 toast({ title: `Option updated`, description: `Updated ${String(field)} in "${selectedGroup.name}"` });
+                router.refresh();
+            }
+        });
+    };
+
+    const handleDeleteOption = (optionId: number, optionName: string) => {
+        if (!selectedGroup) return;
+
+        startTransition(async () => {
+            const result = await deleteChoiceGroupOptionAction(restaurantData.id, selectedGroup.id, optionId);
+            if (result?.error) {
+                toast({ variant: 'destructive', title: 'Error deleting option', description: result.error });
+            } else {
+                toast({ title: 'Option deleted', description: `Successfully deleted "${optionName}" from "${selectedGroup.name}".` });
                 router.refresh();
             }
         });
@@ -361,11 +376,12 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                                 <TableHead>Name (EN)</TableHead>
                                                 <TableHead>Name (TH)</TableHead>
                                                 <TableHead className="text-right">Price</TableHead>
+                                                <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {selectedGroup.options.map(option => (
-                                                <TableRow key={option.id}>
+                                                <TableRow key={option.id} className="group/option">
                                                     <TableCell>
                                                         <EditableField initialValue={option.name} onSave={(value) => handleOptionSave(option.id, 'name', value as string)} label="Option Name (EN)" textClassName="font-medium" />
                                                     </TableCell>
@@ -375,11 +391,39 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                                     <TableCell className="text-right">
                                                          <EditableField initialValue={option.price} onSave={(value) => handleOptionSave(option.id, 'price', value as number)} label="Option Price" inputType="number" textClassName="text-right px-2" isCurrency={true} />
                                                     </TableCell>
+                                                    <TableCell>
+                                                        <AlertDialog>
+                                                            <AlertDialogTrigger asChild>
+                                                                <Button 
+                                                                    variant="ghost" 
+                                                                    size="icon" 
+                                                                    className="h-8 w-8 text-destructive opacity-0 group-hover/option:opacity-100 focus:opacity-100"
+                                                                    disabled={isPending || selectedGroup.options.length <= 1}
+                                                                >
+                                                                    <Trash2 className="h-4 w-4" />
+                                                                </Button>
+                                                            </AlertDialogTrigger>
+                                                            <AlertDialogContent>
+                                                                <AlertDialogHeader>
+                                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                                    <AlertDialogDescription>
+                                                                        This will permanently delete the option "{option.name}". This action cannot be undone.
+                                                                    </AlertDialogDescription>
+                                                                </AlertDialogHeader>
+                                                                <AlertDialogFooter>
+                                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                    <AlertDialogAction onClick={() => handleDeleteOption(option.id, option.name)} disabled={isPending} className={buttonVariants({ variant: 'destructive' })}>
+                                                                        Delete
+                                                                    </AlertDialogAction>
+                                                                </AlertDialogFooter>
+                                                            </AlertDialogContent>
+                                                        </AlertDialog>
+                                                    </TableCell>
                                                 </TableRow>
                                             ))}
                                             {selectedGroup.options.length === 0 && (
                                                 <TableRow>
-                                                    <TableCell colSpan={3} className="text-center text-muted-foreground">
+                                                    <TableCell colSpan={4} className="text-center text-muted-foreground">
                                                         No options in this group.
                                                     </TableCell>
                                                 </TableRow>
