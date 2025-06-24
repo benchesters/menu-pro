@@ -194,7 +194,12 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
             )}
         >
             <div className="flex items-center gap-4 self-start wide:self-center">
-                 <button {...attributes} {...listeners} className="cursor-grab p-2 -m-2 touch-none">
+                 <button 
+                    {...(isMounted ? attributes : {})} 
+                    {...(isMounted ? listeners : {})} 
+                    disabled={!isMounted}
+                    className="cursor-grab p-2 -m-2 touch-none disabled:cursor-not-allowed"
+                >
                     <GripVertical className="h-5 w-5 text-muted-foreground" />
                 </button>
                 <Checkbox
