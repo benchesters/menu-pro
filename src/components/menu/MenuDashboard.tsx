@@ -271,6 +271,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 selectedCount={selectedItemIds.length}
                 onDelete={() => setIsConfirmingDelete(true)}
                 onClear={() => setSelectedItemIds([])}
+                noun="item"
             />
             <OpeningTimesEditorDialog 
                 isOpen={isHoursEditorOpen}

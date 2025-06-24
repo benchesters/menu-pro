@@ -1053,3 +1053,70 @@ export async function importMenuItemsAction(
         return { error: 'An unexpected error occurred during menu import.' };
     }
 }
+
+export async function bulkDeleteChoiceGroupOptionsAction(restaurantId: number, groupId: number, optionIds: number[]) {
+    if (!restaurantId || !groupId || !optionIds || optionIds.length === 0) {
+        return { error: 'Invalid IDs provided.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { [`menu.toppings.${groupId}`]: 1 } });
+        if (!restaurant || !restaurant.menu?.toppings?.[groupId]) {
+            return { error: 'Group not found.' };
+        }
+
+        const group = restaurant.menu.toppings[groupId];
+        if (group.options?.length - optionIds.length < 1) {
+            return { error: 'Cannot delete all options from a choice group.' };
+        }
+
+        const optionsToDelete = group.options.filter((opt: any) => optionIds.includes(opt.id));
+        if (optionsToDelete.length !== optionIds.length) {
+            console.warn('Some options to delete were not found.');
+        }
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $pull: { [`menu.toppings.${groupId}.options`]: { id: { $in: optionIds } } } }
+        );
+
+        if (result.modifiedCount === 0) {
+            console.warn(`No options were deleted. They may not have existed.`);
+        }
+
+        revalidatePath('/choice-groups');
+        return { success: true, count: optionsToDelete.length, deletedOptions: optionsToDelete };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk delete choice group options.' };
+    }
+}
+
+
+export async function bulkRestoreChoiceGroupOptionsAction(restaurantId: number, groupId: number, options: ToppingOption[]) {
+    if (!restaurantId || !groupId || !options || options.length === 0) {
+        return { error: 'Invalid data for restore.' };
+    }
+    
+    // Quick validation on shape
+    if (!options.every(opt => typeof opt.id === 'number' && typeof opt.name === 'string')) {
+         return { error: 'Invalid option data for restore.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $push: { [`menu.toppings.${groupId}.options`]: { $each: options } } }
+        );
+        revalidatePath('/choice-groups');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk restore choice group options.' };
+    }
+}

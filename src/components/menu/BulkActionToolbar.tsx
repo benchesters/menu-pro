@@ -1,15 +1,16 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Trash2, ListX } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 
 interface BulkActionToolbarProps {
   selectedCount: number;
   onDelete: () => void;
   onClear: () => void;
+  noun?: string;
 }
 
-export function BulkActionToolbar({ selectedCount, onDelete, onClear }: BulkActionToolbarProps) {
+export function BulkActionToolbar({ selectedCount, onDelete, onClear, noun = 'item' }: BulkActionToolbarProps) {
   if (selectedCount === 0) {
     return null;
   }
@@ -17,14 +18,13 @@ export function BulkActionToolbar({ selectedCount, onDelete, onClear }: BulkActi
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-auto">
       <div className="bg-card text-card-foreground rounded-lg shadow-2xl p-2 flex items-center gap-4 border animate-in fade-in-0 slide-in-from-bottom-5">
-        <span className="font-semibold text-sm pl-2">{selectedCount} item{selectedCount > 1 ? 's' : ''} selected</span>
+        <span className="font-semibold text-sm pl-2">{selectedCount} {noun}{selectedCount > 1 ? 's' : ''} selected</span>
         <Button variant="destructive" onClick={onDelete}>
           <Trash2 className="mr-2 h-4 w-4" />
           Move to Trash
         </Button>
         <Button variant="ghost" onClick={onClear}>
-          <ListX className="mr-2 h-4 w-4" />
-          Clear
+          Clear All
         </Button>
       </div>
     </div>

@@ -1,6 +1,6 @@
 
 'use client';
-import { useState, useTransition, useMemo } from 'react';
+import { useState, useTransition, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Restaurant, ToppingGroup, ToppingOption } from '@/lib/types';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -21,6 +21,8 @@ import {
     bulkRestoreChoiceGroupsAction,
     deleteChoiceGroupOptionAction,
     addChoiceGroupOptionAction,
+    bulkDeleteChoiceGroupOptionsAction,
+    bulkRestoreChoiceGroupOptionsAction,
 } from '@/lib/actions';
 import { ChoiceGroupEditorDrawer } from './ChoiceGroupEditorDrawer';
 import {
@@ -59,6 +61,17 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const [lastSelectedGroupId, setLastSelectedGroupId] = useState<number | null>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
+    const [selectedOptionIds, setSelectedOptionIds] = useState<number[]>([]);
+    const [lastSelectedOptionId, setLastSelectedOptionId] = useState<number | null>(null);
+    const [isConfirmingOptionDelete, setIsConfirmingOptionDelete] = useState(false);
+    
+    useEffect(() => {
+        if (selectedGroup) {
+            setSelectedOptionIds([]);
+            setLastSelectedOptionId(null);
+        }
+    }, [selectedGroup]);
+
     const filteredChoiceGroups = useMemo(() => {
         if (!searchQuery) {
             return choiceGroups;
@@ -70,7 +83,6 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         );
     }, [choiceGroups, searchQuery]);
     
-    // Auto-select first filtered group if current selection is filtered out
     useMemo(() => {
         if (selectedGroup && !filteredChoiceGroups.some(g => g.id === selectedGroup.id)) {
             setSelectedGroup(filteredChoiceGroups[0] || null);
@@ -85,9 +97,9 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     };
 
     const filteredGroupIds = useMemo(() => filteredChoiceGroups.map(g => g.id), [filteredChoiceGroups]);
-    const areAllFilteredSelected = filteredGroupIds.length > 0 && filteredGroupIds.every(id => selectedGroupIds.includes(id));
+    const areAllFilteredGroupsSelected = filteredGroupIds.length > 0 && filteredGroupIds.every(id => selectedGroupIds.includes(id));
 
-    const handleSelectAll = (checked: boolean) => {
+    const handleSelectAllGroups = (checked: boolean) => {
         if (checked) {
             setSelectedGroupIds(prev => [...new Set([...prev, ...filteredGroupIds])]);
         } else {
@@ -95,8 +107,9 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         }
     };
 
-    const handleSelectionChange = (groupId: number, options: { shiftKey: boolean }) => {
+    const handleGroupSelectionChange = (groupId: number, options: { shiftKey: boolean }) => {
         const { shiftKey } = options;
+        setSelectedOptionIds([]); // Clear option selection when group selection changes
 
         if (shiftKey && lastSelectedGroupId) {
             const currentItemIndex = filteredChoiceGroups.findIndex(g => g.id === groupId);
@@ -128,6 +141,78 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         setLastSelectedGroupId(groupId);
     };
     
+    // --- Option Selection Logic ---
+    const optionsToDisplay = useMemo(() => selectedGroup?.options || [], [selectedGroup]);
+    const optionIdsToDisplay = useMemo(() => optionsToDisplay.map(opt => opt.id), [optionsToDisplay]);
+    const areAllOptionsSelected = optionIdsToDisplay.length > 0 && optionIdsToDisplay.every(id => selectedOptionIds.includes(id));
+    
+    const handleSelectAllOptions = (checked: boolean) => {
+        if (checked) {
+            setSelectedOptionIds(optionIdsToDisplay);
+        } else {
+            setSelectedOptionIds([]);
+        }
+    };
+    
+    const handleOptionSelectionChange = (optionId: number, options: { shiftKey: boolean }) => {
+        const { shiftKey } = options;
+        setSelectedGroupIds([]); // Clear group selection when option selection changes
+
+        if (shiftKey && lastSelectedOptionId) {
+            const currentItemIndex = optionsToDisplay.findIndex(opt => opt.id === optionId);
+            const lastItemIndex = optionsToDisplay.findIndex(opt => opt.id === lastSelectedOptionId);
+            
+            if (currentItemIndex > -1 && lastItemIndex > -1) {
+                const start = Math.min(currentItemIndex, lastItemIndex);
+                const end = Math.max(currentItemIndex, lastItemIndex);
+                const rangeIds = optionsToDisplay.slice(start, end + 1).map(opt => opt.id);
+                
+                setSelectedOptionIds(prev => {
+                    const newSelection = new Set(prev);
+                    rangeIds.forEach(id => newSelection.add(id));
+                    return Array.from(newSelection);
+                });
+                return;
+            }
+        }
+
+        setSelectedOptionIds(prev => {
+            const newSelection = new Set(prev);
+            if (newSelection.has(optionId)) {
+                newSelection.delete(optionId);
+            } else {
+                newSelection.add(optionId);
+            }
+            return Array.from(newSelection);
+        });
+        setLastSelectedOptionId(optionId);
+    };
+
+    const handleBulkDeleteOptions = () => {
+        if (!selectedGroup) return;
+
+        startTransition(async () => {
+            const optionsToDelete = [...selectedOptionIds];
+            const result = await bulkDeleteChoiceGroupOptionsAction(restaurantData.id, selectedGroup.id, optionsToDelete);
+            
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            } else if (result.success && result.deletedOptions) {
+                toast({ title: 'Options Deleted', description: `${result.count} options have been deleted.` });
+                setUndoAction({
+                    description: `Deleted ${optionsToDelete.length} options from "${selectedGroup.name}".`,
+                    execute: async () => {
+                        await bulkRestoreChoiceGroupOptionsAction(restaurantData.id, selectedGroup.id, result.deletedOptions!);
+                    }
+                });
+            }
+            
+            setSelectedOptionIds([]);
+            setIsConfirmingOptionDelete(false);
+            router.refresh();
+        });
+    }
+
     const handleGroupSave = (field: keyof Omit<ToppingGroup, 'options' | 'id'>, value: string | number) => {
         if (!selectedGroup) return;
         
@@ -269,8 +354,8 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                         <div className="flex items-center space-x-2 border-b pb-2 mb-2">
                             <Checkbox
                                 id="select-all-groups"
-                                checked={areAllFilteredSelected}
-                                onCheckedChange={handleSelectAll}
+                                checked={areAllFilteredGroupsSelected}
+                                onCheckedChange={handleSelectAllGroups}
                                 disabled={filteredGroupIds.length === 0}
                             />
                             <Label htmlFor="select-all-groups" className="text-sm font-medium">Select All</Label>
@@ -289,7 +374,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             checked={selectedGroupIds.includes(group.id)}
                                             onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
                                                 e.stopPropagation();
-                                                handleSelectionChange(group.id, { shiftKey: e.shiftKey });
+                                                handleGroupSelectionChange(group.id, { shiftKey: e.shiftKey });
                                             }}
                                             onCheckedChange={() => {}}
                                             aria-label={`Select group ${group.name}`}
@@ -379,6 +464,15 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
+                                                <TableHead className="w-[50px]">
+                                                    <Checkbox
+                                                        id="select-all-options"
+                                                        checked={areAllOptionsSelected}
+                                                        onCheckedChange={handleSelectAllOptions}
+                                                        disabled={optionIdsToDisplay.length === 0}
+                                                        aria-label="Select all options"
+                                                    />
+                                                </TableHead>
                                                 <TableHead>Name (EN)</TableHead>
                                                 <TableHead>Name (TH)</TableHead>
                                                 <TableHead className="text-right">Price</TableHead>
@@ -386,8 +480,18 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {selectedGroup.options.map(option => (
-                                                <TableRow key={option.id} className="group/option">
+                                            {optionsToDisplay.map(option => (
+                                                <TableRow key={option.id} className="group/option" data-state={selectedOptionIds.includes(option.id) ? 'selected' : 'unselected'}>
+                                                    <TableCell>
+                                                        <Checkbox
+                                                            checked={selectedOptionIds.includes(option.id)}
+                                                            onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+                                                                handleOptionSelectionChange(option.id, { shiftKey: e.shiftKey });
+                                                            }}
+                                                            onCheckedChange={() => {}}
+                                                            aria-label={`Select option ${option.name}`}
+                                                        />
+                                                    </TableCell>
                                                     <TableCell>
                                                         <EditableField initialValue={option.name} onSave={(value) => handleOptionSave(option.id, 'name', value as string)} label="Option Name (EN)" textClassName="font-medium" />
                                                     </TableCell>
@@ -429,7 +533,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             ))}
                                             {selectedGroup.options.length === 0 && (
                                                 <TableRow>
-                                                    <TableCell colSpan={4} className="text-center text-muted-foreground">
+                                                    <TableCell colSpan={5} className="text-center text-muted-foreground">
                                                         No options in this group.
                                                     </TableCell>
                                                 </TableRow>
@@ -459,6 +563,13 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 selectedCount={selectedGroupIds.length}
                 onDelete={() => setIsConfirmingDelete(true)}
                 onClear={() => setSelectedGroupIds([])}
+                noun="group"
+            />
+            <BulkActionToolbar
+                selectedCount={selectedOptionIds.length}
+                onDelete={() => setIsConfirmingOptionDelete(true)}
+                onClear={() => setSelectedOptionIds([])}
+                noun="option"
             />
              <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
                 <AlertDialogContent>
@@ -477,6 +588,27 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                         >
                             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Move to Trash
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={isConfirmingOptionDelete} onOpenChange={setIsConfirmingOptionDelete}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will delete {selectedOptionIds.length} option{selectedOptionIds.length > 1 ? 's' : ''}. This action is undoable.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={handleBulkDeleteOptions} 
+                            disabled={isPending} 
+                            className={buttonVariants({ variant: 'destructive' })}
+                        >
+                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Delete
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
