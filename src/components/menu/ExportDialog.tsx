@@ -232,7 +232,7 @@ export function ExportDialog({ sections, allChoiceGroups, restaurantName }: Expo
         <TooltipProvider>
           <div className="py-4 space-y-4">
             <p className="text-sm text-muted-foreground">
-              Download your menu as a CSV. You can then import this file into a Google Sheet tab named 'Items'.
+              Download your menu as a CSV. In the exported file, multiple choice groups are separated by a pipe character (|).
             </p>
 
             <div className="relative">

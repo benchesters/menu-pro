@@ -280,7 +280,8 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
         <DialogHeader>
           <DialogTitle>Import Menu</DialogTitle>
           <DialogDescription>
-            Import menu items by publishing a Google Sheet as a CSV or by uploading a CSV file directly. Remember to import Choice Groups first.
+            Import menu items from a CSV. Please ensure multiple choice groups are separated by a pipe character (|).
+            Example: <code className="bg-muted px-1 py-0.5 rounded text-xs">Sauces|Toppings|Extras</code>
           </DialogDescription>
         </DialogHeader>
 
