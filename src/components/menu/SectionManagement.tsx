@@ -116,9 +116,9 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
                                     onClick={() => onSectionSelect(section.name)}
                                 >
                                     <span className={cn('h-2 w-2 rounded-full mr-3 self-center', section.visible ? 'bg-green-500' : 'bg-red-500')}></span>
-                                    <div className="flex-1 text-left">
-                                        {(language === 'en' || language === 'both') && <div className={cn('text-sm', !section.visible && 'line-through')}>{section.name}</div>}
-                                        {(language === 'th' || language === 'both') && <div className={cn('text-sm', !section.visible && 'line-through')}>{section.name_th}</div>}
+                                    <div className="flex-1 text-left min-w-0">
+                                        {(language === 'en' || language === 'both') && <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through')}>{section.name}</div>}
+                                        {(language === 'th' || language === 'both') && <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through')}>{section.name_th}</div>}
                                     </div>
                                     <span className="text-muted-foreground text-xs self-center">{section.products.length}</span>
                                 </Button>
