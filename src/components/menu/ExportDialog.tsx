@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,6 +26,13 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
   const [selectedSections, setSelectedSections] = useState<string[]>(() => sections.map(s => s.id));
   const [exportAsSingleRow, setExportAsSingleRow] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedSections(sections.map(s => s.id));
+      setSearchQuery('');
+    }
+  }, [isOpen, sections]);
 
   const filteredSections = useMemo(() => {
     if (!searchQuery) {
