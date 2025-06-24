@@ -26,6 +26,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { useTranslations } from '@/hooks/use-translations';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface ImportChoiceGroupsDialogProps {
   restaurantId: number;
@@ -259,26 +260,28 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
         <div className="py-4 space-y-4">
             {isConflictState ? (
                 <div className="space-y-4">
-                    <div className="space-y-2">
-                        {trashedConflicts.map(groupName => (
-                            <div key={groupName} className="flex items-center space-x-3 p-2 rounded-md border">
-                                <Checkbox
-                                    id={`overwrite-${groupName}`}
-                                    checked={groupsToOverwrite.includes(groupName)}
-                                    onCheckedChange={(checked) => {
-                                        setGroupsToOverwrite(prev => 
-                                            checked 
-                                            ? [...prev, groupName] 
-                                            : prev.filter(g => g !== groupName)
-                                        );
-                                    }}
-                                />
-                                <Label htmlFor={`overwrite-${groupName}`} className="font-normal flex-1 text-sm">
-                                    Permanently delete existing <span className="font-semibold">{groupName}</span> and import new version.
-                                </Label>
-                            </div>
-                        ))}
-                    </div>
+                    <ScrollArea className="h-72 rounded-md border">
+                        <div className="p-4 space-y-2">
+                            {trashedConflicts.map(groupName => (
+                                <div key={groupName} className="flex items-center space-x-3 p-2 rounded-md border bg-muted/50">
+                                    <Checkbox
+                                        id={`overwrite-${groupName}`}
+                                        checked={groupsToOverwrite.includes(groupName)}
+                                        onCheckedChange={(checked) => {
+                                            setGroupsToOverwrite(prev => 
+                                                checked 
+                                                ? [...prev, groupName] 
+                                                : prev.filter(g => g !== groupName)
+                                            );
+                                        }}
+                                    />
+                                    <Label htmlFor={`overwrite-${groupName}`} className="font-normal flex-1 text-sm">
+                                        Permanently delete existing <span className="font-semibold">{groupName}</span> and import new version.
+                                    </Label>
+                                </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
                      <a href="/trash" target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'link' }, "p-0 h-auto")}>
                         Not sure? Review items in trash <ExternalLink className="ml-1 h-4 w-4" />
                     </a>
