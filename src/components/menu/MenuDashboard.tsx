@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo, useTransition, memo } from 'react';
+import { useState, useMemo, useTransition, memo, useEffect } from 'react';
 import type { Restaurant, ToppingGroup, MenuItem } from '@/lib/types';
 import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
@@ -59,6 +59,13 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
+
+    useEffect(() => {
+        const firstVisibleSection = allSections.find(s => s.visible)?.name || allSections[0]?.name || '';
+        setActiveSectionName(firstVisibleSection);
+        setLastSelectedItemId(null);
+        setSelectedItemIds([]);
+    }, [restaurantData.id, allSections]);
 
     const allItems = useMemo(() => allSections.flatMap(s => s.products), [allSections]);
 
