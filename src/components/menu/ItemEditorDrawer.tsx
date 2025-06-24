@@ -21,6 +21,13 @@ import {
   SheetFooter,
 } from '@/components/ui/sheet';
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
   Form,
   FormControl,
   FormField,
@@ -71,6 +78,7 @@ interface ItemEditorDrawerProps {
 export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups, isOpen, onOpenChange }: ItemEditorDrawerProps) {
   const [isPending, startTransition] = useTransition();
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { setUndoAction } = useUndo();
@@ -261,10 +269,11 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
     handleFileSelect(file);
   };
 
-  const getPreviewUrl = (url: string | null | undefined): string => {
-    if (!url) return 'https://placehold.co/600x400.png';
+  const getDisplayUrl = (url: string | null | undefined, width: number = 600): string => {
+    const height = Math.round(width * (2/3));
+    if (!url) return `https://placehold.co/${width}x${height}.png`;
     if (url.startsWith('data:')) return url;
-    return url.replace(/width=[0-9]+|width=%s/, 'width=600');
+    return url.replace(/width=[0-9]+|width=%s/, `width=${width}`);
   };
 
   return (
@@ -481,10 +490,16 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
                             onDragLeave={handleDragLeave}
                             onDrop={handleDrop}
                             htmlFor="image-upload"
+                            onClick={(e) => {
+                                if (imageUrl) {
+                                    e.preventDefault();
+                                    setIsLightboxOpen(true);
+                                }
+                            }}
                         >
                             {imageUrl ? (
                                 <Image
-                                    src={getPreviewUrl(imageUrl)}
+                                    src={getDisplayUrl(imageUrl)}
                                     alt="Item image preview"
                                     width={600}
                                     height={400}
@@ -555,6 +570,45 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
                 </Button>
             </div>
         </SheetFooter>
+
+        <Dialog open={isLightboxOpen} onOpenChange={setIsLightboxOpen}>
+            <DialogContent className="max-w-4xl p-0">
+                <div className="relative">
+                    <Image
+                        src={getDisplayUrl(imageUrl, 1200)}
+                        alt="Item image lightbox"
+                        width={1200}
+                        height={800}
+                        className="object-contain w-full h-auto max-h-[80vh] rounded-t-lg"
+                        onError={(e) => { e.currentTarget.src = 'https://placehold.co/1200x800.png'; }}
+                    />
+                </div>
+                <DialogFooter className="p-4 border-t bg-background rounded-b-lg sm:justify-between">
+                     <Button
+                        variant="outline"
+                        onClick={() => {
+                            setIsLightboxOpen(false);
+                            // Defer click to ensure dialog closes before file picker opens
+                            setTimeout(() => fileInputRef.current?.click(), 100);
+                        }}
+                    >
+                        <UploadCloud className="mr-2 h-4 w-4" />
+                        Replace Image
+                    </Button>
+                    <Button
+                        variant="destructive"
+                        onClick={() => {
+                            form.setValue('imageUrl', '', { shouldDirty: true });
+                            setIsLightboxOpen(false);
+                        }}
+                    >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete Image
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
       </SheetContent>
     </Sheet>
   );
