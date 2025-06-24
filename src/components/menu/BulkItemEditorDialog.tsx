@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useTransition, useEffect, useMemo } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { updateItemAction } from '@/lib/actions';
 import { Loader2 } from 'lucide-react';
-import { MenuItem } from '@/lib/types';
+import { MenuItem, ProductVariation } from '@/lib/types';
 import _isEqual from 'lodash/isEqual';
 import { Input } from '@/components/ui/input';
 
@@ -20,22 +20,16 @@ interface BulkItemEditorDialogProps {
   restaurantId: number;
 }
 
-type EditableMenuItem = Pick<MenuItem, 'id' | 'name' | 'name_th' | 'variations'>;
+type EditableVariationForDialog = Pick<ProductVariation, 'id' | 'name'> & { price: string | number };
+type EditableMenuItemForDialog = Pick<MenuItem, 'id' | 'name' | 'name_th'> & {
+  variations: EditableVariationForDialog[];
+};
 
 export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId }: BulkItemEditorDialogProps) {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const { setUndoAction } = useUndo();
-
-  const initialItems = useMemo(() => 
-    items.map(item => ({
-        id: item.id,
-        name: item.name,
-        name_th: item.name_th,
-        variations: item.variations.map(v => ({...v})),
-    })), [items]);
-
-  const [editedItems, setEditedItems] = useState<EditableMenuItem[]>([]);
+  const [editedItems, setEditedItems] = useState<EditableMenuItemForDialog[]>([]);
 
   useEffect(() => {
     if (isOpen) {
@@ -43,7 +37,7 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
         id: item.id,
         name: item.name,
         name_th: item.name_th,
-        variations: item.variations.map(v => ({...v})),
+        variations: item.variations.map(v => ({id: v.id, name: v.name, price: v.price})),
       })));
     }
   }, [items, isOpen]);
@@ -57,15 +51,13 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
   };
   
   const handlePriceChange = (itemId: string, variationId: number, value: string) => {
-    const newPrice = parseFloat(value);
-    
     setEditedItems(currentItems =>
         currentItems.map(item => {
             if (item.id === itemId) {
                 return {
                     ...item,
                     variations: item.variations.map(v => 
-                        v.id === variationId ? { ...v, price: isNaN(newPrice) ? v.price : newPrice } : v
+                        v.id === variationId ? { ...v, price: value } : v
                     )
                 };
             }
@@ -80,9 +72,32 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
       const originalItemsPayload: { id: string, data: Partial<MenuItem> }[] = [];
 
       editedItems.forEach(editedItem => {
-        const originalItem = initialItems.find(i => i.id === editedItem.id);
-        if (originalItem && !_isEqual(originalItem, editedItem)) {
-          changedItems.push({ id: editedItem.id, data: { name: editedItem.name, name_th: editedItem.name_th, variations: editedItem.variations } });
+        const originalItem = items.find(i => i.id === editedItem.id);
+        if (!originalItem) return;
+
+        // Normalize edited item's prices to numbers for comparison and saving
+        const normalizedVariations = editedItem.variations.map(v => ({
+            ...v,
+            price: parseFloat(String(v.price).trim() || '0'),
+        }));
+        
+        const comparableEditedItem = {
+            id: editedItem.id,
+            name: editedItem.name,
+            name_th: editedItem.name_th,
+            variations: normalizedVariations,
+        };
+
+        // Create a comparable version of original item
+        const comparableOriginalItem = {
+            id: originalItem.id,
+            name: originalItem.name,
+            name_th: originalItem.name_th,
+            variations: originalItem.variations.map(v => ({id: v.id, name: v.name, price: v.price}))
+        };
+
+        if (!_isEqual(comparableOriginalItem, comparableEditedItem)) {
+          changedItems.push({ id: editedItem.id, data: { name: editedItem.name, name_th: editedItem.name_th, variations: comparableEditedItem.variations } });
           originalItemsPayload.push({ id: originalItem.id, data: { name: originalItem.name, name_th: originalItem.name_th, variations: originalItem.variations } });
         }
       });

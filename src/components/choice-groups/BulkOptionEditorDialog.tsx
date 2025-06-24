@@ -21,24 +21,25 @@ interface BulkOptionEditorDialogProps {
   groupId: number;
 }
 
+type EditableOptionForDialog = Omit<ToppingOption, 'price'> & { price: string | number };
+
 export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaurantId, groupId }: BulkOptionEditorDialogProps) {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const { setUndoAction } = useUndo();
-  const [editedOptions, setEditedOptions] = useState(options);
+  const [editedOptions, setEditedOptions] = useState<EditableOptionForDialog[]>([]);
 
   useEffect(() => {
     if (isOpen) {
-      setEditedOptions(options);
+      setEditedOptions(options.map(o => ({...o})));
     }
   }, [options, isOpen]);
 
-  const handleOptionChange = (optionId: number, field: keyof Omit<ToppingOption, 'id' | 'product_id' | 'description' | 'description_th'>, value: string) => {
+  const handleOptionChange = (optionId: number, field: 'name' | 'name_th' | 'price', value: string) => {
     setEditedOptions(currentOptions =>
       currentOptions.map(opt => {
         if (opt.id === optionId) {
-          const updatedValue = field === 'price' ? parseFloat(value) || 0 : value;
-          return { ...opt, [field]: updatedValue };
+          return { ...opt, [field]: value };
         }
         return opt;
       })
@@ -48,15 +49,22 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
 
   const handleSaveChanges = () => {
     startTransition(async () => {
-      const changedOptionsData: { original: Partial<ToppingOption>, new: Partial<ToppingOption> }[] = [];
+      const changedOptionsData: { original: Partial<ToppingOption>, new: Partial<ToppingOption>, id: number }[] = [];
       
       editedOptions.forEach(editedOption => {
         const originalOption = options.find(o => o.id === editedOption.id);
-        if (originalOption && !_isEqual(originalOption, editedOption)) {
-          changedOptionsData.push({
-            original: { name: originalOption.name, name_th: originalOption.name_th, price: originalOption.price },
-            new: { name: editedOption.name, name_th: editedOption.name_th, price: editedOption.price }
-          });
+        
+        const normalizedEditedOption = {
+            ...editedOption,
+            price: parseFloat(String(editedOption.price).trim() || '0')
+        };
+
+        if (originalOption && !_isEqual(originalOption, normalizedEditedOption)) {
+            changedOptionsData.push({
+                original: { name: originalOption.name, name_th: originalOption.name_th, price: originalOption.price },
+                new: { name: normalizedEditedOption.name, name_th: normalizedEditedOption.name_th, price: normalizedEditedOption.price },
+                id: originalOption.id
+            });
         }
       });
       
@@ -66,17 +74,9 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
         return;
       }
       
-      const updatePromises = editedOptions.map(editedOption => {
-          const originalOption = options.find(o => o.id === editedOption.id);
-          if (originalOption && !_isEqual(originalOption, editedOption)) {
-              return updateChoiceGroupOptionAction(restaurantId, groupId, editedOption.id, {
-                  name: editedOption.name,
-                  name_th: editedOption.name_th,
-                  price: editedOption.price,
-              });
-          }
-          return Promise.resolve(null);
-      }).filter(Boolean);
+      const updatePromises = changedOptionsData.map(change => {
+          return updateChoiceGroupOptionAction(restaurantId, groupId, change.id, change.new);
+      });
 
 
       const results = await Promise.all(updatePromises);
@@ -87,7 +87,7 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
       } else {
         toast({ title: 'Changes Saved', description: `Successfully updated ${changedOptionsData.length} options.` });
         
-        const optionsToRestore = options.filter(opt => changedOptionsData.some(c => c.new.name === opt.name));
+        const optionsToRestore = options.filter(opt => changedOptionsData.some(c => c.id === opt.id));
         
         setUndoAction({
             description: `Bulk edited ${changedOptionsData.length} options.`,
