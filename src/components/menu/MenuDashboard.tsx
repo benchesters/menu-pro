@@ -35,6 +35,8 @@ import { BulkItemEditorDialog } from './BulkItemEditorDialog';
 import { BulkMoveDialog } from './BulkMoveDialog';
 import { useTranslations } from '@/hooks/use-translations';
 
+const VIEW_ALL_ID = '__view_all__';
+
 interface MenuDashboardProps {
     restaurantData: Restaurant;
 }
@@ -47,7 +49,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const allChoiceGroups = restaurantData.menu.toppings || [];
 
     const [isPending, startTransition] = useTransition();
-    const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
+    const [activeSectionId, setActiveSectionId] = useState('');
     const [inputValue, setInputValue] = useState('');
     const [filterQuery, setFilterQuery] = useState('');
     const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
@@ -61,8 +63,10 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const { setUndoAction } = useUndo();
 
     useEffect(() => {
-        const firstVisibleSection = allSections.find(s => s.visible)?.name || allSections[0]?.name || '';
-        setActiveSectionName(firstVisibleSection);
+        const firstVisibleSection = allSections.find(s => s.visible)?.id || allSections[0]?.id || '';
+        if (firstVisibleSection) {
+            setActiveSectionId(firstVisibleSection);
+        }
         setLastSelectedItemId(null);
         setSelectedItemIds([]);
     }, [restaurantData.id, allSections]);
@@ -99,13 +103,15 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const isSearching = filterQuery.length > 0;
     
     const activeSection = useMemo(() => {
-      return allSections.find(s => s.name === activeSectionName);
-    }, [allSections, activeSectionName]);
+      if (activeSectionId === VIEW_ALL_ID) return null;
+      return allSections.find(s => s.id === activeSectionId);
+    }, [allSections, activeSectionId]);
 
     const itemsToDisplay = useMemo(() => {
       if (isSearching) return filteredItems;
+      if (activeSectionId === VIEW_ALL_ID) return allItems;
       return activeSection?.products || [];
-    }, [isSearching, filteredItems, activeSection]);
+    }, [isSearching, filteredItems, activeSectionId, allItems, activeSection]);
     
     const itemIdsToDisplay = useMemo(() => itemsToDisplay.map(item => item.id), [itemsToDisplay]);
     const areAllSelected = itemIdsToDisplay.length > 0 && itemIdsToDisplay.every(id => selectedItemIds.includes(id));
@@ -179,11 +185,13 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const firstSchedule = schedules.length > 0 ? schedules[0] : null;
     const scheduleTime = firstSchedule ? `${firstSchedule.opening_time} - ${firstSchedule.closing_time}` : 'Not available';
 
-    const handleSectionSelect = (sectionName: string) => {
+    const handleSectionSelect = (sectionId: string) => {
         clearSearch();
-        setActiveSectionName(sectionName);
+        setActiveSectionId(sectionId);
         setLastSelectedItemId(null);
     };
+
+    const showSectionTag = activeSectionId === VIEW_ALL_ID && !isSearching;
     
     return (
         <>
@@ -226,11 +234,12 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 <aside className="hidden wide:block">
                 <SectionManagement 
                     sections={allSections}
-                    activeSectionName={activeSectionName}
+                    activeSectionId={activeSectionId}
                     onSectionSelect={handleSectionSelect}
                     restaurantId={restaurantId}
                     language={language}
                     isSearching={isSearching}
+                    viewAllId={VIEW_ALL_ID}
                 />
                 </aside>
 
@@ -257,6 +266,8 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                             <div className="text-center">
                                 {isSearching ? (
                                     <h3 className="text-lg font-bold">{`${filteredItems.length} results for "${filterQuery}"`}</h3>
+                                ) : activeSectionId === VIEW_ALL_ID ? (
+                                     <h3 className="text-lg font-bold">{t('ALL_ITEMS')}</h3>
                                 ) : (
                                     <>
                                         {(language === 'en' || language === 'both') && <h3 className="text-lg font-bold">{activeSection?.name}</h3>}
@@ -270,10 +281,11 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     <div className="wide:hidden p-4 border-b">
                          <MobileSectionSelector
                             sections={allSections}
-                            activeSectionName={activeSectionName}
+                            activeSectionId={activeSectionId}
                             onSectionSelect={handleSectionSelect}
                             language={language}
                             isSearching={isSearching}
+                            viewAllId={VIEW_ALL_ID}
                         />
                     </div>
                     <MenuList 
@@ -284,6 +296,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         allChoiceGroups={allChoiceGroups}
                         selectedItemIds={selectedItemIds}
                         onSelectionChange={handleSelectionChange}
+                        showSectionTag={showSectionTag}
                     />
                 </div>
                 </main>
@@ -345,3 +358,5 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
         </>
     );
 }
+
+    

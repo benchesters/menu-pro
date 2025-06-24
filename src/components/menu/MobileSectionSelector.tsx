@@ -13,20 +13,21 @@ import { useTranslations } from '@/hooks/use-translations';
 
 interface MobileSectionSelectorProps {
     sections: MenuCategory[];
-    activeSectionName: string;
-    onSectionSelect: (sectionName: string) => void;
+    activeSectionId: string;
+    onSectionSelect: (sectionId: string) => void;
     language: Language;
     isSearching?: boolean;
+    viewAllId: string;
 }
 
-export function MobileSectionSelector({ sections, activeSectionName, onSectionSelect, language, isSearching }: MobileSectionSelectorProps) {
+export function MobileSectionSelector({ sections, activeSectionId, onSectionSelect, language, isSearching, viewAllId }: MobileSectionSelectorProps) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const { t } = useTranslations();
 
     const activeSection = useMemo(() => {
-        return sections.find(s => s.name === activeSectionName);
-    }, [sections, activeSectionName]);
+        return sections.find(s => s.id === activeSectionId);
+    }, [sections, activeSectionId]);
 
     const filteredSections = useMemo(() => {
         if (!search) return sections;
@@ -37,14 +38,23 @@ export function MobileSectionSelector({ sections, activeSectionName, onSectionSe
         );
     }, [sections, search]);
 
-    const handleSelect = (sectionName: string) => {
-        onSectionSelect(sectionName);
+    const handleSelect = (sectionId: string) => {
+        onSectionSelect(sectionId);
         setOpen(false);
         setSearch('');
     }
     
     const showEn = language === 'en' || language === 'both';
     const showTh = language === 'th' || language === 'both';
+    
+    let buttonLabel = t('ALL_ITEMS');
+    if (activeSectionId !== viewAllId && activeSection) {
+        buttonLabel = activeSection.name;
+    }
+    if (isSearching) {
+        buttonLabel = 'Search Results';
+    }
+
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
@@ -56,9 +66,7 @@ export function MobileSectionSelector({ sections, activeSectionName, onSectionSe
                     className="w-full justify-between h-12"
                     disabled={isSearching}
                 >
-                    <span className="truncate">
-                        {isSearching ? 'Search Results' : activeSection?.name || 'Select a section...'}
-                    </span>
+                    <span className="truncate">{buttonLabel}</span>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
             </PopoverTrigger>
@@ -75,12 +83,19 @@ export function MobileSectionSelector({ sections, activeSectionName, onSectionSe
                     </div>
                 </div>
                 <div className="max-h-60 overflow-y-auto p-1">
+                    <Button
+                        variant="ghost"
+                        className={cn('w-full justify-start pl-2 font-normal h-auto py-2', activeSectionId === viewAllId && 'bg-blue-100 text-primary hover:bg-blue-100')}
+                        onClick={() => handleSelect(viewAllId)}
+                    >
+                        {t('VIEW_ALL')}
+                    </Button>
                     {filteredSections.map((section) => (
                         <Button
                             key={section.id}
                             variant="ghost"
-                            className={cn('w-full justify-start pl-2 font-normal h-auto py-2', activeSectionName === section.name && 'bg-blue-100 text-primary hover:bg-blue-100')}
-                            onClick={() => handleSelect(section.name)}
+                            className={cn('w-full justify-start pl-2 font-normal h-auto py-2', activeSectionId === section.id && 'bg-blue-100 text-primary hover:bg-blue-100')}
+                            onClick={() => handleSelect(section.id)}
                         >
                             <span className={cn('h-2 w-2 rounded-full mr-3 self-center', section.visible ? 'bg-green-500' : 'bg-red-500')}></span>
                             <div className="flex-1 text-left min-w-0">
@@ -100,3 +115,5 @@ export function MobileSectionSelector({ sections, activeSectionName, onSectionSe
         </Popover>
     );
 }
+
+    

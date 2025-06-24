@@ -15,14 +15,15 @@ import { useTranslations } from '@/hooks/use-translations';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
-    activeSectionName: string;
-    onSectionSelect: (sectionName: string) => void;
+    activeSectionId: string;
+    onSectionSelect: (sectionId: string) => void;
     restaurantId: number;
     language: Language;
     isSearching?: boolean;
+    viewAllId: string;
 }
 
-export const SectionManagement = memo(({ sections, activeSectionName, onSectionSelect, restaurantId, language, isSearching = false }: SectionManagementProps) => {
+export const SectionManagement = memo(({ sections, activeSectionId, onSectionSelect, restaurantId, language, isSearching = false, viewAllId }: SectionManagementProps) => {
     const [mode, setMode] = useState<'list' | 'visibility'>('list');
     const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
@@ -108,14 +109,23 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
                  </ul>
             ) : (
                 <ul className="space-y-1">
+                    <li>
+                        <Button
+                            variant="ghost"
+                            className={cn('w-full justify-start pl-2 font-normal h-auto py-2', activeSectionId === viewAllId && !isSearching && 'bg-blue-100 text-primary hover:bg-blue-100')}
+                            onClick={() => onSectionSelect(viewAllId)}
+                        >
+                            <div className="flex-1 text-left min-w-0 text-sm">{t('VIEW_ALL')}</div>
+                        </Button>
+                    </li>
                     {sections.map((section) => {
-                        const isActive = activeSectionName === section.name && !isSearching;
+                        const isActive = activeSectionId === section.id && !isSearching;
                         return (
                             <li key={section.id}>
                             <Button
                                     variant="ghost"
                                     className={cn('w-full justify-start pl-2 font-normal h-auto py-2', isActive && 'bg-blue-100 text-primary hover:bg-blue-100')}
-                                    onClick={() => onSectionSelect(section.name)}
+                                    onClick={() => onSectionSelect(section.id)}
                                 >
                                     <span className={cn('h-2 w-2 rounded-full mr-3 self-center', section.visible ? 'bg-green-500' : 'bg-red-500')}></span>
                                     <div className="flex-1 text-left min-w-0">
@@ -143,3 +153,5 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
 });
 
 SectionManagement.displayName = 'SectionManagement';
+
+    

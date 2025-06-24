@@ -39,9 +39,10 @@ interface MenuItemCardProps {
   allChoiceGroups: ToppingGroup[];
   isSelected: boolean;
   onSelectionChange: (itemId: string, options: { shiftKey: boolean }) => void;
+  showSectionTag?: boolean;
 }
 
-export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange }: MenuItemCardProps) {
+export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange, showSectionTag = false }: MenuItemCardProps) {
     const router = useRouter();
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -170,6 +171,11 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
         return allChoiceGroups.filter(group => item.topping_ids.includes(group.id));
     }, [allChoiceGroups, item.topping_ids]);
 
+    const section = useMemo(() => {
+        if (!showSectionTag) return null;
+        return sections.find(s => s.id === item.sectionId);
+    }, [showSectionTag, sections, item.sectionId]);
+
     const showEn = language === 'en' || language === 'both';
     const showTh = language === 'th' || language === 'both';
 
@@ -228,6 +234,11 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                     )}
                 </button>
                 <div className="flex-1 space-y-1">
+                    {section && (
+                        <Badge variant="outline" className="font-medium text-blue-600 bg-blue-50 border-blue-200">
+                          {section.name}
+                        </Badge>
+                     )}
                     {showEn && (
                         <EditableField
                             initialValue={item.name}
@@ -335,3 +346,5 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
     </>
   );
 }
+
+    
