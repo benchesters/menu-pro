@@ -234,8 +234,8 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                 <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold" onClick={() => setIsHoursEditorOpen(true)}>EDIT HOURS</Button></p>
                             </div>
                         </div>
-                        <div className="mt-4 flex justify-between items-center">
-                            <div className="flex items-center space-x-2">
+                        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+                            <div className="flex items-center space-x-2 pl-[calc(1.25rem+1rem)]">
                                 <Checkbox 
                                     id="select-all-items"
                                     checked={areAllSelected}
@@ -244,16 +244,17 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                 />
                                 <Label htmlFor="select-all-items" className="text-sm font-medium">Select All</Label>
                             </div>
-                            <div>
+                            <div className="text-center">
                                 {isSearching ? (
-                                    <h3 className="font-semibold">{`${filteredItems.length} results for "${filterQuery}"`}</h3>
+                                    <h3 className="text-lg font-bold">{`${filteredItems.length} results for "${filterQuery}"`}</h3>
                                 ) : (
                                     <>
-                                        {(language === 'en' || language === 'both') && <h3 className="font-semibold">{activeSectionName}</h3>}
-                                        {(language === 'th' || language === 'both') && <h3 className="font-semibold">{activeSection?.name_th}</h3>}
+                                        {(language === 'en' || language === 'both') && <h3 className="text-lg font-bold">{activeSectionName}</h3>}
+                                        {(language === 'th' || language === 'both') && <h3 className="text-lg font-bold">{activeSection?.name_th}</h3>}
                                     </>
                                 )}
                             </div>
+                            <div></div>
                         </div>
                     </div>
                     <div className="wide:hidden p-4 border-b">
