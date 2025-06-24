@@ -21,13 +21,6 @@ import {
   SheetFooter,
 } from '@/components/ui/sheet';
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
   Form,
   FormControl,
   FormField,
@@ -46,6 +39,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { Loader2, Trash2, UploadCloud, Plus, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ImageLightbox } from './ImageLightbox';
 
 const VariationSchema = z.object({
   id: z.number().optional(),
@@ -271,7 +265,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
 
   const getDisplayUrl = (url: string | null | undefined, width: number = 600): string => {
     const height = Math.round(width * (2/3));
-    if (!url) return `https://placehold.co/${width}x${height}.png`;
+    if (!url || url === 'https://placehold.co/100x100.png') return `https://placehold.co/${width}x${height}.png`;
     if (url.startsWith('data:')) return url;
     return url.replace(/width=[0-9]+|width=%s/, `width=${width}`);
   };
@@ -571,44 +565,16 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
             </div>
         </SheetFooter>
 
-        <Dialog open={isLightboxOpen} onOpenChange={setIsLightboxOpen}>
-            <DialogContent className="max-w-4xl p-0">
-                <div className="relative">
-                    <Image
-                        src={getDisplayUrl(imageUrl, 1200)}
-                        alt="Item image lightbox"
-                        width={1200}
-                        height={800}
-                        className="object-contain w-full h-auto max-h-[80vh] rounded-t-lg"
-                        onError={(e) => { e.currentTarget.src = 'https://placehold.co/1200x800.png'; }}
-                    />
-                </div>
-                <DialogFooter className="p-4 border-t bg-background rounded-b-lg sm:justify-between">
-                     <Button
-                        variant="outline"
-                        onClick={() => {
-                            setIsLightboxOpen(false);
-                            // Defer click to ensure dialog closes before file picker opens
-                            setTimeout(() => fileInputRef.current?.click(), 100);
-                        }}
-                    >
-                        <UploadCloud className="mr-2 h-4 w-4" />
-                        Replace Image
-                    </Button>
-                    <Button
-                        variant="destructive"
-                        onClick={() => {
-                            form.setValue('imageUrl', '', { shouldDirty: true });
-                            setIsLightboxOpen(false);
-                        }}
-                    >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete Image
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-
+        <ImageLightbox
+            isOpen={isLightboxOpen}
+            onOpenChange={setIsLightboxOpen}
+            imageUrl={imageUrl}
+            imageAlt={form.getValues('name') || 'Item Image'}
+            onReplace={handleFileSelect}
+            onDelete={() => {
+                form.setValue('imageUrl', '', { shouldDirty: true });
+            }}
+        />
       </SheetContent>
     </Sheet>
   );

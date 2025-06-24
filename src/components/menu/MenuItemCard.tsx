@@ -3,7 +3,7 @@
 
 import Image from 'next/image';
 import type { MenuItem, MenuCategory, ToppingGroup } from '@/lib/types';
-import { GripVertical, Edit, Trash2 } from 'lucide-react';
+import { GripVertical, Edit, Trash2, Loader2 } from 'lucide-react';
 import { useState, useTransition, useMemo } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -27,6 +27,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import type { Language } from '@/hooks/use-language';
+import { ImageLightbox } from './ImageLightbox';
 
 interface MenuItemCardProps {
   item: MenuItem;
@@ -38,7 +39,9 @@ interface MenuItemCardProps {
 
 export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups }: MenuItemCardProps) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [isLightboxOpen, setIsLightboxOpen] = useState(false);
     const [isDeleting, startDeleteTransition] = useTransition();
+    const [isUpdatingImage, startImageUpdateTransition] = useTransition();
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
 
@@ -118,6 +121,33 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
         });
     }
 
+    const handleImageReplace = (file: File) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const dataUri = e.target?.result as string;
+            startImageUpdateTransition(async () => {
+                const result = await updateItemAction(item.id, restaurantId, { imageUrl: dataUri });
+                if (result?.error) {
+                    toast({ variant: 'destructive', title: 'Error replacing image', description: result.error });
+                } else {
+                    toast({ title: 'Image replaced successfully' });
+                }
+            });
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const handleImageDelete = () => {
+        startImageUpdateTransition(async () => {
+            const result = await updateItemAction(item.id, restaurantId, { imageUrl: '' });
+             if (result?.error) {
+                toast({ variant: 'destructive', title: 'Error deleting image', description: result.error });
+            } else {
+                toast({ title: 'Image deleted' });
+            }
+        });
+    };
+
     const assignedGroups = useMemo(() => {
         return allChoiceGroups.filter(group => item.topping_ids.includes(group.id));
     }, [allChoiceGroups, item.topping_ids]);
@@ -148,14 +178,21 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                 <button {...attributes} {...listeners} className="cursor-move p-2 -m-2 touch-none mt-1">
                     <GripVertical className="h-5 w-5 text-muted-foreground" />
                 </button>
-                <Image
-                    src={item.imageUrl || 'https://placehold.co/80x80.png'}
-                    alt={item.name}
-                    width={80}
-                    height={80}
-                    className="rounded-md object-cover w-[64px] h-[64px] sm:w-[80px] sm:h-[80px] flex-shrink-0"
-                    data-ai-hint="food meal"
-                />
+                <button type="button" onClick={() => setIsLightboxOpen(true)} className="flex-shrink-0 rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 relative">
+                    <Image
+                        src={item.imageUrl || 'https://placehold.co/80x80.png'}
+                        alt={item.name}
+                        width={80}
+                        height={80}
+                        className="rounded-md object-cover w-[64px] h-[64px] sm:w-[80px] sm:h-[80px] flex-shrink-0"
+                        data-ai-hint="food meal"
+                    />
+                     {isUpdatingImage && (
+                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                            <Loader2 className="h-6 w-6 text-white animate-spin" />
+                        </div>
+                    )}
+                </button>
                 <div className="flex-1 space-y-1">
                     {showEn && (
                         <EditableField
@@ -252,6 +289,14 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
             allChoiceGroups={allChoiceGroups}
             isOpen={isDrawerOpen}
             onOpenChange={setIsDrawerOpen}
+        />
+        <ImageLightbox
+            isOpen={isLightboxOpen}
+            onOpenChange={setIsLightboxOpen}
+            imageUrl={item.imageUrl}
+            imageAlt={item.name}
+            onReplace={handleImageReplace}
+            onDelete={handleImageDelete}
         />
     </>
   );
