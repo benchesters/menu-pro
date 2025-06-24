@@ -7,12 +7,13 @@ import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, X, Loader2, Upload } from 'lucide-react';
+import { Search, X, Loader2 } from 'lucide-react';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
 import { OpeningTimesEditorDialog } from './OpeningTimesEditorDialog';
 import { ImportDialog } from './ImportDialog';
+import { MobileSectionSelector } from './MobileSectionSelector';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
@@ -148,11 +149,10 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         </div>
                     </div>
                     <div className="wide:hidden p-4 border-b">
-                         <SectionManagement 
+                         <MobileSectionSelector
                             sections={allSections}
                             activeSectionName={activeSectionName}
                             onSectionSelect={handleSectionSelect}
-                            restaurantId={restaurantId}
                             language={language}
                             isSearching={isSearching}
                         />
