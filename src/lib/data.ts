@@ -96,8 +96,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             const allToppingIds = variations.flatMap(v => v.topping_ids || []);
             const uniqueToppingIds = [...new Set(allToppingIds)];
 
-            const finalImageUrl = `http://217.15.163.68/images/${restaurantDoc.id}/foods/${item.id}.jpg`;
-
             const menuItem: MenuItem = {
               id: String(item.id),
               name: item.food_name || '',
@@ -106,7 +104,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
               description_th: item.description_th || '',
               price: variations[0]?.price ?? 0,
               variations: variations,
-              imageUrl: finalImageUrl,
+              imageUrl: item.food_image_url || '',
               restaurantId: restaurantDoc.id,
               sectionId: sectionName,
               topping_ids: uniqueToppingIds,

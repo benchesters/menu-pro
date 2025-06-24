@@ -18,8 +18,8 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
       {
-        protocol: 'http',
-        hostname: '217.15.163.68',
+        protocol: 'https',
+        hostname: 'images.deliveryhero.io',
         port: '',
         pathname: '/**',
       }
