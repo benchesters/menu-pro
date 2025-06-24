@@ -91,7 +91,6 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     const selectedFile = event.target.files[0];
     
     resetState();
-    setUrl('');
     setFile(selectedFile);
     setIsFetching(true);
     

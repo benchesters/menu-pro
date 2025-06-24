@@ -92,7 +92,6 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     const selectedFile = event.target.files?.[0];
     if (selectedFile) {
         resetState();
-        setUrl('');
         setFile(selectedFile);
         setIsFetching(true);
         parse(selectedFile, {
