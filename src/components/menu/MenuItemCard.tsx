@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import type { Language } from '@/hooks/use-language';
 import { ImageLightbox } from './ImageLightbox';
+import { Checkbox } from '../ui/checkbox';
 
 interface MenuItemCardProps {
   item: MenuItem;
@@ -35,9 +36,11 @@ interface MenuItemCardProps {
   sections: MenuCategory[];
   language: Language;
   allChoiceGroups: ToppingGroup[];
+  isSelected: boolean;
+  onSelectionChange: (itemId: string, isSelected: boolean) => void;
 }
 
-export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups }: MenuItemCardProps) {
+export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange }: MenuItemCardProps) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isLightboxOpen, setIsLightboxOpen] = useState(false);
     const [isDeleting, startDeleteTransition] = useTransition();
@@ -169,15 +172,23 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
         <div 
             ref={setNodeRef}
             style={style}
+            data-state={isSelected ? 'selected' : 'unselected'}
             className={cn(
-                "flex flex-col wide:flex-row items-start wide:items-center gap-y-2 gap-x-4 p-4 group",
+                "flex flex-col wide:flex-row items-start wide:items-center gap-y-2 gap-x-4 p-4 group data-[state=selected]:bg-blue-50 dark:data-[state=selected]:bg-blue-900/20",
                 isDragging && "opacity-50 z-50 shadow-lg bg-white"
             )}
         >
-            <div className="flex items-start gap-4 flex-1 w-full">
-                <button {...attributes} {...listeners} className="cursor-move p-2 -m-2 touch-none mt-1">
+            <div className="flex items-center gap-4 self-start wide:self-center">
+                 <button {...attributes} {...listeners} className="cursor-grab p-2 -m-2 touch-none">
                     <GripVertical className="h-5 w-5 text-muted-foreground" />
                 </button>
+                <Checkbox
+                    checked={isSelected}
+                    onCheckedChange={(checked) => onSelectionChange(item.id, !!checked)}
+                    aria-label={`Select ${item.name}`}
+                />
+            </div>
+            <div className="flex items-start gap-4 flex-1 w-full">
                 <button type="button" onClick={() => setIsLightboxOpen(true)} className="flex-shrink-0 rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 relative">
                     <Image
                         src={item.imageUrl || 'https://placehold.co/80x80.png'}
@@ -239,7 +250,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                     )}
                 </div>
             </div>
-            <div className="flex items-center justify-between w-full wide:w-auto wide:justify-end gap-2 pl-16 wide:pl-0">
+            <div className="flex items-center justify-between w-full wide:w-auto wide:justify-end gap-2 pl-[calc(1rem+16px+1rem)] wide:pl-0">
                 <div className="font-price font-semibold text-lg whitespace-nowrap text-right w-40">
                     {item.variations.length === 1 ? (
                         <EditableField

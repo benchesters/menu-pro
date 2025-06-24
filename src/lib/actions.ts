@@ -218,6 +218,33 @@ export async function deleteItemAction(restaurantId: number, sectionId: string, 
     }
 }
 
+export async function bulkDeleteItemsAction(restaurantId: number, productIds: string[]) {
+    if (!restaurantId || !productIds || productIds.length === 0) {
+        return { error: 'Invalid IDs provided.' };
+    }
+    const numericProductIds = productIds.map(id => parseInt(id, 10)).filter(id => !isNaN(id));
+    if (numericProductIds.length !== productIds.length) {
+        return { error: 'Some product IDs were invalid.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: { "menu.foods.$[elem].deletedAt": new Date().toISOString() } },
+            { arrayFilters: [{ "elem.id": { $in: numericProductIds } }] }
+        );
+
+        revalidatePath('/');
+        revalidatePath('/trash');
+        return { success: true, count: result.modifiedCount };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk delete items.' };
+    }
+}
+
 export async function restoreItemAction(restaurantId: number, productId: string) {
     if(!restaurantId || !productId) {
         return { error: 'Invalid ID.' };
@@ -245,6 +272,34 @@ export async function restoreItemAction(restaurantId: number, productId: string)
     } catch (e) {
         console.error(e);
         return { error: 'Failed to restore item.' };
+    }
+}
+
+export async function bulkRestoreItemsAction(restaurantId: number, productIds: string[]) {
+    if (!restaurantId || !productIds || productIds.length === 0) {
+        return { error: 'Invalid IDs provided for restore.' };
+    }
+    const numericProductIds = productIds.map(id => parseInt(id, 10)).filter(id => !isNaN(id));
+     if (numericProductIds.length !== productIds.length) {
+        return { error: 'Some product IDs were invalid for restore.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $unset: { "menu.foods.$[elem].deletedAt": "" } },
+            { arrayFilters: [{ "elem.id": { $in: numericProductIds } }] }
+        );
+        
+        revalidatePath('/');
+        revalidatePath('/trash');
+        return { success: true, count: result.modifiedCount };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk restore items.' };
     }
 }
 

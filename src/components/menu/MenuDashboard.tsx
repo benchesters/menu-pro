@@ -2,18 +2,34 @@
 'use client';
 
 import { useState, useMemo, useTransition, memo } from 'react';
-import type { Restaurant, ToppingGroup } from '@/lib/types';
+import type { Restaurant, ToppingGroup, MenuItem } from '@/lib/types';
 import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Search, X, Loader2 } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Search, X, Loader2, Trash2 } from 'lucide-react';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
 import { OpeningTimesEditorDialog } from './OpeningTimesEditorDialog';
 import { ImportDialog } from './ImportDialog';
 import { MobileSectionSelector } from './MobileSectionSelector';
+import { Checkbox } from '../ui/checkbox';
+import { Label } from '../ui/label';
+import { BulkActionToolbar } from './BulkActionToolbar';
+import { useToast } from '@/hooks/use-toast';
+import { useUndo } from '@/hooks/use-undo';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { bulkDeleteItemsAction, bulkRestoreItemsAction } from '@/lib/actions';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
@@ -30,6 +46,10 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [inputValue, setInputValue] = useState('');
     const [filterQuery, setFilterQuery] = useState('');
     const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
+    const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+    const { toast } = useToast();
+    const { setUndoAction } = useUndo();
 
     const allItems = useMemo(() => allSections.flatMap(s => s.products), [allSections]);
 
@@ -46,6 +66,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     
     const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setInputValue(e.target.value);
+        setSelectedItemIds([]);
         startTransition(() => {
             setFilterQuery(e.target.value);
         });
@@ -54,6 +75,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const clearSearch = () => {
         setInputValue('');
         setFilterQuery('');
+        setSelectedItemIds([]);
     }
 
     const isSearching = filterQuery.length > 0;
@@ -65,6 +87,47 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const itemsToDisplay = useMemo(() => {
       return isSearching ? filteredItems : (activeSection?.products || []);
     }, [isSearching, filteredItems, activeSection]);
+    
+    const itemIdsToDisplay = useMemo(() => itemsToDisplay.map(item => item.id), [itemsToDisplay]);
+    const areAllSelected = itemIdsToDisplay.length > 0 && itemIdsToDisplay.every(id => selectedItemIds.includes(id));
+    
+    const handleSelectAll = (checked: boolean) => {
+        if (checked) {
+            setSelectedItemIds(itemIdsToDisplay);
+        } else {
+            setSelectedItemIds([]);
+        }
+    };
+
+    const handleSelectionChange = (itemId: string, selected: boolean) => {
+        setSelectedItemIds(prev => {
+            if (selected) {
+                return [...prev, itemId];
+            } else {
+                return prev.filter(id => id !== itemId);
+            }
+        });
+    };
+
+    const handleBulkDelete = () => {
+        startTransition(async () => {
+            const itemsToDelete = [...selectedItemIds];
+            const result = await bulkDeleteItemsAction(restaurantId, itemsToDelete);
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            } else {
+                toast({ title: 'Items moved to trash', description: `${result.count} items have been deleted.` });
+                setUndoAction({
+                    description: `Deleted ${itemsToDelete.length} items.`,
+                    execute: async () => {
+                        await bulkRestoreItemsAction(restaurantId, itemsToDelete);
+                    }
+                });
+            }
+            setSelectedItemIds([]);
+            setIsConfirmingDelete(false);
+        });
+    }
 
     const schedules = restaurantData.schedules || [];
     const firstSchedule = schedules.length > 0 ? schedules[0] : null;
@@ -133,7 +196,6 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                 {(language === 'th' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name_th}</h2>}
                                 <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold" onClick={() => setIsHoursEditorOpen(true)}>EDIT HOURS</Button></p>
                             </div>
-                            
                         </div>
                         <div className="mt-4 flex justify-between items-center">
                             <div>
@@ -145,6 +207,15 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                         {(language === 'th' || language === 'both') && <h3 className="font-semibold">{activeSection?.name_th}</h3>}
                                     </>
                                 )}
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <Checkbox 
+                                    id="select-all-items"
+                                    checked={areAllSelected}
+                                    onCheckedChange={handleSelectAll}
+                                    disabled={itemIdsToDisplay.length === 0}
+                                />
+                                <Label htmlFor="select-all-items" className="text-sm">Select All</Label>
                             </div>
                         </div>
                     </div>
@@ -163,16 +234,44 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         sections={allSections} 
                         language={language}
                         allChoiceGroups={allChoiceGroups}
+                        selectedItemIds={selectedItemIds}
+                        onSelectionChange={handleSelectionChange}
                     />
                 </div>
                 </main>
             </div>
+            <BulkActionToolbar
+                selectedCount={selectedItemIds.length}
+                onDelete={() => setIsConfirmingDelete(true)}
+                onClear={() => setSelectedItemIds([])}
+            />
             <OpeningTimesEditorDialog 
                 isOpen={isHoursEditorOpen}
                 onOpenChange={setIsHoursEditorOpen}
                 restaurantId={restaurantId}
                 schedules={schedules}
             />
+            <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will move {selectedItemIds.length} item{selectedItemIds.length > 1 ? 's' : ''} to the trash. You can restore them later.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={handleBulkDelete} 
+                            disabled={isPending} 
+                            className={buttonVariants({ variant: 'destructive' })}
+                        >
+                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Move to Trash
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     );
 }
