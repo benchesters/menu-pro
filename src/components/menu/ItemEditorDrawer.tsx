@@ -534,19 +534,6 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
                     </Button>
                 )}
 
-                <FormField
-                    control={form.control}
-                    name="imageUrl"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Image URL</FormLabel>
-                        <FormControl>
-                            <Input placeholder="e.g. /images/99999/foods/12345.jpg" {...field} value={field.value ?? ''} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
             </form>
             </Form>
         </div>
