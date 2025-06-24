@@ -314,7 +314,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
                     <label htmlFor="csv-url" className="text-sm font-medium">Menu Items - Published CSV URL</label>
                     <div className="flex gap-2">
                         <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
-                        <Button onClick={handleSaveUrl} variant="outline" disabled={isSavingUrl || isFetching || isPending}>
+                        <Button onClick={handleSaveUrl} variant="outline" disabled={isSavingUrl || isFetching || isPending || !url.trim() || url === (menuImportUrl || '')}>
                             {isSavingUrl ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4" />}
                         </Button>
                         <Button onClick={handleUrlFetch} disabled={isFetching || isPending || isSavingUrl}>

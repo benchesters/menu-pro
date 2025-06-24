@@ -1516,10 +1516,16 @@ export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' 
         return { error: 'Invalid data provided.' };
     }
     
+    const trimmedUrl = url.trim();
+
+    if (!trimmedUrl) {
+      return { error: 'URL cannot be blank.' };
+    }
+    
     try {
-        if (url) new URL(url);
+        new URL(trimmedUrl);
     } catch (_) {
-        return { error: 'Invalid URL format.' };
+        return { error: 'Invalid URL format. Please provide a full URL including http/https.' };
     }
 
     try {
@@ -1530,7 +1536,7 @@ export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' 
 
         const result = await db.collection('restaurants').updateOne(
             { id: restaurantId },
-            { $set: { [fieldToUpdate]: url } }
+            { $set: { [fieldToUpdate]: trimmedUrl } }
         );
 
         if (result.matchedCount === 0) {
