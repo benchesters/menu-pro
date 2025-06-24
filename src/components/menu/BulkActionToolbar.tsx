@@ -14,7 +14,7 @@ interface BulkActionToolbarProps {
   onEditInTable?: () => void;
 }
 
-export function BulkActionToolbar({ selectedCount, onDelete, onClear, onEditPrices, onEditInTable }: BulkActionToolbarProps) {
+export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEditPrices, onEditInTable }: BulkActionToolbarProps) {
   if (selectedCount === 0) {
     return null;
   }
@@ -25,15 +25,7 @@ export function BulkActionToolbar({ selectedCount, onDelete, onClear, onEditPric
         <div className="bg-card text-card-foreground rounded-lg shadow-2xl p-1.5 flex items-center gap-2 border animate-in fade-in-0 slide-in-from-bottom-5">
           <div className="flex items-center">
             <span className="font-semibold text-sm pl-3 pr-2">{selectedCount} selected</span>
-            <Tooltip>
-                <TooltipTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClear}>
-                        <X className="h-4 w-4" />
-                        <span className="sr-only">Clear selection</span>
-                    </Button>
-                </TooltipTrigger>
-                <TooltipContent>Clear selection</TooltipContent>
-            </Tooltip>
+            <Button variant="ghost" className="text-sm font-semibold h-7 px-2" onClick={onClear}>Clear All</Button>
           </div>
           
           <Separator orientation="vertical" className="h-6" />

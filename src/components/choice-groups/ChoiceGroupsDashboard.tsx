@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Plus, Edit, Search, Trash2, Loader2 } from 'lucide-react';
+import { Plus, Edit, Search, Trash2, Loader2, DollarSign, Pencil } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { EditableField } from '@/components/menu/EditableField';
@@ -51,7 +51,12 @@ interface ChoiceGroupsDashboardProps {
 export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardProps) {
     const router = useRouter();
     const choiceGroups = restaurantData.menu.toppings || [];
-    const [selectedGroup, setSelectedGroup] = useState<ToppingGroup | null>(choiceGroups[0] || null);
+    const [selectedGroupId, setSelectedGroupId] = useState<number | null>(choiceGroups[0]?.id || null);
+    
+    const selectedGroup = useMemo(() => {
+        return choiceGroups.find(g => g.id === selectedGroupId) || null;
+    }, [choiceGroups, selectedGroupId]);
+
     const [searchQuery, setSearchQuery] = useState('');
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [groupToEdit, setGroupToEdit] = useState<ToppingGroup | null>(null);
@@ -70,11 +75,11 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const [isTableEditorOpen, setIsTableEditorOpen] = useState(false);
     
     useEffect(() => {
-        if (selectedGroup) {
+        if (selectedGroupId) {
             setSelectedOptionIds([]);
             setLastSelectedOptionId(null);
         }
-    }, [selectedGroup]);
+    }, [selectedGroupId]);
 
     const filteredChoiceGroups = useMemo(() => {
         if (!searchQuery) {
@@ -88,12 +93,14 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     }, [choiceGroups, searchQuery]);
     
     useMemo(() => {
-        if (selectedGroup && !filteredChoiceGroups.some(g => g.id === selectedGroup.id)) {
-            setSelectedGroup(filteredChoiceGroups[0] || null);
-        } else if (!selectedGroup && filteredChoiceGroups.length > 0) {
-            setSelectedGroup(filteredChoiceGroups[0]);
+        const groupExistsInFilter = filteredChoiceGroups.some(g => g.id === selectedGroupId);
+
+        if (selectedGroupId && !groupExistsInFilter) {
+            setSelectedGroupId(filteredChoiceGroups[0]?.id || null);
+        } else if (!selectedGroupId && filteredChoiceGroups.length > 0) {
+            setSelectedGroupId(filteredChoiceGroups[0]?.id || null);
         }
-    }, [filteredChoiceGroups, selectedGroup]);
+    }, [filteredChoiceGroups, selectedGroupId]);
 
     const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setSearchQuery(e.target.value);
@@ -278,9 +285,9 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             } else {
                 toast({ title: 'Group moved to trash', description: `Successfully deleted "${groupToDelete.name}".` });
-                if (selectedGroup?.id === groupToDelete.id) {
+                if (selectedGroupId === groupToDelete.id) {
                     const nextGroup = choiceGroups.find(g => g.id !== groupToDelete.id);
-                    setSelectedGroup(nextGroup || null);
+                    setSelectedGroupId(nextGroup?.id || null);
                 }
                 setUndoAction({
                     description: `Deleted group "${groupToDelete.name}"`,
@@ -309,9 +316,9 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                         router.refresh();
                     }
                 });
-                if (selectedGroup && selectedGroupIds.includes(selectedGroup.id)) {
+                if (selectedGroupId && selectedGroupIds.includes(selectedGroupId)) {
                     const nextGroup = choiceGroups.find(g => !groupsToDelete.includes(g.id));
-                    setSelectedGroup(nextGroup || null);
+                    setSelectedGroupId(nextGroup?.id || null);
                 }
             }
             setSelectedGroupIds([]);
@@ -377,7 +384,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                     key={group.id} 
                                     className={cn(
                                         "rounded-md hover:bg-muted font-medium text-sm flex items-center justify-between group/item",
-                                        selectedGroup?.id === group.id && 'bg-blue-100 hover:bg-blue-100'
+                                        selectedGroupId === group.id && 'bg-blue-100 hover:bg-blue-100'
                                     )}
                                 >
                                     <div className="flex items-center gap-3 p-2 flex-1 min-w-0">
@@ -392,9 +399,9 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                         />
                                         <div
                                             className="flex-1 cursor-pointer min-w-0"
-                                            onClick={() => setSelectedGroup(group)}
+                                            onClick={() => setSelectedGroupId(group.id)}
                                         >
-                                            <div className={cn(selectedGroup?.id === group.id && 'text-primary')}>
+                                            <div className={cn(selectedGroupId === group.id && 'text-primary')}>
                                                 <span className="truncate block">{group.name}</span>
                                                 <span className="block text-muted-foreground font-normal truncate">{group.name_th}</span>
                                             </div>
@@ -578,7 +585,10 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             <BulkActionToolbar
                 selectedCount={selectedOptionIds.length}
                 onDelete={() => setIsConfirmingOptionDelete(true)}
-                onClear={() => setSelectedOptionIds([])}
+                onClear={() => {
+                  setSelectedOptionIds([]);
+                  setLastSelectedOptionId(null);
+                }}
                 onEditPrices={() => setIsPriceEditorOpen(true)}
                 onEditInTable={() => setIsTableEditorOpen(true)}
             />
