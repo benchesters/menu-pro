@@ -339,7 +339,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
           <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
           <Button onClick={handleImport} disabled={isPending || isFetching || !isReadyToImport || !!error}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {wipeData ? 'Wipe & Import' : 'Import Menu'}
+            {isPending ? `Importing ${counts.items} items...` : (wipeData ? 'Wipe & Import' : 'Import Menu')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1036,8 +1036,7 @@ const MenuItemImportSchema = z.object({
 
 const normalizeName = (name: string) => {
     if (!name) return '';
-    // Replace non-breaking spaces and other weird whitespace, then trim and lowercase.
-    return name.replace(/\s+/g, ' ').trim().toLowerCase();
+    return name.replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 };
 
 export async function importMenuItemsAction(
@@ -1086,9 +1085,7 @@ export async function importMenuItemsAction(
         let createdCount = 0;
         let updatedCount = 0;
         
-        const foodsFromCsv = [];
-
-        for (const item of validatedData.data) {
+        const foodsFromCsvPromises = validatedData.data.map(async (item) => {
             const itemId = Math.floor(Math.random() * 1000000000);
             let finalImageUrl = item.image_url || '';
 
@@ -1100,9 +1097,9 @@ export async function importMenuItemsAction(
             
             const topping_ids = (item.choice_groups || '')
                 .split('|')
-                .map(name => name.trim())
+                .map(name => normalizeName(name.trim()))
                 .filter(Boolean)
-                .map(name => choiceGroupMap.get(normalizeName(name)))
+                .map(name => choiceGroupMap.get(name))
                 .filter((id): id is number => id !== undefined);
 
             const newVariations = item.variations.map(v => ({
@@ -1112,7 +1109,7 @@ export async function importMenuItemsAction(
                 unit_pricing: null, total_price: 0, dietary_attributes: {}
             }));
             
-            foodsFromCsv.push({
+            return {
                 id: itemId,
                 restaurant_url: '',
                 section: item.section,
@@ -1124,8 +1121,10 @@ export async function importMenuItemsAction(
                 section_th: item.section,
                 food_name_th: item.item_name_th || '',
                 description_th: item.item_description_th || '',
-            });
-        }
+            };
+        });
+
+        const foodsFromCsv = await Promise.all(foodsFromCsvPromises);
 
         let finalFoodList;
         if (wipeData) {
@@ -1516,5 +1515,6 @@ export async function saveTranslationsAction(updatedTranslations: Record<string,
         return { error: 'Failed to write to translations file.' };
     }
 }
+
 
 
