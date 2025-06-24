@@ -4,7 +4,7 @@
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Trash2, Pencil, X, DollarSign } from 'lucide-react';
+import { Trash2, Pencil, X, DollarSign, FolderMove } from 'lucide-react';
 
 interface BulkActionToolbarProps {
   selectedCount: number;
@@ -12,9 +12,10 @@ interface BulkActionToolbarProps {
   onClear: () => void;
   onEditPrices?: () => void;
   onEditInTable?: () => void;
+  onMove?: () => void;
 }
 
-export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEditPrices, onEditInTable }: BulkActionToolbarProps) {
+export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEditPrices, onEditInTable, onMove }: BulkActionToolbarProps) {
   if (selectedCount === 0) {
     return null;
   }
@@ -51,6 +52,17 @@ export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEditPric
                           </Button>
                       </TooltipTrigger>
                       <TooltipContent>Edit Prices</TooltipContent>
+                  </Tooltip>
+              )}
+               {onMove && (
+                  <Tooltip>
+                      <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onMove}>
+                              <FolderMove className="h-4 w-4" />
+                              <span className="sr-only">Move to Section</span>
+                          </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Move to Section</TooltipContent>
                   </Tooltip>
               )}
               <Tooltip>

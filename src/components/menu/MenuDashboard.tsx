@@ -32,6 +32,7 @@ import {
 import { bulkDeleteItemsAction, bulkRestoreItemsAction } from '@/lib/actions';
 import { BulkPriceEditorDialog } from './BulkPriceEditorDialog';
 import { BulkItemEditorDialog } from './BulkItemEditorDialog';
+import { BulkMoveDialog } from './BulkMoveDialog';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
@@ -50,6 +51,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
     const [isPriceEditorOpen, setIsPriceEditorOpen] = useState(false);
     const [isTableEditorOpen, setIsTableEditorOpen] = useState(false);
+    const [isMoveDialogOpen, setIsMoveDialogOpen] = useState(false);
     const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
     const [lastSelectedItemId, setLastSelectedItemId] = useState<string | null>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -281,6 +283,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 onClear={() => setSelectedItemIds([])}
                 onEditPrices={() => setIsPriceEditorOpen(true)}
                 onEditInTable={() => setIsTableEditorOpen(true)}
+                onMove={() => setIsMoveDialogOpen(true)}
             />
             <OpeningTimesEditorDialog 
                 isOpen={isHoursEditorOpen}
@@ -320,6 +323,13 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 onOpenChange={setIsTableEditorOpen}
                 restaurantId={restaurantId}
                 items={selectedItems}
+            />
+            <BulkMoveDialog
+                isOpen={isMoveDialogOpen}
+                onOpenChange={setIsMoveDialogOpen}
+                restaurantId={restaurantId}
+                selectedItemIds={selectedItemIds}
+                sections={allSections.map(s => ({id: s.id, name: s.name}))}
             />
         </>
     );

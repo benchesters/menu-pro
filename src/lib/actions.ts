@@ -1307,3 +1307,85 @@ export async function bulkRestoreChoiceGroupOptionPricesAction(
         return { error: 'Failed to restore option prices.' };
     }
 }
+
+export async function bulkMoveItemsAction(
+    restaurantId: number,
+    itemIds: string[],
+    newSectionId: string
+) {
+    if (!itemIds || itemIds.length === 0) {
+        return { error: 'No items selected.' };
+    }
+    const numericItemIds = itemIds.map(id => parseInt(id, 10));
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
+        if (!restaurant) {
+          return { error: 'Restaurant not found.' };
+        }
+
+        const originalItems: { itemId: string; sectionId: string }[] = [];
+        
+        const foodsToUpdate = restaurant.menu.foods.map((food: any) => {
+            if (numericItemIds.includes(food.id)) {
+                originalItems.push({ itemId: String(food.id), sectionId: food.section });
+                return { ...food, section: newSectionId, section_th: newSectionId };
+            }
+            return food;
+        });
+
+        await db.collection('restaurants').updateOne(
+          { id: restaurantId },
+          { $set: { "menu.foods": foodsToUpdate } }
+        );
+
+        revalidatePath('/');
+        return { success: true, originalItems };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk move items.' };
+    }
+}
+
+export async function bulkRestoreItemsSectionAction(
+    restaurantId: number,
+    originalItems: { itemId: string; sectionId: string }[]
+) {
+    if (!originalItems || originalItems.length === 0) {
+        return { error: 'No items to restore.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
+        if (!restaurant) {
+          return { error: 'Restaurant not found for undo.' };
+        }
+
+        const originalItemsMap = new Map(originalItems.map(item => [parseInt(item.itemId, 10), item.sectionId]));
+
+        const foodsToRestore = restaurant.menu.foods.map((food: any) => {
+            if (originalItemsMap.has(food.id)) {
+                const oldSectionId = originalItemsMap.get(food.id)!;
+                return { ...food, section: oldSectionId, section_th: oldSectionId };
+            }
+            return food;
+        });
+
+        await db.collection('restaurants').updateOne(
+          { id: restaurantId },
+          { $set: { "menu.foods": foodsToRestore } }
+        );
+        
+        revalidatePath('/');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore item sections.' };
+    }
+}
