@@ -26,21 +26,18 @@ import { useTranslations } from '@/hooks/use-translations';
 
 export function AppSidebar() {
   const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { t } = useTranslations();
+  const currentView = searchParams.get('view') || 'menu';
 
-  const handleNavigate = (path: string) => {
+  const handleNavigate = (view: string) => {
     const currentParams = new URLSearchParams(searchParams.toString());
-    router.push(`${path}?${currentParams.toString()}`);
+    currentParams.set('view', view);
+    router.push(`/?${currentParams.toString()}`);
   }
   
-  const getIsActive = (path: string) => {
-    // Special case for the root path to avoid matching all other paths
-    if (path === '/') {
-        return pathname === '/';
-    }
-    return pathname.startsWith(path);
+  const getIsActive = (view: string) => {
+    return currentView === view;
   }
 
   return (
@@ -71,25 +68,25 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/')} tooltip={{children: t('MENU_MANAGEMENT'), side:'right'}} isActive={getIsActive('/')}>
+            <SidebarMenuButton onClick={() => handleNavigate('menu')} tooltip={{children: t('MENU_MANAGEMENT'), side:'right'}} isActive={getIsActive('menu')}>
               <Settings />
               {t('MENU_MANAGEMENT')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/choice-groups')} tooltip={{children: t('CHOICE_GROUPS'), side:'right'}} isActive={getIsActive('/choice-groups')}>
+            <SidebarMenuButton onClick={() => handleNavigate('choices')} tooltip={{children: t('CHOICE_GROUPS'), side:'right'}} isActive={getIsActive('choices')}>
               <Boxes />
               {t('CHOICE_GROUPS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
            <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/translations')} tooltip={{children: t('TRANSLATIONS'), side:'right'}} isActive={getIsActive('/translations')}>
+            <SidebarMenuButton onClick={() => handleNavigate('translations')} tooltip={{children: t('TRANSLATIONS'), side:'right'}} isActive={getIsActive('translations')}>
               <Languages />
               {t('TRANSLATIONS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/trash')} tooltip={{children: t('TRASH'), side:'right'}} isActive={getIsActive('/trash')}>
+            <SidebarMenuButton onClick={() => handleNavigate('trash')} tooltip={{children: t('TRASH'), side:'right'}} isActive={getIsActive('trash')}>
               <Trash />
               {t('TRASH')}
             </SidebarMenuButton>

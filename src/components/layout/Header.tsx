@@ -19,29 +19,34 @@ export function Header({ restaurants }: HeaderProps) {
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const currentRestaurantId = searchParams.get('restaurant_id') || '99999';
+    const currentView = searchParams.get('view') || 'menu';
     const { language, setLanguage } = useLanguage();
     const { t } = useTranslations();
 
     const handleRestaurantChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
         params.set('restaurant_id', value);
-        if (pathname === '/') {
+        // Reset section search when changing restaurants
+        if (params.has('section')) {
             params.delete('section'); 
         }
         router.push(`${pathname}?${params.toString()}`);
     }
 
-    const handlePageChange = (value: string) => {
+    const handleViewChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
-        router.push(`${value}?${params.toString()}`);
+        params.set('view', value);
+        router.push(`${pathname}?${params.toString()}`);
     }
 
-    const currentPage = useMemo(() => {
-        if (pathname.startsWith('/choice-groups')) return {value: '/choice-groups', label: t('CHOICE_GROUPS')};
-        if (pathname.startsWith('/trash')) return {value: '/trash', label: t('TRASH')};
-        if (pathname.startsWith('/translations')) return {value: '/translations', label: t('TRANSLATIONS')};
-        return { value: '/', label: t('MENU_MANAGEMENT')};
-    }, [pathname, t]);
+    const pageOptions = [
+        { value: 'menu', label: t('MENU_MANAGEMENT') },
+        { value: 'choices', label: t('CHOICE_GROUPS') },
+        { value: 'translations', label: t('TRANSLATIONS') },
+        { value: 'trash', label: t('TRASH') },
+    ];
+    
+    const currentPage = pageOptions.find(p => p.value === currentView) || pageOptions[0];
 
   return (
     <header className="sticky top-0 z-10 flex h-20 items-center gap-4 border-b bg-background px-4 wide:px-6">
@@ -51,15 +56,14 @@ export function Header({ restaurants }: HeaderProps) {
 
         {/* Desktop View */}
         <div className="hidden wide:flex items-center gap-4 flex-1">
-            <Select value={currentPage.value} onValueChange={handlePageChange}>
+            <Select value={currentPage.value} onValueChange={handleViewChange}>
                 <SelectTrigger className="w-[280px] h-12 text-lg font-semibold">
                     <SelectValue placeholder="Select an area" />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem value="/">{t('MENU_MANAGEMENT')}</SelectItem>
-                    <SelectItem value="/choice-groups">{t('CHOICE_GROUPS')}</SelectItem>
-                    <SelectItem value="/translations">{t('TRANSLATIONS')}</SelectItem>
-                    <SelectItem value="/trash">{t('TRASH')}</SelectItem>
+                    {pageOptions.map(opt => (
+                        <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                    ))}
                 </SelectContent>
             </Select>
         </div>

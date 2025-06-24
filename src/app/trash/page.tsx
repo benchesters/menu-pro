@@ -1,21 +1,12 @@
 
-import { TrashDashboard } from '@/components/trash/TrashDashboard';
-import { getDeletedData } from '@/lib/data';
+import { redirect } from 'next/navigation';
 
-export default async function TrashPage({ searchParams }: { searchParams: { restaurant_id?: string } }) {
-  const restaurantId = searchParams.restaurant_id ? parseInt(searchParams.restaurant_id) : 99999;
-  const deletedData = await getDeletedData(restaurantId);
-
-  const plainDeletedData = deletedData ? JSON.parse(JSON.stringify(deletedData)) : null;
-
-  return (
-    <div className="p-4 wide:p-6 bg-white wide:bg-transparent">
-      <TrashDashboard
-        restaurantId={restaurantId}
-        deletedDishes={plainDeletedData?.deletedDishes || []}
-        deletedChoiceGroups={plainDeletedData?.deletedChoiceGroups || []}
-        isLoading={false}
-      />
-    </div>
-  );
+// This page is deprecated and now redirects to the unified dashboard.
+export default function TrashRedirectPage({ searchParams }: { searchParams: { restaurant_id?: string } }) {
+    const restaurantId = searchParams.restaurant_id || '99999';
+    const params = new URLSearchParams({
+        restaurant_id: restaurantId,
+        view: 'trash'
+    });
+    redirect(`/?${params.toString()}`);
 }

@@ -313,6 +313,21 @@ export async function restoreItemAction(restaurantId: number, productId: string)
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
+        
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
+        if (!restaurant) {
+            return { error: 'Restaurant not found.' };
+        }
+        
+        const itemToRestore = restaurant.menu.foods.find((f: any) => f.id === numericProductId);
+        if (!itemToRestore) {
+            return { error: 'Item to restore not found.' };
+        }
+
+        const conflict = restaurant.menu.foods.find((f: any) => !f.deletedAt && f.food_name === itemToRestore.food_name);
+        if (conflict) {
+            return { error: `Cannot restore "${itemToRestore.food_name}". An active item with this name already exists.` };
+        }
 
         const result = await db.collection('restaurants').updateOne(
             { id: restaurantId, "menu.foods.id": numericProductId },
@@ -324,7 +339,6 @@ export async function restoreItemAction(restaurantId: number, productId: string)
         }
 
         revalidatePath('/');
-        revalidatePath('/trash');
         return { success: true };
     } catch (e) {
         console.error(e);
@@ -715,7 +729,7 @@ export async function saveChoiceGroupAction(restaurantId: number, data: z.infer<
             { $set: { [`menu.toppings.${groupId}`]: newGroupPayload } }
         );
         
-        revalidatePath('/choice-groups');
+        revalidatePath('/');
         return { success: true, newId: groupId };
     } catch (e) {
         console.error(e);
@@ -736,8 +750,7 @@ export async function deleteChoiceGroupAction(restaurantId: number, groupId: num
             { $set: { [`menu.toppings.${groupId}.deletedAt`]: new Date().toISOString() } }
         );
 
-        revalidatePath('/choice-groups');
-        revalidatePath('/trash');
+        revalidatePath('/');
         return { success: true };
     } catch (e) {
         console.error(e);
@@ -753,13 +766,27 @@ export async function restoreChoiceGroupAction(restaurantId: number, groupId: nu
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
 
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+        if (!restaurant) {
+            return { error: 'Restaurant not found.' };
+        }
+        
+        const groupToRestore = Object.values(restaurant.menu.toppings || {}).find((g: any) => g.id === groupId);
+        if (!groupToRestore) {
+            return { error: 'Group to restore not found.' };
+        }
+
+        const conflict = Object.values(restaurant.menu.toppings || {}).find((g: any) => !g.deletedAt && g.name === (groupToRestore as any).name);
+        if (conflict) {
+            return { error: `Cannot restore "${(groupToRestore as any).name}". An active group with this name already exists.` };
+        }
+
         await db.collection('restaurants').updateOne(
             { id: restaurantId },
             { $unset: { [`menu.toppings.${groupId}.deletedAt`]: "" } }
         );
 
-        revalidatePath('/choice-groups');
-        revalidatePath('/trash');
+        revalidatePath('/');
         return { success: true };
     } catch (e) {
         console.error(e);
@@ -780,8 +807,7 @@ export async function permanentlyDeleteChoiceGroupAction(restaurantId: number, g
             { $unset: { [`menu.toppings.${groupId}`]: "" } }
         );
 
-        revalidatePath('/choice-groups');
-        revalidatePath('/trash');
+        revalidatePath('/');
         return { success: true };
     } catch (e) {
         console.error(e);
@@ -809,8 +835,7 @@ export async function bulkDeleteChoiceGroupsAction(restaurantId: number, groupId
             { $set: updatePayload }
         );
 
-        revalidatePath('/choice-groups');
-        revalidatePath('/trash');
+        revalidatePath('/');
         return { success: true, count: groupIds.length };
     } catch (e) {
         console.error(e);
@@ -837,8 +862,7 @@ export async function bulkRestoreChoiceGroupsAction(restaurantId: number, groupI
             { $unset: unsetPayload }
         );
         
-        revalidatePath('/choice-groups');
-        revalidatePath('/trash');
+        revalidatePath('/');
         return { success: true, count: groupIds.length };
     } catch (e) {
         console.error(e);
@@ -982,8 +1006,7 @@ export async function importChoiceGroupsAction(
             await db.collection('restaurants').updateOne({ id: restaurantId }, { $set: updatePayload });
         }
         
-        revalidatePath('/choice-groups');
-        revalidatePath('/trash');
+        revalidatePath('/');
         return { success: true, count: groupsToImport.length, wipedCount };
 
     } catch (e) {
@@ -1008,20 +1031,22 @@ const MenuItemImportSchema = z.object({
 
 const normalizeName = (name: string) => {
     if (!name) return '';
-    return name.replace(/\s+/g, ' ').trim().toLowerCase();
+    // Replace non-breaking spaces and trim regular whitespace
+    return name.replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 };
+
 
 export async function importMenuItemsAction(
     restaurantId: number,
     data: z.infer<typeof MenuItemImportSchema>[],
-    options: { wipeData?: boolean } = {}
+    options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' } = {}
 ) {
     const validatedData = z.array(MenuItemImportSchema).safeParse(data);
     if (!validatedData.success) {
         return { error: 'Invalid data format passed to server action.' };
     }
     
-    const { wipeData = false } = options;
+    const { wipeData = false, duplicateHandling = 'overwrite' } = options;
 
     try {
         const mongo = await clientPromise;
@@ -1047,23 +1072,19 @@ export async function importMenuItemsAction(
         });
 
         if (missingGroups.size > 0) {
-            const missingGroupsArray = Array.from(missingGroups);
-            const formattedList = missingGroupsArray.map(name => `"${name}"`).join(', ');
+            const missingGroupsArray = Array.from(missingGroups).map(name => `"${name}"`);
+            const formattedList = new Intl.ListFormat('en').format(missingGroupsArray);
             return {
-                error: `The following choice groups were not found: ${formattedList}. Please ensure choice groups are separated by a pipe character (|) in your CSV file and that the names match exactly. Exporting your current menu is a good way to see the expected format.`
+                error: `The following choice groups were not found: ${formattedList}. Please import them first or correct the names in your file.`
             };
         }
 
         let createdCount = 0;
         let updatedCount = 0;
+        let skippedCount = 0;
         
-        const foodsFromCsvPromises = validatedData.data.map(async (item) => {
+        const foodsFromCsv = validatedData.data.map((item) => {
             const itemId = Math.floor(Math.random() * 1000000000);
-            let finalImageUrl = item.image_url || '';
-
-            if (finalImageUrl.startsWith('data:image')) {
-                finalImageUrl = await saveImageFromDataUri(restaurantId, String(itemId), finalImageUrl) || '';
-            }
             
             const topping_ids = (item.choice_groups || '')
                 .split('|')
@@ -1086,15 +1107,13 @@ export async function importMenuItemsAction(
                 food_name: item.item_name,
                 description: item.item_description || '',
                 food_image_filename: '',
-                food_image_url: finalImageUrl,
+                food_image_url: item.image_url || '',
                 variations: newVariations,
                 section_th: item.section,
                 food_name_th: item.item_name_th || '',
                 description_th: item.item_description_th || '',
             };
         });
-
-        const foodsFromCsv = await Promise.all(foodsFromCsvPromises);
 
         let finalFoodList;
         if (wipeData) {
@@ -1105,11 +1124,18 @@ export async function importMenuItemsAction(
             const existingFoods = (restaurant.menu.foods || []).filter(food => !food.deletedAt && food.food_name);
             
             finalFoodList = existingFoods.map(existingFood => {
-                if (newFoodMap.has(normalizeName(existingFood.food_name))) {
-                    updatedCount++;
-                    const updatedFoodData = newFoodMap.get(normalizeName(existingFood.food_name))!;
-                    newFoodMap.delete(normalizeName(existingFood.food_name));
-                    return { ...existingFood, ...updatedFoodData, id: existingFood.id };
+                const normalizedName = normalizeName(existingFood.food_name);
+                if (newFoodMap.has(normalizedName)) {
+                    if (duplicateHandling === 'overwrite') {
+                        updatedCount++;
+                        const updatedFoodData = newFoodMap.get(normalizedName)!;
+                        newFoodMap.delete(normalizedName);
+                        return { ...existingFood, ...updatedFoodData, id: existingFood.id };
+                    } else { // skip
+                        skippedCount++;
+                        newFoodMap.delete(normalizedName);
+                        return existingFood;
+                    }
                 }
                 return existingFood;
             });
@@ -1124,7 +1150,7 @@ export async function importMenuItemsAction(
         );
 
         revalidatePath('/');
-        return { success: true, created: createdCount, updated: updatedCount, wiped: wipeData };
+        return { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wiped: wipeData };
 
     } catch (e) {
         console.error(e);

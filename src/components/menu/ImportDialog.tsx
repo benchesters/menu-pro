@@ -14,6 +14,7 @@ import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link, FileUp } from '
 import { z } from 'zod';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   AlertDialog,
@@ -47,6 +48,7 @@ const MenuItemImportSchema = z.object({
 });
 type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 
+type DuplicateHandling = 'overwrite' | 'skip';
 
 export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -60,6 +62,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   const [counts, setCounts] = useState({ items: 0, variations: 0 });
   const [wipeData, setWipeData] = useState(false);
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
+  const [duplicateHandling, setDuplicateHandling] = useState<DuplicateHandling>('overwrite');
   const { toast } = useToast();
   const router = useRouter();
   const { t } = useTranslations();
@@ -74,6 +77,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
     setError(null);
     setCounts({ items: 0, variations: 0 });
     setWipeData(false);
+    setDuplicateHandling('overwrite');
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -236,11 +240,11 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
     }
     setError(null);
     startTransition(async () => {
-      const result = await importMenuItemsAction(restaurantId, parsedData, { wipeData });
+      const result = await importMenuItemsAction(restaurantId, parsedData, { wipeData, duplicateHandling });
       if (result?.error) {
         setError(result.error);
       } else {
-        let description = `Created ${result.created} new items and updated ${result.updated} existing items.`;
+        let description = `Created ${result.created} new items, updated ${result.updated}, and skipped ${result.skipped}.`;
         if (result.wiped) {
             description = `Replaced the entire menu with ${result.created} new items.`
         }
@@ -310,12 +314,33 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
         </Tabs>
           
         <Separator />
-        <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
-            <div className="flex flex-col space-y-1">
-                <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">Wipe and Replace</Label>
-                <p className="text-sm text-yellow-800/80">Delete all current menu items and replace them with the imported data.</p>
+
+        <div className="space-y-4">
+            <div className="rounded-lg border p-3">
+                <Label className="font-semibold">Duplicate Handling</Label>
+                <p className="text-sm text-muted-foreground pb-2">If an item in your file has the same name as an existing item.</p>
+                <RadioGroup value={duplicateHandling} onValueChange={(value) => setDuplicateHandling(value as DuplicateHandling)} className="mt-2 space-y-1">
+                    <div>
+                        <RadioGroupItem value="overwrite" id="overwrite" className="peer sr-only" />
+                        <Label htmlFor="overwrite" className="flex items-center justify-between rounded-md border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
+                            <span>Overwrite existing items</span>
+                        </Label>
+                    </div>
+                    <div>
+                        <RadioGroupItem value="skip" id="skip" className="peer sr-only" />
+                        <Label htmlFor="skip" className="flex items-center justify-between rounded-md border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
+                           <span>Skip duplicate items</span>
+                        </Label>
+                    </div>
+                </RadioGroup>
             </div>
-            <Switch id="wipe-data-switch" checked={wipeData} onCheckedChange={handleWipeToggle} className="flex-shrink-0" aria-label="Wipe and replace all existing menu items"/>
+             <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
+                <div className="flex flex-col space-y-1">
+                    <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">Wipe and Replace</Label>
+                    <p className="text-sm text-yellow-800/80">Delete all current menu items and replace them with the imported data.</p>
+                </div>
+                <Switch id="wipe-data-switch" checked={wipeData} onCheckedChange={handleWipeToggle} className="flex-shrink-0" aria-label="Wipe and replace all existing menu items"/>
+            </div>
         </div>
 
         {error && (

@@ -1,12 +1,17 @@
 
 import { MenuDashboard } from '@/components/menu/MenuDashboard';
-import { getRestaurantData } from '@/lib/data';
+import { ChoiceGroupsDashboard } from '@/components/choice-groups/ChoiceGroupsDashboard';
+import { TrashDashboard } from '@/components/trash/TrashDashboard';
+import { getRestaurantData, getDeletedData } from '@/lib/data';
+import { MasterDashboard } from '@/components/layout/MasterDashboard';
 
-export default async function MenuManagementPage({ searchParams }: { searchParams: { restaurant_id?: string } }) {
+export default async function ManagementPage({ searchParams }: { searchParams: { restaurant_id?: string, view?: string } }) {
   const restaurantId = searchParams.restaurant_id ? parseInt(searchParams.restaurant_id) : 99999;
-  
-  // For the menu dashboard, we need the menu items AND the choice groups for the item editor.
+  const view = searchParams.view || 'menu';
+
+  // Fetch all data needed for any view upfront.
   const restaurantData = await getRestaurantData(restaurantId, { includeMenu: true, includeChoiceGroups: true });
+  const deletedData = await getDeletedData(restaurantId);
 
   if (!restaurantData) {
     return (
@@ -19,11 +24,18 @@ export default async function MenuManagementPage({ searchParams }: { searchParam
     );
   }
 
+  // Sanitize data for the client
   const plainRestaurantData = JSON.parse(JSON.stringify(restaurantData));
+  const plainDeletedData = deletedData ? JSON.parse(JSON.stringify(deletedData)) : { deletedDishes: [], deletedChoiceGroups: [] };
+
 
   return (
     <div className="p-4 wide:p-6 bg-white wide:bg-transparent">
-      <MenuDashboard restaurantData={plainRestaurantData} />
+      <MasterDashboard
+        initialView={view}
+        restaurantData={plainRestaurantData}
+        deletedData={plainDeletedData}
+      />
     </div>
   );
 }
