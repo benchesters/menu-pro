@@ -89,7 +89,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
       description_th: item.description_th,
       variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
       sectionId: item.sectionId,
-      imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
+      imageUrl: item.imageUrl,
       topping_ids: item.topping_ids || [],
     } : {
       name: '',
@@ -120,7 +120,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
             description_th: item.description_th,
             variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
             sectionId: item.sectionId,
-            imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
+            imageUrl: item.imageUrl,
             topping_ids: item.topping_ids || [],
         } : {
             name: '',
@@ -496,9 +496,8 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
                                 <Image
                                     src={getDisplayUrl(imageUrl)}
                                     alt="Item image preview"
-                                    width={600}
-                                    height={400}
-                                    className="object-cover w-full h-full"
+                                    fill
+                                    className="object-cover"
                                     data-ai-hint="food meal"
                                     onError={(e) => { e.currentTarget.src = 'https://placehold.co/600x400.png'; }}
                                 />
