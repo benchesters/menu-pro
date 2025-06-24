@@ -1,12 +1,12 @@
 
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useRef } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Upload, Download, Loader2, FileCheck2, AlertCircle, Trash2, ExternalLink, ChevronsRight, Link } from 'lucide-react';
+import { Upload, Download, Loader2, FileCheck2, AlertCircle, Trash2, ExternalLink, ChevronsRight, Link, FileUp } from 'lucide-react';
 import { parse, unparse } from 'papaparse';
 import { importChoiceGroupsAction } from '@/lib/actions';
 import { useRouter } from 'next/navigation';
@@ -14,6 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,6 +50,8 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
   const [isPending, startTransition] = useTransition();
   const [isFetching, setIsFetching] = useState(false);
   const [url, setUrl] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsedData, setParsedData] = useState<ChoiceGroupImportData[]>([]);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
@@ -63,12 +66,43 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
 
   const resetState = () => {
     setUrl('');
+    setFile(null);
+    if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+    }
     setParsedData([]);
     setError(null);
     setWipeData(false);
     setTrashedConflicts([]);
     setGroupsToOverwrite([]);
   }
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!event.target.files?.[0]) return;
+    const selectedFile = event.target.files[0];
+    
+    // Reset state before processing new file
+    setParsedData([]);
+    setError(null);
+    setTrashedConflicts([]);
+    setGroupsToOverwrite([]);
+    setUrl('');
+    setFile(selectedFile);
+    setIsFetching(true);
+    
+    parse(selectedFile, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+            processParsedData(results.data);
+            setIsFetching(false);
+        },
+        error: (err) => {
+            setError(`Error parsing CSV file: ${err.message}`);
+            setIsFetching(false);
+        }
+    });
+  };
 
   const handleUrlFetch = async () => {
     if (!url) {
@@ -81,6 +115,8 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
     setError(null);
     setTrashedConflicts([]);
     setGroupsToOverwrite([]);
+    setFile(null);
+    if(fileInputRef.current) fileInputRef.current.value = '';
     setIsFetching(true);
     
     try {
@@ -196,6 +232,7 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
   const totalOptions = parsedData.reduce((acc, group) => acc + group.options.length, 0);
 
   const isConflictState = trashedConflicts.length > 0;
+  const isReadyToImport = parsedData.length > 0 || (wipeData && (url || file));
 
   return (
     <>
@@ -211,11 +248,11 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isConflictState ? 'Resolve Import Conflict' : 'Import Choice Groups from Google Sheets'}</DialogTitle>
+          <DialogTitle>{isConflictState ? 'Resolve Import Conflict' : 'Import Choice Groups'}</DialogTitle>
           <DialogDescription>
             {isConflictState 
                 ? 'Some groups in your file already exist in the trash. Choose which ones to permanently delete to proceed.'
-                : 'Publish your "Choice Groups" tab in Google Sheets to the web as a CSV and paste the URL below.'
+                : 'Import choice groups by publishing a Google Sheet as a CSV or by uploading a CSV file directly.'
             }
           </DialogDescription>
         </DialogHeader>
@@ -248,15 +285,30 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
                 </div>
             ) : (
                 <>
-                 <div className="space-y-2">
-                    <label htmlFor="csv-url" className="text-sm font-medium">Choice Groups - Published CSV URL</label>
-                    <div className="flex gap-2">
-                        <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
-                        <Button onClick={handleUrlFetch} disabled={isFetching || isPending}>
-                            {isFetching ? <Loader2 className="animate-spin"/> : 'Load Data'}
-                        </Button>
-                    </div>
-                 </div>
+                <Tabs defaultValue="url" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="url"><Link className="mr-2" /> From URL</TabsTrigger>
+                        <TabsTrigger value="file"><FileUp className="mr-2" /> Upload File</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="url" className="pt-4">
+                        <div className="space-y-2">
+                            <label htmlFor="csv-url" className="text-sm font-medium">Choice Groups - Published CSV URL</label>
+                            <div className="flex gap-2">
+                                <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
+                                <Button onClick={handleUrlFetch} disabled={isFetching || isPending}>
+                                    {isFetching ? <Loader2 className="animate-spin"/> : 'Load Data'}
+                                </Button>
+                            </div>
+                        </div>
+                    </TabsContent>
+                    <TabsContent value="file" className="pt-4">
+                        <div className="space-y-2">
+                            <label htmlFor="csv-file" className="text-sm font-medium">Choice Groups - CSV File</label>
+                            <Input id="csv-file" type="file" accept=".csv" onChange={handleFileChange} ref={fileInputRef} />
+                        </div>
+                    </TabsContent>
+                </Tabs>
+                
                 <Separator />
                 <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
                     <div className="flex flex-col space-y-1">
@@ -275,20 +327,20 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
                 </div>
             )}
 
-            {!error && !isConflictState && (parsedData.length > 0 || (wipeData && url)) && (
+            {!error && !isConflictState && isReadyToImport && (
                 <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
                     <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
                     { wipeData ? (
-                        <span>Ready to <strong>replace all existing groups</strong> with <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong> from the URL.</span>
+                        <span>Ready to <strong>replace all existing groups</strong> with <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong>.</span>
                     ) : (
-                        <span>URL processed successfully. Found <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong> to import.</span>
+                        <span>Data processed successfully. Found <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong> to import.</span>
                     )}
                 </div>
             )}
         </div>
         <DialogFooter>
             <Button variant="outline" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
-            <Button onClick={handleImport} disabled={isPending || isFetching || (parsedData.length === 0 && !wipeData) || !!error || isConflictState && groupsToOverwrite.length === 0}>
+            <Button onClick={handleImport} disabled={isPending || isFetching || !isReadyToImport || !!error || isConflictState && groupsToOverwrite.length === 0}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {isConflictState ? `Overwrite & Import (${groupsToOverwrite.length})` : (wipeData ? 'Wipe & Import' : 'Import')}
             </Button>

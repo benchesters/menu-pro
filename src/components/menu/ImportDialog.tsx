@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { parse } from 'papaparse';
@@ -10,10 +10,11 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link } from 'lucide-react';
+import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link, FileUp } from 'lucide-react';
 import { z } from 'zod';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,6 +53,8 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   const [isPending, startTransition] = useTransition();
   const [isFetching, setIsFetching] = useState(false);
   const [url, setUrl] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsedData, setParsedData] = useState<MenuItemImportData[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [counts, setCounts] = useState({ items: 0, variations: 0 });
@@ -63,14 +66,47 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
 
   const resetState = () => {
     setUrl('');
+    setFile(null);
+    if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+    }
     setParsedData([]);
     setError(null);
     setCounts({ items: 0, variations: 0 });
     setWipeData(false);
   };
 
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = event.target.files?.[0];
+    if (selectedFile) {
+        setParsedData([]);
+        setError(null);
+        setCounts({ items: 0, variations: 0 });
+        setUrl('');
+        setFile(selectedFile);
+        setIsFetching(true);
+        parse(selectedFile, {
+            header: true,
+            skipEmptyLines: true,
+            complete: (results) => {
+                processParsedData(results.data);
+                setIsFetching(false);
+            },
+            error: (err) => {
+                setError(`Error parsing CSV file: ${err.message}`);
+                setIsFetching(false);
+            }
+        });
+    }
+  };
+
   const handleUrlFetch = async () => {
-    resetState(); // Reset previous state
+    setParsedData([]);
+    setError(null);
+    setCounts({ items: 0, variations: 0 });
+    setFile(null);
+    if(fileInputRef.current) fileInputRef.current.value = '';
+
     if (!url) {
       setError('Please enter a URL.');
       return;
@@ -226,6 +262,8 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
     }
   }
 
+  const isReadyToImport = parsedData.length > 0 || (wipeData && (url || file));
+
   return (
     <>
     <Dialog open={isOpen} onOpenChange={(open) => {
@@ -240,50 +278,65 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Import Menu from Google Sheets</DialogTitle>
+          <DialogTitle>Import Menu</DialogTitle>
           <DialogDescription>
-            Publish your "Items" tab in Google Sheets to the web as a CSV and paste the URL below. Remember to import Choice Groups first.
+            Import menu items by publishing a Google Sheet as a CSV or by uploading a CSV file directly. Remember to import Choice Groups first.
           </DialogDescription>
         </DialogHeader>
-        <div className="py-4 space-y-4">
-          <div className="space-y-2">
-            <label htmlFor="csv-url" className="text-sm font-medium">Menu Items - Published CSV URL</label>
-            <div className="flex gap-2">
-                <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
-                <Button onClick={handleUrlFetch} disabled={isFetching || isPending}>
-                    {isFetching ? <Loader2 className="animate-spin"/> : 'Load Data'}
-                </Button>
-            </div>
-          </div>
-          <Separator />
-            <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
-                <div className="flex flex-col space-y-1">
-                    <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">Wipe and Replace</Label>
-                    <p className="text-sm text-yellow-800/80">Delete all current menu items and replace them with the imported data.</p>
-                </div>
-                <Switch id="wipe-data-switch" checked={wipeData} onCheckedChange={handleWipeToggle} className="flex-shrink-0" aria-label="Wipe and replace all existing menu items"/>
-            </div>
 
-          {error && (
-              <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4" />
-                  <span>{error}</span>
-              </div>
-          )}
-          {!error && (parsedData.length > 0 || (wipeData && url)) && (
-              <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
-                  <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  {wipeData ? (
-                    <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong> from the URL.</span>
-                  ) : (
-                    <span>URL processed successfully. Found <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong> to import.</span>
-                  )}
-              </div>
-          )}
+        <Tabs defaultValue="url" className="w-full pt-4">
+            <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="url"><Link className="mr-2" /> From URL</TabsTrigger>
+                <TabsTrigger value="file"><FileUp className="mr-2" /> Upload File</TabsTrigger>
+            </TabsList>
+            <TabsContent value="url" className="pt-4">
+                <div className="space-y-2">
+                    <label htmlFor="csv-url" className="text-sm font-medium">Menu Items - Published CSV URL</label>
+                    <div className="flex gap-2">
+                        <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
+                        <Button onClick={handleUrlFetch} disabled={isFetching || isPending}>
+                            {isFetching ? <Loader2 className="animate-spin"/> : 'Load Data'}
+                        </Button>
+                    </div>
+                </div>
+            </TabsContent>
+            <TabsContent value="file" className="pt-4">
+                 <div className="space-y-2">
+                    <label htmlFor="csv-file" className="text-sm font-medium">Menu Items - CSV File</label>
+                    <Input id="csv-file" type="file" accept=".csv" onChange={handleFileChange} ref={fileInputRef} />
+                </div>
+            </TabsContent>
+        </Tabs>
+          
+        <Separator />
+        <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
+            <div className="flex flex-col space-y-1">
+                <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">Wipe and Replace</Label>
+                <p className="text-sm text-yellow-800/80">Delete all current menu items and replace them with the imported data.</p>
+            </div>
+            <Switch id="wipe-data-switch" checked={wipeData} onCheckedChange={handleWipeToggle} className="flex-shrink-0" aria-label="Wipe and replace all existing menu items"/>
         </div>
+
+        {error && (
+            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
+                <AlertCircle className="h-4 w-4" />
+                <span>{error}</span>
+            </div>
+        )}
+        {!error && isReadyToImport && (
+            <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
+                <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                {wipeData ? (
+                <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong>.</span>
+                ) : (
+                <span>Data processed successfully. Found <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong> to import.</span>
+                )}
+            </div>
+        )}
+
         <DialogFooter>
           <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
-          <Button onClick={handleImport} disabled={isPending || isFetching || (parsedData.length === 0 && !wipeData) || !!error}>
+          <Button onClick={handleImport} disabled={isPending || isFetching || !isReadyToImport || !!error}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {wipeData ? 'Wipe & Import' : 'Import Menu'}
           </Button>
