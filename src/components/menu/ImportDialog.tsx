@@ -6,12 +6,24 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { parse, unparse } from 'papaparse';
 import { importMenuItemsAction } from '@/lib/actions';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { AlertCircle, Download, FileCheck2, Loader2, Upload } from 'lucide-react';
+import { AlertCircle, Download, FileCheck2, Loader2, Upload, Trash2 } from 'lucide-react';
 import { z } from 'zod';
+import { Label } from '../ui/label';
+import { Switch } from '../ui/switch';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface ImportDialogProps {
   restaurantId: number;
@@ -40,6 +52,8 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   const [parsedData, setParsedData] = useState<MenuItemImportData[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [counts, setCounts] = useState({ items: 0, variations: 0 });
+  const [wipeData, setWipeData] = useState(false);
+  const [showWipeConfirm, setShowWipeConfirm] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
 
@@ -48,6 +62,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
     setParsedData([]);
     setError(null);
     setCounts({ items: 0, variations: 0 });
+    setWipeData(false);
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -88,7 +103,13 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
       try {
         const normalizedData = data.map(row => {
           if (!row.item_name || !row.section || !row.variations) return null;
-          const variations = JSON.parse(row.variations);
+          let variations;
+          try {
+            variations = JSON.parse(row.variations);
+          } catch(e) {
+            throw new Error(`Invalid JSON in 'variations' column for item "${row.item_name}"`);
+          }
+
           if (!Array.isArray(variations) || variations.length === 0) return null;
           
           return {
@@ -101,13 +122,18 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
             variations: variations.map((v: any) => ({ name: v.name, price: parseFloat(v.price) || 0 })),
           };
         }).filter(Boolean) as MenuItemImportData[];
+
+        if(normalizedData.length === 0) {
+            setError("No valid items found in the CSV file.");
+            return;
+        }
         setParsedData(normalizedData);
         setCounts({
             items: normalizedData.length,
             variations: normalizedData.reduce((acc, item) => acc + item.variations.length, 0),
         });
-      } catch (e) {
-        setError('Failed to parse the "variations" JSON column. Please ensure it is correctly formatted.');
+      } catch (e: any) {
+        setError(e.message || 'Failed to parse the "variations" JSON column. Please ensure it is correctly formatted.');
       }
     } else { // Variation per row format
       const required = ['item_name', 'section', 'variation_name', 'price'];
@@ -139,7 +165,11 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
           });
         }
       }
-      const normalizedData = Array.from(itemsMap.values());
+      const normalizedData = Array.from(itemsMap.values()).filter(item => item.variations.length > 0);
+       if(normalizedData.length === 0) {
+            setError("No valid items with variations found in the CSV file.");
+            return;
+        }
       setParsedData(normalizedData);
       setCounts({
         items: normalizedData.length,
@@ -155,19 +185,31 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
     }
     setError(null);
     startTransition(async () => {
-      const result = await importMenuItemsAction(restaurantId, parsedData);
+      const result = await importMenuItemsAction(restaurantId, parsedData, { wipeData });
       if (result?.error) {
         setError(result.error);
       } else {
+        let description = `Created ${result.created} new items and updated ${result.updated} existing items.`;
+        if (result.wiped) {
+            description = `Replaced the entire menu with ${result.created} new items.`
+        }
         toast({
           title: 'Import Successful',
-          description: `Created ${result.created} new items and updated ${result.updated} existing items.`,
+          description,
         });
         setIsOpen(false);
         router.refresh();
       }
     });
   };
+
+  const handleWipeToggle = (checked: boolean) => {
+    if (checked) {
+        setShowWipeConfirm(true);
+    } else {
+        setWipeData(false);
+    }
+  }
   
   const downloadTemplate = (format: 'single-row' | 'multi-row') => {
     let templateData, columns;
@@ -213,6 +255,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
 
 
   return (
+    <>
     <Dialog open={isOpen} onOpenChange={(open) => {
         if(!open) resetState();
         setIsOpen(open);
@@ -227,7 +270,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
         <DialogHeader>
           <DialogTitle>Import Menu from CSV</DialogTitle>
           <DialogDescription>
-            Upload a CSV to create or update menu items. Items are matched by name. Existing items will be overwritten with the data from your file.
+            Upload a CSV to create or update menu items. By default, items are matched by name and existing items will be overwritten.
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
@@ -236,6 +279,13 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
               <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileChange} />
           </div>
           <Separator />
+            <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
+                <div className="flex flex-col space-y-1">
+                    <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">Wipe and Replace</Label>
+                    <p className="text-sm text-yellow-800/80">Delete all current menu items and replace them with the uploaded file.</p>
+                </div>
+                <Switch id="wipe-data-switch" checked={wipeData} onCheckedChange={handleWipeToggle} className="flex-shrink-0" aria-label="Wipe and replace all existing menu items"/>
+            </div>
            <div className="space-y-2">
                 <p className="text-sm font-medium">Download a template:</p>
                 <div className="flex gap-2">
@@ -257,7 +307,11 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
           {file && !error && parsedData.length > 0 && (
               <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
                   <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  <span>Ready to import <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong>.</span>
+                  {wipeData ? (
+                    <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong> from the file.</span>
+                  ) : (
+                    <span>Ready to import <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong>.</span>
+                  )}
               </div>
           )}
         </div>
@@ -265,10 +319,43 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
           <Button variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
           <Button onClick={handleImport} disabled={isPending || parsedData.length === 0 || !!error}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Import Menu
+            {wipeData ? 'Wipe & Import' : 'Import Menu'}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <AlertDialog open={showWipeConfirm} onOpenChange={setShowWipeConfirm}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <div className="flex items-center space-x-2">
+                    <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center flex-shrink-0">
+                        <Trash2 className="w-6 h-6 text-destructive" />
+                    </div>
+                    <div className="flex-1">
+                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                        <AlertDialogDescription className="pt-1">
+                            This action cannot be undone. This will permanently remove all existing menu items and replace them with the content from your file.
+                        </AlertDialogDescription>
+                    </div>
+                </div>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => {
+                    setShowWipeConfirm(false);
+                    setWipeData(false);
+                }}>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                    className={buttonVariants({ variant: "destructive" })}
+                    onClick={() => {
+                        setWipeData(true);
+                        setShowWipeConfirm(false);
+                    }}
+                >
+                    Yes, Wipe and Replace
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

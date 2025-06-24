@@ -6,6 +6,8 @@ import { z } from 'zod';
 import clientPromise from './mongodb';
 import { ObjectId } from 'mongodb';
 import { getRestaurants } from './data';
+import fs from 'fs/promises';
+import path from 'path';
 
 const VariationSchema = z.object({
   id: z.number().optional(),
@@ -767,11 +769,14 @@ const MenuItemImportSchema = z.object({
 export async function importMenuItemsAction(
     restaurantId: number,
     data: z.infer<typeof MenuItemImportSchema>[],
+    options: { wipeData?: boolean } = {}
 ) {
     const validatedData = z.array(MenuItemImportSchema).safeParse(data);
     if (!validatedData.success) {
         return { error: 'Invalid data format passed to server action.' };
     }
+    
+    const { wipeData = false } = options;
 
     try {
         const mongo = await clientPromise;
@@ -779,66 +784,83 @@ export async function importMenuItemsAction(
         const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
         if (!restaurant) return { error: 'Restaurant not found.' };
 
-        const existingFoods = restaurant.menu.foods || [];
         let createdCount = 0;
         let updatedCount = 0;
-
-        const newFoodList = [...existingFoods];
+        
+        const foodsFromCsv = [];
 
         for (const item of validatedData.data) {
-            const newVariations = item.variations.map(v => ({
-                id: Math.floor(Math.random() * 1000000000),
-                name: v.name,
-                price: v.price,
-                price_before_discount: v.price,
-                code: new ObjectId().toString(),
-                remote_code: '',
-                container_price: 0,
-                topping_ids: [],
-                topping_properties: [],
-                unit_pricing: null,
-                total_price: 0,
-                dietary_attributes: {}
-            }));
-
-            const existingItemIndex = newFoodList.findIndex(f => f.food_name === item.item_name);
-
-            if (existingItemIndex !== -1) {
-                const existingItem = newFoodList[existingItemIndex];
-                existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
-                existingItem.description = item.item_description || existingItem.description;
-                existingItem.description_th = item.item_description_th || existingItem.description_th;
-                existingItem.section = item.section;
-                existingItem.section_th = item.section;
-                existingItem.food_image_url = item.image_url || existingItem.food_image_url;
-                existingItem.variations = newVariations;
-                updatedCount++;
-            } else {
-                const newItem = {
-                    id: Math.floor(Math.random() * 1000000000),
-                    restaurant_url: '',
-                    section: item.section,
-                    food_name: item.item_name,
-                    description: item.item_description || '',
-                    food_image_filename: '',
-                    food_image_url: item.image_url || '',
-                    variations: newVariations,
-                    section_th: item.section,
-                    food_name_th: item.item_name_th || '',
-                    description_th: item.item_description_th || '',
-                };
-                newFoodList.push(newItem);
-                createdCount++;
+            let finalImageUrl = item.image_url || '';
+            if (finalImageUrl && (finalImageUrl.startsWith('http://') || finalImageUrl.startsWith('https://'))) {
+                try {
+                    const response = await fetch(finalImageUrl);
+                    if (!response.ok) {
+                        console.warn(`Failed to fetch image for ${item.item_name}: ${response.statusText}`);
+                    } else {
+                        const imageBuffer = Buffer.from(await response.arrayBuffer());
+                        // Sanitize filename to prevent path traversal
+                        const imageName = path.basename(new URL(finalImageUrl).pathname).replace(/[^a-zA-Z0-9._-]/g, '');
+                        if (imageName) {
+                            const imageDir = path.join(process.cwd(), 'public', 'images', String(restaurantId), 'foods');
+                            await fs.mkdir(imageDir, { recursive: true });
+                            const imagePath = path.join(imageDir, imageName);
+                            await fs.writeFile(imagePath, imageBuffer);
+                            finalImageUrl = `/images/${restaurantId}/foods/${imageName}`;
+                        }
+                    }
+                } catch (e) {
+                    console.warn(`Could not download image for ${item.item_name} from ${finalImageUrl}:`, e);
+                }
             }
+
+            const newVariations = item.variations.map(v => ({
+                id: Math.floor(Math.random() * 1000000000), name: v.name, price: v.price,
+                price_before_discount: v.price, code: new ObjectId().toString(), remote_code: '',
+                container_price: 0, topping_ids: [], topping_properties: [],
+                unit_pricing: null, total_price: 0, dietary_attributes: {}
+            }));
+            
+            foodsFromCsv.push({
+                id: Math.floor(Math.random() * 1000000000), restaurant_url: '',
+                section: item.section, food_name: item.item_name,
+                description: item.item_description || '', food_image_filename: '',
+                food_image_url: finalImageUrl, variations: newVariations,
+                section_th: item.section, food_name_th: item.item_name_th || '',
+                description_th: item.item_description_th || '',
+            });
         }
-        
+
+        let finalFoodList;
+        if (wipeData) {
+            finalFoodList = foodsFromCsv;
+            createdCount = foodsFromCsv.length;
+        } else {
+            const newFoodMap = new Map(foodsFromCsv.map(f => [f.food_name, f]));
+            const existingFoods = restaurant.menu.foods || [];
+            
+            finalFoodList = existingFoods.map(existingFood => {
+                if (newFoodMap.has(existingFood.food_name)) {
+                    updatedCount++;
+                    const updatedFoodData = newFoodMap.get(existingFood.food_name)!;
+                    newFoodMap.delete(existingFood.food_name);
+                    // Merge, but keep the original ID
+                    return { ...existingFood, ...updatedFoodData, id: existingFood.id };
+                }
+                return existingFood;
+            });
+            
+            // Add any remaining new items from the CSV
+            finalFoodList.push(...Array.from(newFoodMap.values()));
+            createdCount = newFoodMap.size;
+        }
+
         await db.collection('restaurants').updateOne(
             { id: restaurantId },
-            { $set: { "menu.foods": newFoodList } }
+            { $set: { "menu.foods": finalFoodList } }
         );
 
         revalidatePath('/');
-        return { success: true, created: createdCount, updated: updatedCount };
+        return { success: true, created: createdCount, updated: updatedCount, wiped: wipeData };
 
     } catch (e) {
         console.error(e);
