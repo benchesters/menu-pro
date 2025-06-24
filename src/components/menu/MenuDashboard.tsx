@@ -179,6 +179,12 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
         setActiveSectionName(sectionName);
         setLastSelectedItemId(null);
     };
+
+    const isViewingAll = activeSectionName === 'View All' && !isSearching;
+
+    const sectionNameMap = useMemo(() => {
+        return new Map(allSections.map(s => [s.id, s.name]));
+    }, [allSections]);
     
     return (
         <>
@@ -279,6 +285,8 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         allChoiceGroups={allChoiceGroups}
                         selectedItemIds={selectedItemIds}
                         onSelectionChange={handleSelectionChange}
+                        isViewingAll={isViewingAll}
+                        sectionNameMap={sectionNameMap}
                     />
                 </div>
                 </main>
