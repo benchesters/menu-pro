@@ -1034,7 +1034,11 @@ const MenuItemImportSchema = z.object({
     choice_groups: z.string().optional(),
 });
 
-const normalizeName = (name: string) => name.trim().toLowerCase();
+const normalizeName = (name: string) => {
+    if (!name) return '';
+    // Replace non-breaking spaces with regular spaces, then trim and lowercase.
+    return name.replace(/\u00A0/g, ' ').trim().toLowerCase();
+};
 
 export async function importMenuItemsAction(
     restaurantId: number,
@@ -1072,8 +1076,10 @@ export async function importMenuItemsAction(
         });
 
         if (missingGroups.size > 0) {
+            const missingGroupsArray = Array.from(missingGroups);
+            const formattedList = missingGroupsArray.map(name => `"${name}"`).join(', ');
             return {
-                error: `The following choice groups were not found: ${Array.from(missingGroups).join(', ')}. Please import them first or correct the names in your file.`
+                error: `The following choice groups were not found: ${formattedList}. Please import them first or correct the names in your file.`
             };
         }
 
@@ -1510,3 +1516,4 @@ export async function saveTranslationsAction(updatedTranslations: Record<string,
         return { error: 'Failed to write to translations file.' };
     }
 }
+
