@@ -129,7 +129,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
 
     return (
         <div>
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+            <div className="flex flex-col wide:flex-row wide:items-center wide:justify-between gap-4 mb-4">
                 <div className="flex-1">
                     <h1 className="text-2xl font-bold">Choice Groups Management</h1>
                     <p className="text-muted-foreground">Manage your topping and choice groups here.</p>
@@ -137,14 +137,14 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 <div className="flex items-center gap-2 flex-shrink-0">
                     <ImportChoiceGroupsDialog restaurantId={restaurantData.id} />
                     <ExportChoiceGroupsDialog choiceGroups={choiceGroups} restaurantName={restaurantData.restaurant_name} />
-                    <Button onClick={handleAddGroupClick} className="w-full md:w-auto">
+                    <Button onClick={handleAddGroupClick} className="w-full wide:w-auto">
                         <Plus className="mr-2 h-4 w-4" />
                         Add Group
                     </Button>
                 </div>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] gap-6">
+            <div className="grid grid-cols-1 wide:grid-cols-[300px_1fr] gap-6">
                 <aside>
                     <div className="border rounded-lg bg-white p-4 h-full">
                         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Groups</h3>
@@ -211,9 +211,9 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     {selectedGroup ? (
                         <Card>
                             <CardHeader>
-                                <div className="flex flex-col md:flex-row justify-between items-start gap-4">
+                                <div className="flex flex-col wide:flex-row justify-between items-start gap-4">
                                     <div className="flex-1 pr-4">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
+                                        <div className="grid grid-cols-1 wide:grid-cols-2 gap-x-6 gap-y-2">
                                             <div className="space-y-2">
                                                 <h4 className="font-semibold text-muted-foreground">English</h4>
                                                 <EditableField initialValue={selectedGroup.name} onSave={(value) => handleGroupSave('name', value as string)} label="Group Name (EN)" textClassName="text-xl font-bold" />
@@ -226,7 +226,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             </div>
                                         </div>
                                     </div>
-                                    <Button variant="outline" onClick={handleEditGroupClick} className="w-full md:w-auto">
+                                    <Button variant="outline" onClick={handleEditGroupClick} className="w-full wide:w-auto">
                                         <Edit className="mr-2 h-4 w-4" />
                                         Edit Group
                                     </Button>

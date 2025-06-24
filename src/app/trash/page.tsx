@@ -9,7 +9,7 @@ export default async function TrashPage({ searchParams }: { searchParams: { rest
   const plainDeletedData = deletedData ? JSON.parse(JSON.stringify(deletedData)) : null;
 
   return (
-    <div className="p-4 md:p-6 bg-white md:bg-transparent">
+    <div className="p-4 wide:p-6 bg-white wide:bg-transparent">
       <TrashDashboard
         restaurantId={restaurantId}
         deletedDishes={plainDeletedData?.deletedDishes || []}

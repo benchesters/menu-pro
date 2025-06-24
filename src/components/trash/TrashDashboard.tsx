@@ -114,7 +114,7 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
       </div>
 
       <Tabs defaultValue="dishes">
-        <TabsList className="grid w-full grid-cols-2 md:w-[400px]">
+        <TabsList className="grid w-full grid-cols-2 wide:w-[400px]">
           <TabsTrigger value="dishes">
             <Utensils className="mr-2 h-4 w-4" />
             Dishes ({deletedDishes?.length ?? 0})

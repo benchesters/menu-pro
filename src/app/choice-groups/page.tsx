@@ -21,7 +21,7 @@ export default async function ChoiceGroupsPage({ searchParams }: { searchParams:
   const plainRestaurantData = JSON.parse(JSON.stringify(restaurantData));
 
   return (
-    <div className="p-4 md:p-6 bg-white md:bg-transparent">
+    <div className="p-4 wide:p-6 bg-white wide:bg-transparent">
       <ChoiceGroupsDashboard restaurantData={plainRestaurantData} />
     </div>
   );

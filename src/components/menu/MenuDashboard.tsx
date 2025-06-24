@@ -76,8 +76,8 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     
     return (
         <>
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
-                <div className="relative w-full md:flex-1">
+            <div className="flex flex-col wide:flex-row wide:items-center wide:justify-between gap-4 mb-4">
+                <div className="relative w-full wide:flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input 
                         placeholder="Search menu items..." 
@@ -111,8 +111,8 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] gap-6">
-                <aside className="hidden md:block">
+            <div className="grid grid-cols-1 wide:grid-cols-[300px_1fr] gap-6">
+                <aside className="hidden wide:block">
                 <SectionManagement 
                     sections={allSections}
                     activeSectionName={activeSectionName}
@@ -147,7 +147,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                             </div>
                         </div>
                     </div>
-                    <div className="md:hidden p-4 border-b">
+                    <div className="wide:hidden p-4 border-b">
                          <SectionManagement 
                             sections={allSections}
                             activeSectionName={activeSectionName}

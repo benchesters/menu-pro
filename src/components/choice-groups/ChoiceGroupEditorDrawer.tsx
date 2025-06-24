@@ -146,7 +146,7 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
         <div className="overflow-y-auto flex-1">
           <Form {...form}>
             <form id="choice-group-editor-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 p-6">
-              <div className="grid md:grid-cols-2 gap-6">
+              <div className="grid wide:grid-cols-2 gap-6">
                 <FormField control={form.control} name="name" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Name (EN)</FormLabel>
@@ -162,7 +162,7 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
                   </FormItem>
                 )} />
               </div>
-              <div className="grid md:grid-cols-2 gap-6">
+              <div className="grid wide:grid-cols-2 gap-6">
                 <FormField control={form.control} name="description" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Description (EN)</FormLabel>
@@ -178,7 +178,7 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
                   </FormItem>
                 )} />
               </div>
-              <div className="grid md:grid-cols-2 gap-6">
+              <div className="grid wide:grid-cols-2 gap-6">
                 <FormField control={form.control} name="quantity_minimum" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Minimum Choices</FormLabel>
@@ -202,7 +202,7 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
                   {fields.map((field, index) => (
                     <div key={field.id} className="flex items-start gap-4 p-4 border rounded-lg bg-muted/50">
                       <div className="grid gap-4 flex-1">
-                        <div className="grid md:grid-cols-2 gap-4">
+                        <div className="grid wide:grid-cols-2 gap-4">
                             <FormField control={form.control} name={`options.${index}.name`} render={({ field }) => (
                                 <FormItem><FormLabel>Option Name (EN)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />

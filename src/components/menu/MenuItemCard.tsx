@@ -140,7 +140,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
             ref={setNodeRef}
             style={style}
             className={cn(
-                "flex flex-col md:flex-row items-start md:items-center gap-y-2 gap-x-4 p-4 group",
+                "flex flex-col wide:flex-row items-start wide:items-center gap-y-2 gap-x-4 p-4 group",
                 isDragging && "opacity-50 z-50 shadow-lg bg-white"
             )}
         >
@@ -202,7 +202,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                     )}
                 </div>
             </div>
-            <div className="flex items-center justify-between w-full md:w-auto md:justify-end gap-2 pl-16 md:pl-0">
+            <div className="flex items-center justify-between w-full wide:w-auto wide:justify-end gap-2 pl-16 wide:pl-0">
                 <div className="font-price font-semibold text-lg whitespace-nowrap text-right w-40">
                     {item.variations.length === 1 ? (
                         <EditableField

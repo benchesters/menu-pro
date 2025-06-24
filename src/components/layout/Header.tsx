@@ -41,13 +41,13 @@ export function Header({ restaurants }: HeaderProps) {
     }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-10 flex h-20 items-center gap-4 border-b bg-background px-4 md:px-6">
+    <header className="sticky top-0 z-10 flex h-20 items-center gap-4 border-b bg-background px-4 wide:px-6">
         {/* Mobile View */}
-        <SidebarTrigger className="md:hidden" />
-        <h1 className="font-semibold text-lg md:hidden flex-1 text-center">{currentPage.label}</h1>
+        <SidebarTrigger className="wide:hidden" />
+        <h1 className="font-semibold text-lg wide:hidden flex-1 text-center">{currentPage.label}</h1>
 
         {/* Desktop View */}
-        <div className="hidden md:flex items-center gap-4 flex-1">
+        <div className="hidden wide:flex items-center gap-4 flex-1">
             <Select value={currentPage.value} onValueChange={handlePageChange}>
                 <SelectTrigger className="w-[280px] h-12 text-lg font-semibold">
                     <SelectValue placeholder="Select an area" />
@@ -61,7 +61,7 @@ export function Header({ restaurants }: HeaderProps) {
         </div>
       
         <div className="flex items-center gap-4 ml-auto">
-            <div className="hidden md:flex items-center gap-2">
+            <div className="hidden wide:flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">Restaurant</span>
                 <Select value={currentRestaurantId} onValueChange={handleRestaurantChange}>
                 <SelectTrigger className="w-[180px]">
@@ -74,7 +74,7 @@ export function Header({ restaurants }: HeaderProps) {
                 </SelectContent>
                 </Select>
             </div>
-            <div className="hidden md:flex items-center gap-2">
+            <div className="hidden wide:flex items-center gap-2">
                 <Button variant={language === 'en' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('en')}>EN</Button>
                 <Button variant={language === 'th' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('th')} className={language === 'th' ? 'text-primary' : ''}>ไทย</Button>
                 <Button variant={language === 'both' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('both')}>Both</Button>
