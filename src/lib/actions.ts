@@ -1120,3 +1120,91 @@ export async function bulkRestoreChoiceGroupOptionsAction(restaurantId: number, 
         return { error: 'Failed to bulk restore choice group options.' };
     }
 }
+
+export async function bulkUpdateItemPricesAction(
+    restaurantId: number,
+    itemIds: string[],
+    adjustment: { type: 'increase' | 'decrease'; valueType: 'fixed' | 'percentage'; amount: number }
+) {
+    if (!itemIds || itemIds.length === 0) {
+        return { error: 'No items selected.' };
+    }
+    const numericItemIds = itemIds.map(id => parseInt(id, 10));
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
+        if (!restaurant) {
+          return { error: 'Restaurant not found.' };
+        }
+
+        const originalItems: { itemId: number; variations: any[] }[] = [];
+        
+        const foodsToUpdate = restaurant.menu.foods.map((food: any) => {
+            if (numericItemIds.includes(food.id)) {
+                originalItems.push({ itemId: food.id, variations: JSON.parse(JSON.stringify(food.variations)) });
+
+                const newVariations = food.variations.map((variation: any) => {
+                    let newPrice = variation.price;
+                    if (adjustment.valueType === 'fixed') {
+                        newPrice = adjustment.type === 'increase' ? newPrice + adjustment.amount : newPrice - adjustment.amount;
+                    } else { // percentage
+                        const multiplier = 1 + (adjustment.type === 'increase' ? adjustment.amount / 100 : -adjustment.amount / 100);
+                        newPrice *= multiplier;
+                    }
+                    
+                    newPrice = Math.max(0, Math.round(newPrice * 100) / 100);
+
+                    return { ...variation, price: newPrice };
+                });
+                return { ...food, variations: newVariations };
+            }
+            return food;
+        });
+
+        await db.collection('restaurants').updateOne(
+          { id: restaurantId },
+          { $set: { "menu.foods": foodsToUpdate } }
+        );
+
+        revalidatePath('/');
+        return { success: true, originalItems };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk update prices.' };
+    }
+}
+
+export async function bulkRestoreItemPricesAction(restaurantId: number, originalItems: { itemId: number; variations: any[] }[]) {
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
+        if (!restaurant) {
+          return { error: 'Restaurant not found for undo.' };
+        }
+
+        const originalItemsMap = new Map(originalItems.map(item => [item.itemId, item.variations]));
+
+        const foodsToRestore = restaurant.menu.foods.map((food: any) => {
+            if (originalItemsMap.has(food.id)) {
+                return { ...food, variations: originalItemsMap.get(food.id) };
+            }
+            return food;
+        });
+
+        await db.collection('restaurants').updateOne(
+          { id: restaurantId },
+          { $set: { "menu.foods": foodsToRestore } }
+        );
+        
+        revalidatePath('/');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore prices.' };
+    }
+}

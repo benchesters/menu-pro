@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { bulkDeleteItemsAction, bulkRestoreItemsAction } from '@/lib/actions';
+import { BulkPriceEditorDialog } from './BulkPriceEditorDialog';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
@@ -46,6 +47,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [inputValue, setInputValue] = useState('');
     const [filterQuery, setFilterQuery] = useState('');
     const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
+    const [isPriceEditorOpen, setIsPriceEditorOpen] = useState(false);
     const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
     const [lastSelectedItemId, setLastSelectedItemId] = useState<string | null>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -271,6 +273,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 selectedCount={selectedItemIds.length}
                 onDelete={() => setIsConfirmingDelete(true)}
                 onClear={() => setSelectedItemIds([])}
+                onEditPrices={() => setIsPriceEditorOpen(true)}
                 noun="item"
             />
             <OpeningTimesEditorDialog 
@@ -300,6 +303,12 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            <BulkPriceEditorDialog
+                isOpen={isPriceEditorOpen}
+                onOpenChange={setIsPriceEditorOpen}
+                restaurantId={restaurantId}
+                selectedItemIds={selectedItemIds}
+            />
         </>
     );
 }
