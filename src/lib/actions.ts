@@ -8,6 +8,7 @@ import { ObjectId } from 'mongodb';
 import { getRestaurants } from './data';
 import fs from 'fs/promises';
 import path from 'path';
+import type { ToppingOption } from './types';
 
 const VariationSchema = z.object({
   id: z.number().optional(),
@@ -544,6 +545,11 @@ export async function deleteChoiceGroupOptionAction(restaurantId: number, groupI
             return { error: 'Cannot delete the last option from a choice group.' };
         }
 
+        const optionToDelete = group.options.find((opt: any) => opt.id === optionId);
+        if (!optionToDelete) {
+             return { error: 'Option not found to delete.' };
+        }
+
         const result = await db.collection('restaurants').updateOne(
             { id: restaurantId },
             { $pull: { [`menu.toppings.${groupId}.options`]: { id: optionId } } }
@@ -554,10 +560,41 @@ export async function deleteChoiceGroupOptionAction(restaurantId: number, groupI
         }
 
         revalidatePath('/choice-groups');
-        return { success: true };
+        return { success: true, deletedOption: optionToDelete };
     } catch (e) {
         console.error(e);
         return { error: 'Failed to delete choice group option.' };
+    }
+}
+
+const ToppingOptionSchema = z.object({
+  id: z.number(),
+  product_id: z.number(),
+  name: z.string(),
+  name_th: z.string(),
+  description: z.string(),
+  description_th: z.string(),
+  price: z.number(),
+});
+
+export async function addChoiceGroupOptionAction(restaurantId: number, groupId: number, optionData: ToppingOption) {
+    const validatedFields = ToppingOptionSchema.safeParse(optionData);
+    if (!validatedFields.success) {
+        return { error: 'Invalid option data for restore.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $push: { [`menu.toppings.${groupId}.options`]: validatedFields.data } }
+        );
+        revalidatePath('/choice-groups');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore choice group option.' };
     }
 }
 

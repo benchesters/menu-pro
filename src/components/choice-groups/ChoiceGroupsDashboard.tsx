@@ -20,6 +20,7 @@ import {
     bulkDeleteChoiceGroupsAction,
     bulkRestoreChoiceGroupsAction,
     deleteChoiceGroupOptionAction,
+    addChoiceGroupOptionAction,
 } from '@/lib/actions';
 import { ChoiceGroupEditorDrawer } from './ChoiceGroupEditorDrawer';
 import {
@@ -162,9 +163,14 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             const result = await deleteChoiceGroupOptionAction(restaurantData.id, selectedGroup.id, optionId);
             if (result?.error) {
                 toast({ variant: 'destructive', title: 'Error deleting option', description: result.error });
-            } else {
-                toast({ title: 'Option deleted', description: `Successfully deleted "${optionName}" from "${selectedGroup.name}".` });
-                router.refresh();
+            } else if (result.success && result.deletedOption) {
+                toast({ title: 'Option deleted', description: `Successfully deleted "${optionName}".` });
+                setUndoAction({
+                    description: `Deleted option "${optionName}"`,
+                    execute: async () => {
+                        await addChoiceGroupOptionAction(restaurantData.id, selectedGroup.id, result.deletedOption);
+                    }
+                });
             }
         });
     };
@@ -407,7 +413,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                                                 <AlertDialogHeader>
                                                                     <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                                                     <AlertDialogDescription>
-                                                                        This will permanently delete the option "{option.name}". This action cannot be undone.
+                                                                        This will delete the option "{option.name}". This action can be undone.
                                                                     </AlertDialogDescription>
                                                                 </AlertDialogHeader>
                                                                 <AlertDialogFooter>
