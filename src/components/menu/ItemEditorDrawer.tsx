@@ -265,9 +265,10 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
 
   const getDisplayUrl = (url: string | null | undefined, width: number = 600): string => {
     const height = Math.round(width * (2/3));
-    if (!url || url === 'https://placehold.co/100x100.png') return `https://placehold.co/${width}x${height}.png`;
-    if (url.startsWith('data:')) return url;
-    return url.replace(/width=[0-9]+|width=%s/, `width=${width}`);
+    if (!url || url === 'https://placehold.co/100x100.png') {
+        return `https://placehold.co/${width}x${height}.png`;
+    }
+    return url;
   };
 
   return (
@@ -540,7 +541,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
                         <FormItem>
                         <FormLabel>Image URL</FormLabel>
                         <FormControl>
-                            <Input placeholder="https://example.com/image.png" {...field} value={field.value ?? ''} />
+                            <Input placeholder="e.g. /images/99999/foods/12345.jpg" {...field} value={field.value ?? ''} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>

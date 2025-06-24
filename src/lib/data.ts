@@ -104,7 +104,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
               description_th: item.description_th || '',
               price: variations[0]?.price ?? 0,
               variations: variations,
-              imageUrl: item.food_image_url ? item.food_image_url.replace('%s', '100') : 'https://placehold.co/100x100.png',
+              imageUrl: item.food_image_url || 'https://placehold.co/100x100.png',
               restaurantId: restaurantDoc.id,
               sectionId: sectionName,
               topping_ids: uniqueToppingIds,

@@ -8,8 +8,74 @@ import { ObjectId } from 'mongodb';
 import { getRestaurants } from './data';
 import fs from 'fs/promises';
 import path from 'path';
-import { randomUUID } from 'crypto';
 import type { ToppingOption } from './types';
+
+// --- IMAGE HANDLING HELPERS ---
+
+async function findAndDeleteExistingImage(imageDir: string, itemId: string) {
+    try {
+        const files = await fs.readdir(imageDir);
+        const existingFiles = files.filter(f => f.startsWith(`${itemId}.`));
+        for (const file of existingFiles) {
+            await fs.unlink(path.join(imageDir, file));
+        }
+    } catch (error: any) {
+        if (error.code !== 'ENOENT') {
+            console.warn(`Could not check/delete existing images for item ${itemId}:`, error);
+        }
+    }
+}
+
+async function saveImageFromDataUri(restaurantId: number, itemId: string, dataUri: string): Promise<string | null> {
+    if (!dataUri.startsWith('data:image')) return null;
+
+    const imageDir = path.join(process.cwd(), 'public', 'images', String(restaurantId), 'foods');
+    await fs.mkdir(imageDir, { recursive: true });
+
+    const matches = dataUri.match(/^data:(image\/([a-zA-Z]+));base64,(.*)$/);
+    if (!matches || matches.length !== 4) {
+        console.warn(`Invalid data URI format for item ${itemId}`);
+        return null;
+    }
+
+    const extension = matches[2].toLowerCase();
+    const base64Data = matches[3];
+    const imageBuffer = Buffer.from(base64Data, 'base64');
+    const imageName = `${itemId}.${extension}`;
+    const imagePath = path.join(imageDir, imageName);
+
+    await findAndDeleteExistingImage(imageDir, itemId);
+    await fs.writeFile(imagePath, imageBuffer);
+    return `/images/${restaurantId}/foods/${imageName}`;
+}
+
+async function saveImageFromUrl(restaurantId: number, itemId: string, url: string): Promise<string | null> {
+    try {
+        const response = await fetch(url, { headers: { 'User-Agent': 'MenuPro-Importer/1.0' }});
+        if (!response.ok) {
+            console.warn(`Failed to fetch image for ${itemId} from ${url}: ${response.statusText}`);
+            return null;
+        }
+
+        const imageDir = path.join(process.cwd(), 'public', 'images', String(restaurantId), 'foods');
+        await fs.mkdir(imageDir, { recursive: true });
+
+        const contentType = response.headers.get('content-type');
+        const extension = contentType?.split('/')[1]?.split('+')[0] || 'jpg';
+        const imageName = `${itemId}.${extension}`;
+        const imagePath = path.join(imageDir, imageName);
+        const imageBuffer = Buffer.from(await response.arrayBuffer());
+
+        await findAndDeleteExistingImage(imageDir, itemId);
+        await fs.writeFile(imagePath, imageBuffer);
+
+        return `/images/${restaurantId}/foods/${imageName}`;
+    } catch (e) {
+        console.warn(`Could not download image for item ${itemId} from ${url}:`, e);
+        return null;
+    }
+}
+
 
 const VariationSchema = z.object({
   id: z.number().optional(),
@@ -46,6 +112,11 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
     
     const newProductId = existingId ?? Math.floor(Math.random() * 1000000000);
 
+    let finalImageUrl = imageUrl || '';
+    if (imageUrl && imageUrl.startsWith('data:image')) {
+        finalImageUrl = await saveImageFromDataUri(restaurantId, String(newProductId), imageUrl) || '';
+    }
+
     const newVariations = variations.map(v => ({
         id: Math.floor(Math.random() * 1000000000),
         name: v.name,
@@ -68,7 +139,7 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
         food_name: name,
         description: description,
         food_image_filename: '',
-        food_image_url: imageUrl || '',
+        food_image_url: finalImageUrl,
         variations: newVariations,
         section_th: sectionId, // Assuming this is correct
         food_name_th: name_th || '',
@@ -131,7 +202,21 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
       updateFields['menu.foods.$.section'] = sectionId;
       updateFields['menu.foods.$.section_th'] = sectionId;
     }
-    if (imageUrl !== undefined) updateFields['menu.foods.$.food_image_url'] = imageUrl;
+    
+    if (imageUrl !== undefined) {
+        if (imageUrl.startsWith('data:image')) {
+            const newPath = await saveImageFromDataUri(restaurantId, itemId, imageUrl);
+            updateFields['menu.foods.$.food_image_url'] = newPath || '';
+        } else if (imageUrl === '') {
+            const imageDir = path.join(process.cwd(), 'public', 'images', String(restaurantId), 'foods');
+            await findAndDeleteExistingImage(imageDir, itemId);
+            updateFields['menu.foods.$.food_image_url'] = '';
+        } else {
+             if (imageUrl !== foodItem.food_image_url) {
+                updateFields['menu.foods.$.food_image_url'] = imageUrl;
+            }
+        }
+    }
 
     if (variations) {
         const existingVariationsMap = new Map(foodItem.variations.map((v: any) => [v.id, v]));
@@ -159,7 +244,6 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
         });
         updateFields['menu.foods.$.variations'] = updatedVariations;
     } else if (topping_ids !== undefined) {
-        // This handles cases where only topping IDs are updated without touching variations (e.g. from a future dedicated tool)
         const updatedVariations = foodItem.variations.map((v: any) => ({ ...v, topping_ids }));
         updateFields['menu.foods.$.variations'] = updatedVariations;
     }
@@ -178,7 +262,6 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
 
     if (result.modifiedCount === 0) {
         // No modification might be ok if data is identical.
-        // Let's revalidate anyway to be safe.
     }
 
     revalidatePath('/');
@@ -317,6 +400,9 @@ export async function permanentlyDeleteItemAction(restaurantId: number, productI
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
 
+        const imageDir = path.join(process.cwd(), 'public', 'images', String(restaurantId), 'foods');
+        await findAndDeleteExistingImage(imageDir, productId);
+
         const result = await db.collection('restaurants').updateOne(
             { id: restaurantId },
             { $pull: { "menu.foods": { id: numericProductId } } }
@@ -349,27 +435,22 @@ export async function updateMenuOrderAction(restaurantId: number, section: strin
     
     const originalFoods = restaurant.menu.foods || [];
     
-    // Create a map for quick lookups
     const foodMap = new Map(originalFoods.map((food: any) => [String(food.id), food]));
     
-    // Get a unique list of all sections from the original data, preserving their relative order
     const allSections = [...new Map(originalFoods.map((f: any) => [f.section, f])).keys()];
 
     const newFoods: any[] = [];
     
-    // Iterate through all sections in their original order
     allSections.forEach(sectionName => {
       if (sectionName === section) {
-        // If it's the section we're reordering, use the new order
         orderedIds.forEach(id => {
           const foodItem = foodMap.get(id);
           if (foodItem) {
             newFoods.push(foodItem);
-            foodMap.delete(id); // Remove from map to avoid duplication
+            foodMap.delete(id);
           }
         });
       } else {
-        // Otherwise, add all items from that section
         const sectionItems = originalFoods.filter((f: any) => f.section === sectionName);
         newFoods.push(...sectionItems);
       }
@@ -882,7 +963,6 @@ export async function importChoiceGroupsAction(
             }
         }
         
-        // --- Write Path ---
         if (overwriteTrashed.length > 0) {
             const unsetPayload: { [key: string]: string } = {};
             const restaurantToppings = restaurant.menu.toppings || {};
@@ -974,7 +1054,6 @@ export async function importMenuItemsAction(
 
         const choiceGroupMap = new Map(Object.values(restaurant.menu.toppings || {}).map((g: any) => [g.name, g.id]));
 
-        // Validate that all referenced choice groups exist before proceeding
         const allReferencedGroupNames = new Set<string>();
         validatedData.data.forEach(item => {
             (item.choice_groups || '').split(',').forEach(name => {
@@ -997,45 +1076,13 @@ export async function importMenuItemsAction(
         const foodsFromCsv = [];
 
         for (const item of validatedData.data) {
+            const itemId = Math.floor(Math.random() * 1000000000);
             let finalImageUrl = item.image_url || '';
-            
-            if (finalImageUrl) {
-                const imageDir = path.join(process.cwd(), 'public', 'images', String(restaurantId), 'foods');
-                await fs.mkdir(imageDir, { recursive: true });
 
-                if (finalImageUrl.startsWith('data:image')) {
-                    try {
-                        const matches = finalImageUrl.match(/^data:(image\/([a-zA-Z]+));base64,(.*)$/);
-                        if (matches && matches.length === 4) {
-                            const extension = matches[2];
-                            const base64Data = matches[3];
-                            const imageBuffer = Buffer.from(base64Data, 'base64');
-                            const imageName = `${randomUUID()}.${extension}`;
-                            const imagePath = path.join(imageDir, imageName);
-                            await fs.writeFile(imagePath, imageBuffer);
-                            finalImageUrl = `/images/${restaurantId}/foods/${imageName}`;
-                        }
-                    } catch (e) {
-                        console.warn(`Could not process data URI for item "${item.item_name}":`, e);
-                    }
-                } else if (finalImageUrl.startsWith('http://') || finalImageUrl.startsWith('https://')) {
-                    try {
-                        const response = await fetch(finalImageUrl);
-                        if (!response.ok) {
-                            console.warn(`Failed to fetch image for ${item.item_name}: ${response.statusText}`);
-                        } else {
-                            const imageBuffer = Buffer.from(await response.arrayBuffer());
-                            const imageName = path.basename(new URL(finalImageUrl).pathname).replace(/[^a-zA-Z0-9._-]/g, '');
-                            if (imageName) {
-                                const imagePath = path.join(imageDir, imageName);
-                                await fs.writeFile(imagePath, imageBuffer);
-                                finalImageUrl = `/images/${restaurantId}/foods/${imageName}`;
-                            }
-                        }
-                    } catch (e) {
-                        console.warn(`Could not download image for ${item.item_name} from ${finalImageUrl}:`, e);
-                    }
-                }
+            if (finalImageUrl.startsWith('data:image')) {
+                finalImageUrl = await saveImageFromDataUri(restaurantId, String(itemId), finalImageUrl) || '';
+            } else if (finalImageUrl.startsWith('http')) {
+                finalImageUrl = await saveImageFromUrl(restaurantId, String(itemId), finalImageUrl) || '';
             }
             
             const topping_ids = (item.choice_groups || '')
@@ -1053,11 +1100,16 @@ export async function importMenuItemsAction(
             }));
             
             foodsFromCsv.push({
-                id: Math.floor(Math.random() * 1000000000), restaurant_url: '',
-                section: item.section, food_name: item.item_name,
-                description: item.item_description || '', food_image_filename: '',
-                food_image_url: finalImageUrl, variations: newVariations,
-                section_th: item.section, food_name_th: item.item_name_th || '',
+                id: itemId,
+                restaurant_url: '',
+                section: item.section,
+                food_name: item.item_name,
+                description: item.item_description || '',
+                food_image_filename: '',
+                food_image_url: finalImageUrl,
+                variations: newVariations,
+                section_th: item.section,
+                food_name_th: item.item_name_th || '',
                 description_th: item.item_description_th || '',
             });
         }
@@ -1075,13 +1127,11 @@ export async function importMenuItemsAction(
                     updatedCount++;
                     const updatedFoodData = newFoodMap.get(existingFood.food_name)!;
                     newFoodMap.delete(existingFood.food_name);
-                    // Merge, but keep the original ID
                     return { ...existingFood, ...updatedFoodData, id: existingFood.id };
                 }
                 return existingFood;
             });
             
-            // Add any remaining new items from the CSV
             finalFoodList.push(...Array.from(newFoodMap.values()));
             createdCount = newFoodMap.size;
         }
@@ -1147,7 +1197,6 @@ export async function bulkRestoreChoiceGroupOptionsAction(restaurantId: number, 
         return { error: 'Invalid data for restore.' };
     }
     
-    // Quick validation on shape
     if (!options.every(opt => typeof opt.id === 'number' && typeof opt.name === 'string')) {
          return { error: 'Invalid option data for restore.' };
     }

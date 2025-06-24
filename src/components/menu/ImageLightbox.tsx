@@ -31,9 +31,10 @@ interface ImageMetadata {
 
 function getDisplayUrl(url: string | null | undefined, width: number = 1200): string {
     const height = Math.round(width * (2/3));
-    if (!url || url === 'https://placehold.co/100x100.png') return `https://placehold.co/${width}x${height}.png`;
-    if (url.startsWith('data:')) return url;
-    return url.replace(/width=[0-9]+|width=%s/, `width=${width}`);
+    if (!url || url === 'https://placehold.co/100x100.png') {
+        return `https://placehold.co/${width}x${height}.png`;
+    }
+    return url;
 };
 
 function formatBytes(bytes: number, decimals = 2): string {
@@ -91,7 +92,6 @@ export function ImageLightbox({
     if (file) {
       onReplace(file);
     }
-    // Close the lightbox after a new file is chosen
     onOpenChange(false);
   };
   
