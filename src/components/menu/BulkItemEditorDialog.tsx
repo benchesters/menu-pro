@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition, useEffect, useMemo } from 'react';
@@ -9,9 +10,8 @@ import { useUndo } from '@/hooks/use-undo';
 import { updateItemAction } from '@/lib/actions';
 import { Loader2 } from 'lucide-react';
 import { MenuItem } from '@/lib/types';
-import { EditableField } from './EditableField';
 import _isEqual from 'lodash/isEqual';
-
+import { Input } from '@/components/ui/input';
 
 interface BulkItemEditorDialogProps {
   isOpen: boolean;
@@ -32,10 +32,10 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
         id: item.id,
         name: item.name,
         name_th: item.name_th,
-        variations: item.variations,
+        variations: item.variations.map(v => ({...v})),
     })), [items]);
 
-  const [editedItems, setEditedItems] = useState<EditableMenuItem[]>(initialItems);
+  const [editedItems, setEditedItems] = useState<EditableMenuItem[]>([]);
 
   useEffect(() => {
     if (isOpen) {
@@ -43,12 +43,12 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
         id: item.id,
         name: item.name,
         name_th: item.name_th,
-        variations: [...item.variations],
+        variations: item.variations.map(v => ({...v})),
       })));
     }
   }, [items, isOpen]);
 
-  const handleFieldUpdate = (itemId: string, field: keyof EditableMenuItem, value: any) => {
+  const handleItemChange = (itemId: string, field: 'name' | 'name_th', value: string) => {
     setEditedItems(currentItems =>
       currentItems.map(item =>
         item.id === itemId ? { ...item, [field]: value } : item
@@ -56,13 +56,17 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
     );
   };
   
-  const handlePriceUpdate = (itemId: string, variationId: number, newPrice: number) => {
+  const handlePriceChange = (itemId: string, variationId: number, value: string) => {
+    const newPrice = parseFloat(value);
+    
     setEditedItems(currentItems =>
         currentItems.map(item => {
             if (item.id === itemId) {
                 return {
                     ...item,
-                    variations: item.variations.map(v => v.id === variationId ? { ...v, price: newPrice } : v)
+                    variations: item.variations.map(v => 
+                        v.id === variationId ? { ...v, price: isNaN(newPrice) ? v.price : newPrice } : v
+                    )
                 };
             }
             return item;
@@ -130,55 +134,43 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
                     <TableRow>
                     <TableHead>Name (EN)</TableHead>
                     <TableHead>Name (TH)</TableHead>
-                    <TableHead>Price</TableHead>
+                    <TableHead className="w-[200px]">Price</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {editedItems.map(item => (
                     <TableRow key={item.id}>
-                        <TableCell className="align-top">
-                        <EditableField
-                            initialValue={item.name}
-                            onSave={async (value) => handleFieldUpdate(item.id, 'name', value)}
-                            label="Item Name (EN)"
-                            textClassName="font-medium"
-                        />
+                        <TableCell className="align-top font-medium">
+                           <Input
+                                value={item.name}
+                                onChange={(e) => handleItemChange(item.id, 'name', e.target.value)}
+                            />
                         </TableCell>
                         <TableCell className="align-top">
-                        <EditableField
-                            initialValue={item.name_th}
-                            onSave={async (value) => handleFieldUpdate(item.id, 'name_th', value)}
-                            label="Item Name (TH)"
-                        />
+                           <Input
+                                value={item.name_th}
+                                onChange={(e) => handleItemChange(item.id, 'name_th', e.target.value)}
+                            />
                         </TableCell>
                         <TableCell>
-                            {item.variations.length === 1 ? (
-                                <EditableField
-                                    initialValue={item.variations[0].price}
-                                    onSave={async (value) => handlePriceUpdate(item.id, item.variations[0].id, value as number)}
-                                    label="Price"
-                                    inputType="number"
-                                    isCurrency
-                                    textClassName="text-right px-2"
-                                />
-                            ) : (
-                                <div className="space-y-2">
-                                    {item.variations.map(variation => (
-                                        <div key={variation.id} className="flex justify-between items-center gap-2">
-                                            <span className="text-muted-foreground text-sm">{variation.name}</span>
-                                            <EditableField
-                                                initialValue={variation.price}
-                                                onSave={async (value) => handlePriceUpdate(item.id, variation.id, value as number)}
-                                                label={`Price for ${variation.name}`}
-                                                inputType="number"
-                                                isCurrency
-                                                textClassName="text-right px-2"
-                                                className="w-32"
+                            <div className="space-y-2">
+                                {item.variations.map(variation => (
+                                    <div key={variation.id} className="flex items-center gap-2">
+                                        {item.variations.length > 1 && (
+                                            <span className="text-muted-foreground text-sm flex-1 truncate">{variation.name}</span>
+                                        )}
+                                        <div className="relative w-32">
+                                            <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>
+                                            <Input
+                                                type="number"
+                                                value={variation.price}
+                                                onChange={(e) => handlePriceChange(item.id, variation.id, e.target.value)}
+                                                className="pl-7 text-right"
                                             />
                                         </div>
-                                    ))}
-                                </div>
-                            )}
+                                    </div>
+                                ))}
+                            </div>
                         </TableCell>
                     </TableRow>
                     ))}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition, useEffect } from 'react';
@@ -9,8 +10,8 @@ import { useUndo } from '@/hooks/use-undo';
 import { updateChoiceGroupOptionAction } from '@/lib/actions';
 import { Loader2 } from 'lucide-react';
 import { ToppingOption } from '@/lib/types';
-import { EditableField } from '../menu/EditableField';
 import _isEqual from 'lodash/isEqual';
+import { Input } from '@/components/ui/input';
 
 interface BulkOptionEditorDialogProps {
   isOpen: boolean;
@@ -32,13 +33,18 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
     }
   }, [options, isOpen]);
 
-  const handleFieldUpdate = (optionId: number, field: keyof ToppingOption, value: string | number) => {
+  const handleOptionChange = (optionId: number, field: keyof Omit<ToppingOption, 'id' | 'product_id' | 'description' | 'description_th'>, value: string) => {
     setEditedOptions(currentOptions =>
-      currentOptions.map(opt =>
-        opt.id === optionId ? { ...opt, [field]: value } : opt
-      )
+      currentOptions.map(opt => {
+        if (opt.id === optionId) {
+          const updatedValue = field === 'price' ? parseFloat(value) || 0 : value;
+          return { ...opt, [field]: updatedValue };
+        }
+        return opt;
+      })
     );
   };
+  
 
   const handleSaveChanges = () => {
     startTransition(async () => {
@@ -112,36 +118,35 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
                 <TableRow>
                     <TableHead>Name (EN)</TableHead>
                     <TableHead>Name (TH)</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
+                    <TableHead className="text-right w-[150px]">Price</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {editedOptions.map(option => (
                 <TableRow key={option.id}>
                     <TableCell>
-                        <EditableField
-                            initialValue={option.name}
-                            onSave={async (value) => handleFieldUpdate(option.id, 'name', value)}
-                            label="Option Name (EN)"
-                            textClassName="font-medium"
+                        <Input
+                            value={option.name}
+                            onChange={(e) => handleOptionChange(option.id, 'name', e.target.value)}
+                            className="font-medium"
                         />
                     </TableCell>
                     <TableCell>
-                        <EditableField
-                            initialValue={option.name_th}
-                            onSave={async (value) => handleFieldUpdate(option.id, 'name_th', value)}
-                            label="Option Name (TH)"
+                        <Input
+                            value={option.name_th}
+                            onChange={(e) => handleOptionChange(option.id, 'name_th', e.target.value)}
                         />
                     </TableCell>
                     <TableCell>
-                        <EditableField
-                            initialValue={option.price}
-                            onSave={async (value) => handleFieldUpdate(option.id, 'price', value)}
-                            label="Price"
-                            inputType="number"
-                            isCurrency
-                            textClassName="text-right px-2"
-                        />
+                         <div className="relative">
+                            <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>
+                            <Input
+                                type="number"
+                                value={option.price}
+                                onChange={(e) => handleOptionChange(option.id, 'price', e.target.value)}
+                                className="pl-7 text-right"
+                            />
+                        </div>
                     </TableCell>
                 </TableRow>
                 ))}
