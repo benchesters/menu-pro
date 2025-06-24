@@ -13,7 +13,7 @@ import { Download, Search, HelpCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslations } from '@/hooks/use-translations';
 
 interface ExportDialogProps {
@@ -229,84 +229,86 @@ export function ExportDialog({ sections, allChoiceGroups, restaurantName }: Expo
         <DialogHeader>
           <DialogTitle>{t('EXPORT_MENU')} to CSV</DialogTitle>
         </DialogHeader>
-        <div className="py-4 space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Download your menu as a CSV. You can then import this file into a Google Sheet tab named 'Items'.
-          </p>
+        <TooltipProvider>
+          <div className="py-4 space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Download your menu as a CSV. You can then import this file into a Google Sheet tab named 'Items'.
+            </p>
 
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Filter sections..."
-              className="pl-9 h-9 w-full"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          
-          <div className="flex items-center justify-between border-y py-2">
-            <div className="flex items-center space-x-3">
-              <Checkbox
-                id="select-all"
-                checked={allFilteredSelected ? true : isFilteredIndeterminate ? 'indeterminate' : false}
-                onCheckedChange={(checked) => handleSelectAllFiltered(!!checked)}
-                aria-label="Select all filtered sections"
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Filter sections..."
+                className="pl-9 h-9 w-full"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <Label htmlFor="select-all" className="font-normal text-sm">
-                Select All {searchQuery && `(${filteredSections.length} matching)`}
-              </Label>
             </div>
-            <span className="text-sm text-muted-foreground">
-                {selectedSections.length} of {sections.length} selected
-            </span>
+            
+            <div className="flex items-center justify-between border-y py-2">
+              <div className="flex items-center space-x-3">
+                <Checkbox
+                  id="select-all"
+                  checked={allFilteredSelected ? true : isFilteredIndeterminate ? 'indeterminate' : false}
+                  onCheckedChange={(checked) => handleSelectAllFiltered(!!checked)}
+                  aria-label="Select all filtered sections"
+                />
+                <Label htmlFor="select-all" className="font-normal text-sm">
+                  Select All {searchQuery && `(${filteredSections.length} matching)`}
+                </Label>
+              </div>
+              <span className="text-sm text-muted-foreground">
+                  {selectedSections.length} of {sections.length} selected
+              </span>
+            </div>
+
+            <ScrollArea className="h-60 border-b">
+              <div className="space-y-1 p-1">
+                {filteredSections.map(section => (
+                  <div key={section.id} className="flex items-center space-x-3 p-2 rounded-md hover:bg-muted">
+                    <Checkbox
+                      id={`section-${section.id}`}
+                      checked={selectedSections.includes(section.id)}
+                      onCheckedChange={(checked) => handleSectionToggle(section.id, !!checked)}
+                    />
+                    <Label htmlFor={`section-${section.id}`} className="font-normal flex-1 text-sm">
+                      {section.name} <span className="text-muted-foreground">({section.products.length} items)</span>
+                    </Label>
+                  </div>
+                ))}
+                {filteredSections.length === 0 && (
+                  <div className="text-center py-8 text-sm text-muted-foreground">
+                    No sections match your search.
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+
+            <div className="flex items-center justify-between pt-4 border-t">
+              <div className="flex items-center gap-2">
+                  <Label htmlFor="single-row-export" className="text-sm font-normal">Export each item as a single row</Label>
+                  <Tooltip delayDuration={100}>
+                      <TooltipTrigger asChild>
+                          <button type="button" className="cursor-help p-0.5"><HelpCircle className="h-4 w-4 text-muted-foreground" /></button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" align="start">
+                          <p className="max-w-xs text-xs">
+                              If enabled, each item will be one row and its variations will be in a single 'variations' column.
+                              <br/><br/>
+                              If disabled, each variation will be its own row, which is recommended for re-importing.
+                          </p>
+                      </TooltipContent>
+                  </Tooltip>
+              </div>
+              <Switch
+                  id="single-row-export"
+                  checked={exportAsSingleRow}
+                  onCheckedChange={setExportAsSingleRow}
+              />
+            </div>
+
           </div>
-
-          <ScrollArea className="h-60 border-b">
-            <div className="space-y-1 p-1">
-              {filteredSections.map(section => (
-                <div key={section.id} className="flex items-center space-x-3 p-2 rounded-md hover:bg-muted">
-                  <Checkbox
-                    id={`section-${section.id}`}
-                    checked={selectedSections.includes(section.id)}
-                    onCheckedChange={(checked) => handleSectionToggle(section.id, !!checked)}
-                  />
-                  <Label htmlFor={`section-${section.id}`} className="font-normal flex-1 text-sm">
-                    {section.name} <span className="text-muted-foreground">({section.products.length} items)</span>
-                  </Label>
-                </div>
-              ))}
-               {filteredSections.length === 0 && (
-                <div className="text-center py-8 text-sm text-muted-foreground">
-                  No sections match your search.
-                </div>
-              )}
-            </div>
-          </ScrollArea>
-
-          <div className="flex items-center justify-between pt-4 border-t">
-            <div className="flex items-center gap-2">
-                <Label htmlFor="single-row-export" className="text-sm font-normal">Export each item as a single row</Label>
-                <Tooltip delayDuration={100}>
-                    <TooltipTrigger asChild>
-                        <button type="button" className="cursor-help p-0.5"><HelpCircle className="h-4 w-4 text-muted-foreground" /></button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" align="start">
-                        <p className="max-w-xs text-xs">
-                            If enabled, each item will be one row and its variations will be in a single 'variations' column.
-                            <br/><br/>
-                            If disabled, each variation will be its own row, which is recommended for re-importing.
-                        </p>
-                    </TooltipContent>
-                </Tooltip>
-            </div>
-            <Switch
-                id="single-row-export"
-                checked={exportAsSingleRow}
-                onCheckedChange={setExportAsSingleRow}
-            />
-          </div>
-
-        </div>
+        </TooltipProvider>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
           <Button onClick={handleExport} disabled={selectedSections.length === 0}>
