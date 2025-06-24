@@ -42,6 +42,7 @@ import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
 import { BulkActionToolbar } from '../menu/BulkActionToolbar';
 import { BulkOptionPriceEditorDialog } from './BulkOptionPriceEditorDialog';
+import { BulkOptionEditorDialog } from './BulkOptionEditorDialog';
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -66,6 +67,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const [lastSelectedOptionId, setLastSelectedOptionId] = useState<number | null>(null);
     const [isConfirmingOptionDelete, setIsConfirmingOptionDelete] = useState(false);
     const [isPriceEditorOpen, setIsPriceEditorOpen] = useState(false);
+    const [isTableEditorOpen, setIsTableEditorOpen] = useState(false);
     
     useEffect(() => {
         if (selectedGroup) {
@@ -189,6 +191,10 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         });
         setLastSelectedOptionId(optionId);
     };
+
+    const selectedOptions = useMemo(() => {
+        return optionsToDisplay.filter(opt => selectedOptionIds.includes(opt.id));
+    }, [optionsToDisplay, selectedOptionIds]);
 
     const handleBulkDeleteOptions = () => {
         if (!selectedGroup) return;
@@ -571,6 +577,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 onDelete={() => setIsConfirmingOptionDelete(true)}
                 onClear={() => setSelectedOptionIds([])}
                 onEditPrices={() => setIsPriceEditorOpen(true)}
+                onEditInTable={() => setIsTableEditorOpen(true)}
             />
              <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
                 <AlertDialogContent>
@@ -620,6 +627,13 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 restaurantId={restaurantData.id}
                 groupId={selectedGroup.id}
                 selectedOptionIds={selectedOptionIds}
+            />}
+            {selectedGroup && <BulkOptionEditorDialog
+                isOpen={isTableEditorOpen}
+                onOpenChange={setIsTableEditorOpen}
+                restaurantId={restaurantData.id}
+                groupId={selectedGroup.id}
+                options={selectedOptions}
             />}
         </div>
     )

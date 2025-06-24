@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { bulkDeleteItemsAction, bulkRestoreItemsAction } from '@/lib/actions';
 import { BulkPriceEditorDialog } from './BulkPriceEditorDialog';
+import { BulkItemEditorDialog } from './BulkItemEditorDialog';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
@@ -48,6 +49,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [filterQuery, setFilterQuery] = useState('');
     const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
     const [isPriceEditorOpen, setIsPriceEditorOpen] = useState(false);
+    const [isTableEditorOpen, setIsTableEditorOpen] = useState(false);
     const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
     const [lastSelectedItemId, setLastSelectedItemId] = useState<string | null>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -136,6 +138,10 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
         });
         setLastSelectedItemId(itemId);
     };
+
+    const selectedItems = useMemo(() => {
+        return allItems.filter(item => selectedItemIds.includes(item.id));
+    }, [allItems, selectedItemIds]);
 
     const handleBulkDelete = () => {
         startTransition(async () => {
@@ -274,6 +280,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 onDelete={() => setIsConfirmingDelete(true)}
                 onClear={() => setSelectedItemIds([])}
                 onEditPrices={() => setIsPriceEditorOpen(true)}
+                onEditInTable={() => setIsTableEditorOpen(true)}
             />
             <OpeningTimesEditorDialog 
                 isOpen={isHoursEditorOpen}
@@ -307,6 +314,12 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 onOpenChange={setIsPriceEditorOpen}
                 restaurantId={restaurantId}
                 selectedItemIds={selectedItemIds}
+            />
+            <BulkItemEditorDialog
+                isOpen={isTableEditorOpen}
+                onOpenChange={setIsTableEditorOpen}
+                restaurantId={restaurantId}
+                items={selectedItems}
             />
         </>
     );
