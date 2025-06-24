@@ -1,8 +1,7 @@
-
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Trash2, X } from 'lucide-react';
+import { Trash2, ListX } from 'lucide-react';
 
 interface BulkActionToolbarProps {
   selectedCount: number;
@@ -23,9 +22,9 @@ export function BulkActionToolbar({ selectedCount, onDelete, onClear }: BulkActi
           <Trash2 className="mr-2 h-4 w-4" />
           Move to Trash
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClear}>
-          <X className="h-5 w-5" />
-          <span className="sr-only">Clear selection</span>
+        <Button variant="ghost" onClick={onClear}>
+          <ListX className="mr-2 h-4 w-4" />
+          Clear
         </Button>
       </div>
     </div>
