@@ -25,12 +25,12 @@ import type { Language } from '@/hooks/use-language';
 interface MenuListProps {
   items: MenuItem[];
   restaurantId: number;
-  categories: MenuCategory[];
+  sections: MenuCategory[];
   language: Language;
   allChoiceGroups: ToppingGroup[];
 }
 
-export const MenuList = memo(({ items, restaurantId, categories, language, allChoiceGroups }: MenuListProps) => {
+export const MenuList = memo(({ items, restaurantId, sections, language, allChoiceGroups }: MenuListProps) => {
   const [activeItems, setActiveItems] = useState(items);
   const [, startTransition] = useTransition();
   const { toast } = useToast();
@@ -56,7 +56,7 @@ export const MenuList = memo(({ items, restaurantId, categories, language, allCh
       setActiveItems(reorderedItems);
 
       const restaurantId = reorderedItems[0]?.restaurantId;
-      const section = reorderedItems[0]?.category;
+      const section = reorderedItems[0]?.sectionId;
       const orderedIds = reorderedItems.map(item => item.id);
 
       if (restaurantId && section && orderedIds.length > 0) {
@@ -103,7 +103,7 @@ export const MenuList = memo(({ items, restaurantId, categories, language, allCh
               key={item.id} 
               item={item} 
               restaurantId={restaurantId} 
-              categories={categories} 
+              sections={sections} 
               language={language}
               allChoiceGroups={allChoiceGroups}
             />

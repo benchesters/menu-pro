@@ -52,7 +52,7 @@ const ItemEditorSchema = z.object({
   description: z.string().min(3, 'Description must be at least 3 characters.'),
   description_th: z.string().optional(),
   variations: z.array(VariationSchema).min(1, 'At least one variation is required.'),
-  categoryId: z.string().min(1, 'Category is required.'),
+  sectionId: z.string().min(1, 'Section is required.'),
   imageUrl: z.string().optional().or(z.literal('')),
   topping_ids: z.array(z.number()).optional(),
 });
@@ -62,13 +62,13 @@ type ItemFormValues = z.infer<typeof ItemEditorSchema>;
 interface ItemEditorDrawerProps {
   item?: MenuItem;
   restaurantId: number;
-  categories: { id: string; name: string }[];
+  sections: { id: string; name: string }[];
   allChoiceGroups: ToppingGroup[];
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGroups, isOpen, onOpenChange }: ItemEditorDrawerProps) {
+export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups, isOpen, onOpenChange }: ItemEditorDrawerProps) {
   const [isPending, startTransition] = useTransition();
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -86,7 +86,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
       description: item.description,
       description_th: item.description_th,
       variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
-      categoryId: item.categoryId,
+      sectionId: item.sectionId,
       imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
       topping_ids: item.topping_ids || [],
     } : {
@@ -95,7 +95,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
       description: '',
       description_th: '',
       variations: [{ name: 'Regular', price: 0 }],
-      categoryId: categories[0]?.id || '',
+      sectionId: sections[0]?.id || '',
       imageUrl: '',
       topping_ids: [],
     },
@@ -117,7 +117,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
             description: item.description,
             description_th: item.description_th,
             variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
-            categoryId: item.categoryId,
+            sectionId: item.sectionId,
             imageUrl: item.imageUrl === 'https://placehold.co/100x100.png' ? '' : item.imageUrl,
             topping_ids: item.topping_ids || [],
         } : {
@@ -126,13 +126,13 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
             description: '',
             description_th: '',
             variations: [{ name: 'Regular', price: 0 }],
-            categoryId: categories[0]?.id || '',
+            sectionId: sections[0]?.id || '',
             imageUrl: '',
             topping_ids: [],
         });
         setChoiceGroupSearch('');
     }
-  }, [item, isEditMode, form, isOpen, categories]);
+  }, [item, isEditMode, form, isOpen, sections]);
 
   const filteredAndSortedGroups = useMemo(() => {
     return allChoiceGroups
@@ -158,7 +158,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
             description: item.description,
             description_th: item.description_th,
             variations: item.variations.map(v => ({id: v.id, name: v.name, price: v.price})),
-            categoryId: item.categoryId,
+            sectionId: item.sectionId,
             imageUrl: item.imageUrl,
             topping_ids: item.topping_ids,
         };
@@ -190,7 +190,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
             setUndoAction({
                 description: `Created item "${data.name}"`,
                 execute: async () => {
-                    await deleteItemAction(restaurantId, data.categoryId, String(result.newId!));
+                    await deleteItemAction(restaurantId, data.sectionId, String(result.newId!));
                 }
             });
             onOpenChange(false);
@@ -203,7 +203,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
     if (!item) return;
     if (confirm(`Are you sure you want to delete "${item.name}"?`)) {
         startTransition(async () => {
-            const result = await deleteItemAction(item.restaurantId, item.categoryId, item.id);
+            const result = await deleteItemAction(item.restaurantId, item.sectionId, item.id);
              if (result?.error) {
                 toast({
                     variant: 'destructive',
@@ -217,7 +217,7 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
                     description: item.description,
                     description_th: item.description_th,
                     variations: item.variations.map(v => ({name: v.name, price: v.price})),
-                    categoryId: item.categoryId,
+                    sectionId: item.sectionId,
                     imageUrl: item.imageUrl,
                     topping_ids: item.topping_ids,
                 };
@@ -331,22 +331,22 @@ export function ItemEditorDrawer({ item, restaurantId, categories, allChoiceGrou
                 )}
                 />
 
-                <p className="text-sm font-medium pt-2">Category</p>
+                <p className="text-sm font-medium pt-2">Section</p>
                  <FormField
                     control={form.control}
-                    name="categoryId"
+                    name="sectionId"
                     render={({ field }) => (
                         <FormItem>
                         <FormLabel>Section *</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                             <FormControl>
                             <SelectTrigger>
-                                <SelectValue placeholder="Select a category" />
+                                <SelectValue placeholder="Select a section" />
                             </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                            {categories.map(cat => (
-                                <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                            {sections.map(sec => (
+                                <SelectItem key={sec.id} value={sec.id}>{sec.name}</SelectItem>
                             ))}
                             </SelectContent>
                         </Select>

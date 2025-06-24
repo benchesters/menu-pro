@@ -104,10 +104,9 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
               description_th: item.description_th || '',
               price: variations[0]?.price ?? 0,
               variations: variations,
-              category: sectionName,
               imageUrl: item.food_image_url ? item.food_image_url.replace('%s', '100') : 'https://placehold.co/100x100.png',
               restaurantId: restaurantDoc.id,
-              categoryId: sectionName,
+              sectionId: sectionName,
               topping_ids: uniqueToppingIds,
               deletedAt: item.deletedAt,
             };
@@ -129,7 +128,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             ...foodItemsBySection.keys()
         ]);
         
-        const allCategories = Array.from(allKnownSectionNames).map((sectionName): MenuCategory => {
+        const allSections = Array.from(allKnownSectionNames).map((sectionName): MenuCategory => {
             const definedSection = definedSectionsMap.get(sectionName);
             const products = foodItemsBySection.get(sectionName) || [];
             
@@ -142,7 +141,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             };
         });
         
-        transformedMenuCategories = allCategories;
+        transformedMenuCategories = allSections;
     }
 
     let transformedToppings: ToppingGroup[] = [];

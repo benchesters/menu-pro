@@ -31,12 +31,12 @@ import type { Language } from '@/hooks/use-language';
 interface MenuItemCardProps {
   item: MenuItem;
   restaurantId: number;
-  categories: MenuCategory[];
+  sections: MenuCategory[];
   language: Language;
   allChoiceGroups: ToppingGroup[];
 }
 
-export function MenuItemCard({ item, restaurantId, categories, language, allChoiceGroups }: MenuItemCardProps) {
+export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups }: MenuItemCardProps) {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isDeleting, startDeleteTransition] = useTransition();
     const { toast } = useToast();
@@ -100,7 +100,7 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
 
     const handleDelete = () => {
         startDeleteTransition(async () => {
-            const result = await deleteItemAction(item.restaurantId, item.categoryId, item.id);
+            const result = await deleteItemAction(item.restaurantId, item.sectionId, item.id);
             if (result?.error) {
                 toast({
                     variant: 'destructive',
@@ -248,7 +248,7 @@ export function MenuItemCard({ item, restaurantId, categories, language, allChoi
         <ItemEditorDrawer
             item={item}
             restaurantId={restaurantId}
-            categories={categories.map(c => ({id: c.id, name: c.name}))}
+            sections={sections.map(s => ({id: s.id, name: s.name}))}
             allChoiceGroups={allChoiceGroups}
             isOpen={isDrawerOpen}
             onOpenChange={setIsDrawerOpen}

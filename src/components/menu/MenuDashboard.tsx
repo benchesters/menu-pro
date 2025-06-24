@@ -100,12 +100,12 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 <div className="flex flex-col sm:flex-row items-center gap-2 justify-end">
                      <ImportDialog
                         restaurantId={restaurantId}
-                        allCategories={allSections.map(s => s.name)}
+                        allSections={allSections.map(s => s.name)}
                     />
                     <ExportDialog sections={allSections} restaurantName={restaurantData.restaurant_name} />
                     <AddItemDialog 
                         restaurantId={restaurantId} 
-                        categories={allSections.map(s => ({id: s.id, name: s.name}))}
+                        sections={allSections.map(s => ({id: s.id, name: s.name}))}
                         allChoiceGroups={allChoiceGroups}
                     />
                 </div>
@@ -160,7 +160,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     <MenuList 
                         items={itemsToDisplay} 
                         restaurantId={restaurantId} 
-                        categories={allSections} 
+                        sections={allSections} 
                         language={language}
                         allChoiceGroups={allChoiceGroups}
                     />

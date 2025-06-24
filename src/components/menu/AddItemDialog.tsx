@@ -7,7 +7,7 @@ import { ItemEditorDrawer } from './ItemEditorDrawer';
 import { Plus } from 'lucide-react';
 import type { ToppingGroup } from '@/lib/types';
 
-export function AddItemDialog({ restaurantId, categories, allChoiceGroups }: { restaurantId: number, categories: {id: string, name: string}[], allChoiceGroups: ToppingGroup[] }) {
+export function AddItemDialog({ restaurantId, sections, allChoiceGroups }: { restaurantId: number, sections: {id: string, name: string}[], allChoiceGroups: ToppingGroup[] }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -20,7 +20,7 @@ export function AddItemDialog({ restaurantId, categories, allChoiceGroups }: { r
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         restaurantId={restaurantId}
-        categories={categories}
+        sections={sections}
         allChoiceGroups={allChoiceGroups}
       />
     </>

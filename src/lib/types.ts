@@ -9,10 +9,9 @@ export interface MenuItem {
   description_th: string;
   price: number; // Kept for display/export of first variation, variations is source of truth
   variations: ProductVariation[];
-  category: string; // The category name (e.g., "Pizzas")
   imageUrl: string;
   restaurantId: number;
-  categoryId: string;
+  sectionId: string;
   topping_ids: number[];
   deletedAt?: string;
 }

@@ -19,7 +19,7 @@ const ItemSchema = z.object({
   description: z.string().min(3, 'Description must be at least 3 characters.'),
   description_th: z.string().optional(),
   variations: z.array(VariationSchema).min(1, 'At least one variation is required.'),
-  categoryId: z.string().min(1, 'Category is required.'),
+  sectionId: z.string().min(1, 'Section is required.'),
   imageUrl: z.string().optional().or(z.literal('')),
   topping_ids: z.array(z.number()).optional(),
 });
@@ -38,7 +38,7 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
   try {
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
-    const { name, name_th, description, description_th, variations, categoryId, imageUrl, topping_ids } = validatedFields.data;
+    const { name, name_th, description, description_th, variations, sectionId, imageUrl, topping_ids } = validatedFields.data;
     
     const newProductId = existingId ?? Math.floor(Math.random() * 1000000000);
 
@@ -60,13 +60,13 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
     const newProduct = {
         id: newProductId,
         restaurant_url: '',
-        section: categoryId,
+        section: sectionId,
         food_name: name,
         description: description,
         food_image_filename: '',
         food_image_url: imageUrl || '',
         variations: newVariations,
-        section_th: categoryId, // Assuming this is correct
+        section_th: sectionId, // Assuming this is correct
         food_name_th: name_th || '',
         description_th: description_th || '',
     };
@@ -115,7 +115,7 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
         throw new Error('Food item not found');
     }
 
-    const { name, name_th, description, description_th, categoryId, imageUrl, variations, topping_ids } = validatedFields.data;
+    const { name, name_th, description, description_th, sectionId, imageUrl, variations, topping_ids } = validatedFields.data;
 
     const updateFields: { [key: string]: any } = {};
 
@@ -123,9 +123,9 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
     if (name_th !== undefined) updateFields['menu.foods.$.food_name_th'] = name_th;
     if (description !== undefined) updateFields['menu.foods.$.description'] = description;
     if (description_th !== undefined) updateFields['menu.foods.$.description_th'] = description_th;
-    if (categoryId !== undefined) {
-      updateFields['menu.foods.$.section'] = categoryId;
-      updateFields['menu.foods.$.section_th'] = categoryId;
+    if (sectionId !== undefined) {
+      updateFields['menu.foods.$.section'] = sectionId;
+      updateFields['menu.foods.$.section_th'] = sectionId;
     }
     if (imageUrl !== undefined) updateFields['menu.foods.$.food_image_url'] = imageUrl;
 
@@ -186,7 +186,7 @@ export async function updateItemAction(itemId: string, restaurantId: number, dat
   }
 }
 
-export async function deleteItemAction(restaurantId: number, categoryId: string, productId: string) {
+export async function deleteItemAction(restaurantId: number, sectionId: string, productId: string) {
     if(!restaurantId || !productId) {
         return { error: 'Invalid ID.' };
     }
@@ -756,7 +756,7 @@ const MenuItemImportSchema = z.object({
     item_name_th: z.string().optional(),
     item_description: z.string().optional(),
     item_description_th: z.string().optional(),
-    category: z.string().min(1),
+    section: z.string().min(1),
     image_url: z.string().optional(),
     variations: z.array(z.object({
         name: z.string().min(1),
@@ -808,8 +808,8 @@ export async function importMenuItemsAction(
                 existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
                 existingItem.description = item.item_description || existingItem.description;
                 existingItem.description_th = item.item_description_th || existingItem.description_th;
-                existingItem.section = item.category;
-                existingItem.section_th = item.category;
+                existingItem.section = item.section;
+                existingItem.section_th = item.section;
                 existingItem.food_image_url = item.image_url || existingItem.food_image_url;
                 existingItem.variations = newVariations;
                 updatedCount++;
@@ -817,13 +817,13 @@ export async function importMenuItemsAction(
                 const newItem = {
                     id: Math.floor(Math.random() * 1000000000),
                     restaurant_url: '',
-                    section: item.category,
+                    section: item.section,
                     food_name: item.item_name,
                     description: item.item_description || '',
                     food_image_filename: '',
                     food_image_url: item.image_url || '',
                     variations: newVariations,
-                    section_th: item.category,
+                    section_th: item.section,
                     food_name_th: item.item_name_th || '',
                     description_th: item.item_description_th || '',
                 };

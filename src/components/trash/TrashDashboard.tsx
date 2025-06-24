@@ -131,7 +131,7 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                 <TableHeader>
                   <TableRow>
                     <TableHead>Dish Name</TableHead>
-                    <TableHead>Category</TableHead>
+                    <TableHead>Section</TableHead>
                     <TableHead>Deleted</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -145,7 +145,7 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                             <div className="text-sm text-muted-foreground">{item.name_th}</div>
                         </TableCell>
                         <TableCell>
-                            <Badge variant="outline">{item.category}</Badge>
+                            <Badge variant="outline">{item.sectionId}</Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {item.deletedAt ? formatDistanceToNow(new Date(item.deletedAt), { addSuffix: true }) : 'N/A'}
