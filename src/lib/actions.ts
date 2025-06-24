@@ -1389,3 +1389,22 @@ export async function bulkRestoreItemsSectionAction(
         return { error: 'Failed to restore item sections.' };
     }
 }
+
+export async function saveTranslationsAction(updatedTranslations: Record<string, any>) {
+    try {
+        const filePath = path.join(process.cwd(), 'src/lib/translations.json');
+        
+        const sortedTranslations: Record<string, any> = {};
+        Object.keys(updatedTranslations).sort().forEach(key => {
+            sortedTranslations[key] = updatedTranslations[key];
+        });
+        
+        await fs.writeFile(filePath, JSON.stringify(sortedTranslations, null, 2), 'utf-8');
+        
+        revalidatePath('/', 'layout');
+        return { success: true };
+    } catch (e) {
+        console.error('Failed to save translations:', e);
+        return { error: 'Failed to write to translations file.' };
+    }
+}

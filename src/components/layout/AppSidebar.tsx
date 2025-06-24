@@ -20,6 +20,7 @@ import {
   RefreshCcw,
   Boxes,
   Trash,
+  Languages,
 } from 'lucide-react';
 import { useTranslations } from '@/hooks/use-translations';
 
@@ -79,6 +80,12 @@ export function AppSidebar() {
             <SidebarMenuButton onClick={() => handleNavigate('/choice-groups')} tooltip={{children: t('CHOICE_GROUPS'), side:'right'}} isActive={getIsActive('/choice-groups')}>
               <Boxes />
               {t('CHOICE_GROUPS')}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <SidebarMenuButton onClick={() => handleNavigate('/translations')} tooltip={{children: t('TRANSLATIONS'), side:'right'}} isActive={getIsActive('/translations')}>
+              <Languages />
+              {t('TRANSLATIONS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>

@@ -39,6 +39,7 @@ export function Header({ restaurants }: HeaderProps) {
     const currentPage = useMemo(() => {
         if (pathname.startsWith('/choice-groups')) return {value: '/choice-groups', label: t('CHOICE_GROUPS')};
         if (pathname.startsWith('/trash')) return {value: '/trash', label: t('TRASH')};
+        if (pathname.startsWith('/translations')) return {value: '/translations', label: t('TRANSLATIONS')};
         return { value: '/', label: t('MENU_MANAGEMENT')};
     }, [pathname, t]);
 
@@ -57,6 +58,7 @@ export function Header({ restaurants }: HeaderProps) {
                 <SelectContent>
                     <SelectItem value="/">{t('MENU_MANAGEMENT')}</SelectItem>
                     <SelectItem value="/choice-groups">{t('CHOICE_GROUPS')}</SelectItem>
+                    <SelectItem value="/translations">{t('TRANSLATIONS')}</SelectItem>
                     <SelectItem value="/trash">{t('TRASH')}</SelectItem>
                 </SelectContent>
             </Select>
