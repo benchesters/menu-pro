@@ -211,6 +211,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     description: `Deleted ${optionsToDelete.length} options from "${selectedGroup.name}".`,
                     execute: async () => {
                         await bulkRestoreChoiceGroupOptionsAction(restaurantData.id, selectedGroup.id, result.deletedOptions!);
+                        router.refresh();
                     }
                 });
             }
@@ -262,8 +263,10 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     description: `Deleted option "${optionName}"`,
                     execute: async () => {
                         await addChoiceGroupOptionAction(restaurantData.id, selectedGroup.id, result.deletedOption);
+                        router.refresh();
                     }
                 });
+                router.refresh();
             }
         });
     };

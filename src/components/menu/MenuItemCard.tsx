@@ -2,6 +2,7 @@
 'use client';
 
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import type { MenuItem, MenuCategory, ToppingGroup } from '@/lib/types';
 import { GripVertical, Edit, Trash2, Loader2 } from 'lucide-react';
 import { useState, useTransition, useMemo } from 'react';
@@ -41,6 +42,7 @@ interface MenuItemCardProps {
 }
 
 export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange }: MenuItemCardProps) {
+    const router = useRouter();
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isLightboxOpen, setIsLightboxOpen] = useState(false);
     const [isDeleting, startDeleteTransition] = useTransition();
@@ -82,8 +84,10 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                 description: `Updated price for "${item.name}"`,
                 execute: async () => {
                     await updateItemAction(item.id, restaurantId, { variations: originalVariations });
+                    router.refresh();
                 }
             });
+            router.refresh();
         }
     };
 
@@ -99,8 +103,10 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                 description: `Updated ${String(field)} for "${item.name}"`,
                 execute: async () => {
                     await updateItemAction(item.id, restaurantId, { [field]: oldValue });
+                    router.refresh();
                 }
             });
+            router.refresh();
         }
     };
 
@@ -118,8 +124,10 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                     description: `Deleted item "${item.name}"`,
                     execute: async () => {
                         await restoreItemAction(item.restaurantId, item.id);
+                        router.refresh();
                     }
                 });
+                router.refresh();
             }
         });
     }
@@ -134,6 +142,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                     toast({ variant: 'destructive', title: 'Error replacing image', description: result.error });
                 } else {
                     toast({ title: 'Image replaced successfully' });
+                    router.refresh();
                 }
             });
         };
@@ -147,6 +156,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                 toast({ variant: 'destructive', title: 'Error deleting image', description: result.error });
             } else {
                 toast({ title: 'Image deleted' });
+                router.refresh();
             }
         });
     };
