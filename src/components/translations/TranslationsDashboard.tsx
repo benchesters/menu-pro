@@ -7,12 +7,13 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { saveTranslationsAction } from '@/lib/actions';
-import { Loader2, Search } from 'lucide-react';
+import { Loader2, Search, Languages } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { TranslationKey, TranslationDict } from '@/lib/i18n';
 import type { Restaurant } from '@/lib/types';
 import { ImportTranslationsDialog } from './ImportTranslationsDialog';
 import { ExportTranslationsDialog } from './ExportTranslationsDialog';
+import { translateText } from '@/ai/flows/translate-text-flow';
 
 interface TranslationsDashboardProps {
   initialTranslations: TranslationDict;
@@ -21,6 +22,7 @@ interface TranslationsDashboardProps {
 
 export function TranslationsDashboard({ initialTranslations, restaurantData }: TranslationsDashboardProps) {
   const [isPending, startTransition] = useTransition();
+  const [isAiTranslating, startAiTranslation] = useTransition();
   const { toast } = useToast();
   const [translations, setTranslations] = useState(initialTranslations);
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,6 +44,64 @@ export function TranslationsDashboard({ initialTranslations, restaurantData }: T
         toast({ variant: 'destructive', title: 'Error saving translations', description: result.error });
       } else {
         toast({ title: 'Translations Saved', description: 'Your changes have been saved successfully.' });
+      }
+    });
+  };
+
+  const handleAiTranslate = () => {
+    startAiTranslation(async () => {
+      const textsToTranslateEnToTh: { key: TranslationKey; text: string }[] = [];
+      const textsToTranslateThToEn: { key: TranslationKey; text: string }[] = [];
+
+      (Object.keys(translations) as TranslationKey[]).forEach(key => {
+        const entry = translations[key];
+        if (entry.en && !entry.th) {
+          textsToTranslateEnToTh.push({ key, text: entry.en });
+        } else if (entry.th && !entry.en) {
+          textsToTranslateThToEn.push({ key, text: entry.th });
+        }
+      });
+      
+      if (textsToTranslateEnToTh.length === 0 && textsToTranslateThToEn.length === 0) {
+        toast({ title: 'Nothing to Translate', description: 'All fields have translations.' });
+        return;
+      }
+      
+      try {
+        let newTranslationsState = { ...translations };
+
+        if (textsToTranslateEnToTh.length > 0) {
+          const result = await translateText({
+            texts: textsToTranslateEnToTh.map(t => t.text),
+            targetLanguage: 'Thai',
+          });
+          if (result.translations) {
+            result.translations.forEach((translatedText, index) => {
+              const original = textsToTranslateEnToTh[index];
+              newTranslationsState[original.key] = { ...newTranslationsState[original.key], th: translatedText };
+            });
+          }
+        }
+        
+        if (textsToTranslateThToEn.length > 0) {
+          const result = await translateText({
+            texts: textsToTranslateThToEn.map(t => t.text),
+            targetLanguage: 'English',
+          });
+          if (result.translations) {
+            result.translations.forEach((translatedText, index) => {
+              const original = textsToTranslateThToEn[index];
+              newTranslationsState[original.key] = { ...newTranslationsState[original.key], en: translatedText };
+            });
+          }
+        }
+
+        setTranslations(newTranslationsState);
+        toast({ title: 'AI Translation Complete', description: `Translated ${textsToTranslateEnToTh.length + textsToTranslateThToEn.length} fields.` });
+
+      } catch (error) {
+        console.error("AI translation failed:", error);
+        toast({ variant: 'destructive', title: 'AI Translation Failed', description: 'Could not translate the missing fields.' });
       }
     });
   };
@@ -70,7 +130,11 @@ export function TranslationsDashboard({ initialTranslations, restaurantData }: T
                 translationsImportUrl={restaurantData.translationsImportUrl}
               />
               <ExportTranslationsDialog translations={initialTranslations} />
-              <Button onClick={handleSaveChanges} disabled={isPending}>
+              <Button onClick={handleAiTranslate} disabled={isPending || isAiTranslating} variant="outline">
+                  {isAiTranslating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Languages className="mr-2 h-4 w-4" />}
+                  AI Translate Missing
+              </Button>
+              <Button onClick={handleSaveChanges} disabled={isPending || isAiTranslating}>
                   {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Save Changes
               </Button>
