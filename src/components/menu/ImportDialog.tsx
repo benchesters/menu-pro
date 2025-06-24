@@ -4,13 +4,13 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { parse, unparse } from 'papaparse';
+import { parse } from 'papaparse';
 import { importMenuItemsAction } from '@/lib/actions';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { AlertCircle, Download, FileCheck2, Loader2, Upload, Trash2 } from 'lucide-react';
+import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link } from 'lucide-react';
 import { z } from 'zod';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
@@ -50,7 +50,8 @@ type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [file, setFile] = useState<File | null>(null);
+  const [isFetching, setIsFetching] = useState(false);
+  const [url, setUrl] = useState('');
   const [parsedData, setParsedData] = useState<MenuItemImportData[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [counts, setCounts] = useState({ items: 0, variations: 0 });
@@ -61,32 +62,41 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   const { t } = useTranslations();
 
   const resetState = () => {
-    setFile(null);
+    setUrl('');
     setParsedData([]);
     setError(null);
     setCounts({ items: 0, variations: 0 });
     setWipeData(false);
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    resetState();
-    const selectedFile = event.target.files?.[0];
-    if (selectedFile) {
-        if (selectedFile.type !== 'text/csv') {
-            setError('Please upload a valid CSV file.');
-            return;
+  const handleUrlFetch = async () => {
+    resetState(); // Reset previous state
+    if (!url) {
+      setError('Please enter a URL.');
+      return;
+    }
+    setIsFetching(true);
+    setError(null);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Could not fetch the URL. Status: ${response.status} ${response.statusText}`);
+      }
+      const csvText = await response.text();
+      parse(csvText, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+            processParsedData(results.data);
+        },
+        error: (err) => {
+            setError(`Error parsing CSV from URL: ${err.message}`);
         }
-        setFile(selectedFile);
-        parse(selectedFile, {
-            header: true,
-            skipEmptyLines: true,
-            complete: (results) => {
-                processParsedData(results.data);
-            },
-            error: (err) => {
-                setError(`Error parsing CSV: ${err.message}`);
-            }
-        });
+      });
+    } catch (e: any) {
+        setError(`Failed to fetch or parse from URL: ${e.message}`);
+    } finally {
+        setIsFetching(false);
     }
   };
 
@@ -215,52 +225,6 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
         setWipeData(false);
     }
   }
-  
-  const downloadTemplate = (format: 'single-row' | 'multi-row') => {
-    let templateData, columns;
-    if (format === 'single-row') {
-        templateData = [{
-            item_name: "Margherita Pizza",
-            item_name_th: "พิซซ่ามาการิต้า",
-            item_description: "Classic pizza with tomato, mozzarella, and basil.",
-            item_description_th: "พิซซ่าคลาสสิกกับมะเขือเทศ มอสซาเรลล่า และใบโหระพา",
-            section: "Pizza",
-            image_url: "https://placehold.co/600x400.png",
-            variations: JSON.stringify([{name: "Medium 10\"", price: 250}, {name: "Large 12\"", price: 350}]),
-            choice_groups: "Size,Extra Toppings",
-        }];
-        columns = ['item_name', 'item_name_th', 'item_description', 'item_description_th', 'section', 'image_url', 'variations', 'choice_groups'];
-    } else {
-        templateData = [{
-            item_name: "Margherita Pizza",
-            item_name_th: "พิซซ่ามาการิต้า",
-            item_description: "Classic pizza with tomato, mozzarella, and basil.",
-            item_description_th: "พิซซ่าคลาสสิกกับมะเขือเทศ มอสซาเรลล่า และใบโหระพา",
-            section: "Pizza",
-            image_url: "https://placehold.co/600x400.png",
-            variation_name: "Medium 10\"",
-            price: 250,
-            choice_groups: "Size,Extra Toppings",
-        }, {
-            item_name: "Margherita Pizza",
-            item_name_th: "", item_description: "", item_description_th: "", section: "", image_url: "",
-            variation_name: "Large 12\"",
-            price: 350,
-            choice_groups: "Size,Extra Toppings",
-        }];
-        columns = ['item_name', 'item_name_th', 'item_description', 'item_description_th', 'section', 'image_url', 'variation_name', 'price', 'choice_groups'];
-    }
-
-    const csvString = unparse(templateData, { columns });
-    const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `menu_import_template_${format}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
 
   return (
     <>
@@ -276,36 +240,28 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Import Menu from CSV</DialogTitle>
+          <DialogTitle>Import Menu from Google Sheets</DialogTitle>
           <DialogDescription>
-            Upload a CSV to create or update menu items. By default, items are matched by name and existing items will be overwritten.
+            Publish your "Items" tab in Google Sheets to the web as a CSV and paste the URL below. Remember to import Choice Groups first.
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
           <div className="space-y-2">
-              <label htmlFor="csv-upload" className="text-sm font-medium">CSV File</label>
-              <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileChange} />
+            <label htmlFor="csv-url" className="text-sm font-medium">Menu Items - Published CSV URL</label>
+            <div className="flex gap-2">
+                <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
+                <Button onClick={handleUrlFetch} disabled={isFetching || isPending}>
+                    {isFetching ? <Loader2 className="animate-spin"/> : 'Load Data'}
+                </Button>
+            </div>
           </div>
           <Separator />
             <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
                 <div className="flex flex-col space-y-1">
                     <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">Wipe and Replace</Label>
-                    <p className="text-sm text-yellow-800/80">Delete all current menu items and replace them with the uploaded file.</p>
+                    <p className="text-sm text-yellow-800/80">Delete all current menu items and replace them with the imported data.</p>
                 </div>
                 <Switch id="wipe-data-switch" checked={wipeData} onCheckedChange={handleWipeToggle} className="flex-shrink-0" aria-label="Wipe and replace all existing menu items"/>
-            </div>
-           <div className="space-y-2">
-                <p className="text-sm font-medium">Download a template:</p>
-                <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => downloadTemplate('multi-row')}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Variation per Row
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => downloadTemplate('single-row')}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Single Item per Row
-                    </Button>
-                </div>
             </div>
 
           {error && (
@@ -314,20 +270,20 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
                   <span>{error}</span>
               </div>
           )}
-          {file && !error && parsedData.length > 0 && (
+          {!error && (parsedData.length > 0 || (wipeData && url)) && (
               <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
                   <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
                   {wipeData ? (
-                    <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong> from the file.</span>
+                    <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong> from the URL.</span>
                   ) : (
-                    <span>Ready to import <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong>.</span>
+                    <span>URL processed successfully. Found <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong> to import.</span>
                   )}
               </div>
           )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
-          <Button onClick={handleImport} disabled={isPending || parsedData.length === 0 || !!error}>
+          <Button onClick={handleImport} disabled={isPending || isFetching || (parsedData.length === 0 && !wipeData) || !!error}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {wipeData ? 'Wipe & Import' : 'Import Menu'}
           </Button>

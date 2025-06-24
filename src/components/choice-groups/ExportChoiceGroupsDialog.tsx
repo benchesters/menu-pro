@@ -156,7 +156,7 @@ export function ExportChoiceGroupsDialog({ choiceGroups, restaurantName }: Expor
         </DialogHeader>
         <div className="py-4 space-y-4">
           <p className="text-sm text-muted-foreground">
-            Select the choice groups to include in your CSV file.
+            Download your choice groups as a CSV. You can then import this file into a Google Sheet tab named 'Choice Groups'.
           </p>
 
           <div className="relative">

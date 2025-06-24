@@ -231,7 +231,7 @@ export function ExportDialog({ sections, allChoiceGroups, restaurantName }: Expo
         </DialogHeader>
         <div className="py-4 space-y-4">
           <p className="text-sm text-muted-foreground">
-            Select the sections and export format for your CSV file.
+            Download your menu as a CSV. You can then import this file into a Google Sheet tab named 'Items'.
           </p>
 
           <div className="relative">
