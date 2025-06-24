@@ -220,6 +220,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                      <ImportDialog
                         restaurantId={restaurantId}
                         allSections={allSections.map(s => s.name)}
+                        menuImportUrl={restaurantData.menuImportUrl}
                     />
                     <ExportDialog sections={allSections} restaurantName={restaurantData.restaurant_name} allChoiceGroups={allChoiceGroups} />
                     <AddItemDialog 

@@ -1,14 +1,14 @@
 
 'use client';
 
-import { useState, useTransition, useRef } from 'react';
+import { useState, useTransition, useRef, useEffect } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Upload, Download, Loader2, FileCheck2, AlertCircle, Trash2, ExternalLink, ChevronsRight, Link, FileUp } from 'lucide-react';
+import { Upload, Download, Loader2, FileCheck2, AlertCircle, Trash2, ExternalLink, ChevronsRight, Link, FileUp, Save } from 'lucide-react';
 import { parse, unparse } from 'papaparse';
-import { importChoiceGroupsAction } from '@/lib/actions';
+import { importChoiceGroupsAction, saveImportUrlAction } from '@/lib/actions';
 import { useRouter } from 'next/navigation';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
@@ -30,6 +30,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface ImportChoiceGroupsDialogProps {
   restaurantId: number;
+  choiceGroupImportUrl?: string;
 }
 
 interface ChoiceGroupImportData {
@@ -46,11 +47,12 @@ interface ChoiceGroupImportData {
     }[];
 }
 
-export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDialogProps) {
+export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }: ImportChoiceGroupsDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [isFetching, setIsFetching] = useState(false);
-  const [url, setUrl] = useState('');
+  const [isSavingUrl, startSavingUrl] = useTransition();
+  const [url, setUrl] = useState(choiceGroupImportUrl || '');
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsedData, setParsedData] = useState<ChoiceGroupImportData[]>([]);
@@ -65,8 +67,14 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
   const [trashedConflicts, setTrashedConflicts] = useState<string[]>([]);
   const [groupsToOverwrite, setGroupsToOverwrite] = useState<string[]>([]);
 
+  useEffect(() => {
+    if (!isOpen) {
+        setUrl(choiceGroupImportUrl || '');
+    }
+  }, [choiceGroupImportUrl, isOpen]);
+
   const resetState = () => {
-    setUrl('');
+    // Keep URL state
     setFile(null);
     if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -82,11 +90,7 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
     if (!event.target.files?.[0]) return;
     const selectedFile = event.target.files[0];
     
-    // Reset state before processing new file
-    setParsedData([]);
-    setError(null);
-    setTrashedConflicts([]);
-    setGroupsToOverwrite([]);
+    resetState();
     setUrl('');
     setFile(selectedFile);
     setIsFetching(true);
@@ -111,13 +115,7 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
       return;
     }
 
-    // Reset previous parse results before fetching new data
-    setParsedData([]);
-    setError(null);
-    setTrashedConflicts([]);
-    setGroupsToOverwrite([]);
-    setFile(null);
-    if(fileInputRef.current) fileInputRef.current.value = '';
+    resetState();
     setIsFetching(true);
     
     try {
@@ -141,6 +139,17 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
     } finally {
         setIsFetching(false);
     }
+  };
+  
+  const handleSaveUrl = () => {
+    startSavingUrl(async () => {
+        const result = await saveImportUrlAction(restaurantId, 'choiceGroup', url);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error saving URL', description: result.error });
+        } else {
+            toast({ title: 'URL Saved', description: 'The choice group import URL has been saved.' });
+        }
+    });
   };
 
 
@@ -298,7 +307,10 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
                             <label htmlFor="csv-url" className="text-sm font-medium">Choice Groups - Published CSV URL</label>
                             <div className="flex gap-2">
                                 <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
-                                <Button onClick={handleUrlFetch} disabled={isFetching || isPending}>
+                                <Button onClick={handleSaveUrl} variant="outline" disabled={isSavingUrl || isFetching || isPending}>
+                                    {isSavingUrl ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4" />}
+                                </Button>
+                                <Button onClick={handleUrlFetch} disabled={isFetching || isPending || isSavingUrl}>
                                     {isFetching ? <Loader2 className="animate-spin"/> : 'Load Data'}
                                 </Button>
                             </div>

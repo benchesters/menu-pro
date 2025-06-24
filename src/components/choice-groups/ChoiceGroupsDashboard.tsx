@@ -349,7 +349,10 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     <p className="text-muted-foreground">{t('CHOICE_GROUPS_MANAGEMENT_DESC')}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                    <ImportChoiceGroupsDialog restaurantId={restaurantData.id} />
+                    <ImportChoiceGroupsDialog 
+                        restaurantId={restaurantData.id}
+                        choiceGroupImportUrl={restaurantData.choiceGroupImportUrl}
+                    />
                     <ExportChoiceGroupsDialog choiceGroups={choiceGroups} restaurantName={restaurantData.restaurant_name} />
                     <Button onClick={handleAddGroupClick} className="w-full wide:w-auto">
                         <Plus className="mr-2 h-4 w-4" />

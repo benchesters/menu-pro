@@ -1,16 +1,16 @@
 
 'use client';
 
-import { useState, useTransition, useRef } from 'react';
+import { useState, useTransition, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { parse } from 'papaparse';
-import { importMenuItemsAction } from '@/lib/actions';
+import { importMenuItemsAction, saveImportUrlAction } from '@/lib/actions';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link, FileUp } from 'lucide-react';
+import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link, FileUp, Save } from 'lucide-react';
 import { z } from 'zod';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
@@ -31,6 +31,7 @@ import { useTranslations } from '@/hooks/use-translations';
 interface ImportDialogProps {
   restaurantId: number;
   allSections: string[];
+  menuImportUrl?: string;
 }
 
 const MenuItemImportSchema = z.object({
@@ -50,11 +51,12 @@ type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 
 type DuplicateHandling = 'overwrite' | 'skip';
 
-export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
+export function ImportDialog({ restaurantId, allSections, menuImportUrl }: ImportDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [isFetching, setIsFetching] = useState(false);
-  const [url, setUrl] = useState('');
+  const [isSavingUrl, startSavingUrl] = useTransition();
+  const [url, setUrl] = useState(menuImportUrl || '');
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsedData, setParsedData] = useState<MenuItemImportData[]>([]);
@@ -67,8 +69,14 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   const router = useRouter();
   const { t } = useTranslations();
 
+  useEffect(() => {
+    if (!isOpen) {
+        setUrl(menuImportUrl || '');
+    }
+  }, [menuImportUrl, isOpen]);
+
   const resetState = () => {
-    setUrl('');
+    // Keep the URL
     setFile(null);
     if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -83,9 +91,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = event.target.files?.[0];
     if (selectedFile) {
-        setParsedData([]);
-        setError(null);
-        setCounts({ items: 0, variations: 0 });
+        resetState();
         setUrl('');
         setFile(selectedFile);
         setIsFetching(true);
@@ -105,11 +111,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   };
 
   const handleUrlFetch = async () => {
-    setParsedData([]);
-    setError(null);
-    setCounts({ items: 0, variations: 0 });
-    setFile(null);
-    if(fileInputRef.current) fileInputRef.current.value = '';
+    resetState();
 
     if (!url) {
       setError('Please enter a URL.');
@@ -118,6 +120,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
     setIsFetching(true);
     setError(null);
     try {
+      // Use a proxy to bypass CORS issues if necessary.
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error(`Could not fetch the URL. Status: ${response.status} ${response.statusText}`);
@@ -138,6 +141,17 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
     } finally {
         setIsFetching(false);
     }
+  };
+
+  const handleSaveUrl = () => {
+    startSavingUrl(async () => {
+        const result = await saveImportUrlAction(restaurantId, 'menu', url);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error saving URL', description: result.error });
+        } else {
+            toast({ title: 'URL Saved', description: 'The menu import URL has been saved.' });
+        }
+    });
   };
 
   const processParsedData = (data: any[]) => {
@@ -284,7 +298,8 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
         <DialogHeader>
           <DialogTitle>Import Menu</DialogTitle>
           <DialogDescription>
-            Import menu items from a CSV. Please ensure multiple choice groups are separated by a pipe character (|).
+            Import menu items by publishing a Google Sheet as a CSV or by uploading a CSV file. 
+            Choice groups must be separated by a pipe character (|).
             Example: <code className="bg-muted px-1 py-0.5 rounded text-xs">Sauces|Toppings|Extras</code>
           </DialogDescription>
         </DialogHeader>
@@ -299,8 +314,11 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
                     <label htmlFor="csv-url" className="text-sm font-medium">Menu Items - Published CSV URL</label>
                     <div className="flex gap-2">
                         <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
-                        <Button onClick={handleUrlFetch} disabled={isFetching || isPending}>
-                            {isFetching ? <Loader2 className="animate-spin"/> : 'Load Data'}
+                        <Button onClick={handleSaveUrl} variant="outline" disabled={isSavingUrl || isFetching || isPending}>
+                            {isSavingUrl ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4" />}
+                        </Button>
+                        <Button onClick={handleUrlFetch} disabled={isFetching || isPending || isSavingUrl}>
+                            {isFetching ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Load Data'}
                         </Button>
                     </div>
                 </div>

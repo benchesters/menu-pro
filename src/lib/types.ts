@@ -98,4 +98,6 @@ export interface Restaurant {
         menu_sections?: MenuSection[];
         toppings?: ToppingGroup[];
     };
+    menuImportUrl?: string;
+    choiceGroupImportUrl?: string;
 }

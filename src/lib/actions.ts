@@ -1031,7 +1031,6 @@ const MenuItemImportSchema = z.object({
 
 const normalizeName = (name: string) => {
     if (!name) return '';
-    // Replace non-breaking spaces and trim regular whitespace
     return name.replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 };
 
@@ -1509,5 +1508,39 @@ export async function saveTranslationsAction(updatedTranslations: Record<string,
     } catch (e) {
         console.error('Failed to save translations:', e);
         return { error: 'Failed to write to translations file.' };
+    }
+}
+
+export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' | 'choiceGroup', url: string) {
+    if (!restaurantId || !urlType || url === undefined) {
+        return { error: 'Invalid data provided.' };
+    }
+    
+    try {
+        if (url) new URL(url);
+    } catch (_) {
+        return { error: 'Invalid URL format.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const fieldToUpdate = urlType === 'menu' ? 'menuImportUrl' : 'choiceGroupImportUrl';
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: { [fieldToUpdate]: url } }
+        );
+
+        if (result.matchedCount === 0) {
+            return { error: 'Restaurant not found.' };
+        }
+
+        revalidatePath('/');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to save URL.' };
     }
 }
