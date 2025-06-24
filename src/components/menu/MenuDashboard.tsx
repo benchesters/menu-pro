@@ -47,7 +47,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const allChoiceGroups = restaurantData.menu.toppings || [];
 
     const [isPending, startTransition] = useTransition();
-    const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || '');
+    const [activeSectionName, setActiveSectionName] = useState(allSections.find(s => s.visible)?.name || allSections[0]?.name || 'View All');
     const [inputValue, setInputValue] = useState('');
     const [filterQuery, setFilterQuery] = useState('');
     const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
@@ -92,12 +92,15 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const isSearching = filterQuery.length > 0;
     
     const activeSection = useMemo(() => {
+      if (activeSectionName === 'View All') return null;
       return allSections.find(s => s.name === activeSectionName);
     }, [allSections, activeSectionName]);
 
     const itemsToDisplay = useMemo(() => {
-      return isSearching ? filteredItems : (activeSection?.products || []);
-    }, [isSearching, filteredItems, activeSection]);
+      if (isSearching) return filteredItems;
+      if (activeSectionName === 'View All') return allItems;
+      return activeSection?.products || [];
+    }, [isSearching, filteredItems, activeSectionName, allItems, activeSection]);
     
     const itemIdsToDisplay = useMemo(() => itemsToDisplay.map(item => item.id), [itemsToDisplay]);
     const areAllSelected = itemIdsToDisplay.length > 0 && itemIdsToDisplay.every(id => selectedItemIds.includes(id));
@@ -251,8 +254,8 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                     <h3 className="text-lg font-bold">{`${filteredItems.length} results for "${filterQuery}"`}</h3>
                                 ) : (
                                     <>
-                                        {(language === 'en' || language === 'both') && <h3 className="text-lg font-bold">{activeSectionName}</h3>}
-                                        {(language === 'th' || language === 'both') && <h3 className="text-lg font-bold">{activeSection?.name_th}</h3>}
+                                        {(language === 'en' || language === 'both') && <h3 className="text-lg font-bold">{activeSectionName === 'View All' ? t('ALL_ITEMS') : activeSectionName}</h3>}
+                                        {(language === 'th' || language === 'both') && <h3 className="text-lg font-bold">{activeSectionName === 'View All' ? tFor('th', 'ALL_ITEMS') : activeSection?.name_th}</h3>}
                                     </>
                                 )}
                             </div>

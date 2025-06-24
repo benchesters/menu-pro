@@ -32,6 +32,10 @@
     "en": "Adjustment Type",
     "th": "ประเภทการปรับ"
   },
+  "ALL_ITEMS": {
+    "en": "All Items",
+    "th": "รายการทั้งหมด"
+  },
   "ARE_YOU_SURE": {
     "en": "Are you sure?",
     "th": "คุณแน่ใจหรือไม่?"
@@ -371,6 +375,10 @@
   "VALUE_TYPE": {
     "en": "Value Type",
     "th": "ประเภทค่า"
+  },
+  "VIEW_ALL": {
+    "en": "View All",
+    "th": "ดูทั้งหมด"
   },
   "VISIBLE": {
     "en": "VISIBLE",

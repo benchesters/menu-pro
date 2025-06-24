@@ -1,6 +1,6 @@
 
 'use client';
-import { useState, useTransition, memo } from 'react';
+import { useState, useTransition, memo, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
@@ -29,6 +29,8 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
     const { t } = useTranslations();
+    
+    const totalItems = useMemo(() => sections.reduce((acc, s) => acc + s.products.length, 0), [sections]);
 
     const handleVisibilityChange = (sectionName: string, visible: boolean, reason?: string, notes?: string) => {
         const oldVisibility = !visible;
@@ -108,6 +110,18 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
                  </ul>
             ) : (
                 <ul className="space-y-1">
+                    <li key="view-all">
+                        <Button
+                            variant="ghost"
+                            className={cn('w-full justify-start pl-2 font-normal h-auto py-2', activeSectionName === 'View All' && !isSearching && 'bg-blue-100 text-primary hover:bg-blue-100')}
+                            onClick={() => onSectionSelect('View All')}
+                        >
+                            <div className="flex-1 text-left min-w-0">
+                                <div className='text-sm font-semibold'>{t('VIEW_ALL')}</div>
+                            </div>
+                            <span className="text-muted-foreground text-xs self-center">{totalItems}</span>
+                        </Button>
+                    </li>
                     {sections.map((section) => {
                         const isActive = activeSectionName === section.name && !isSearching;
                         return (
