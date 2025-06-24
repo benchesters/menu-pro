@@ -973,6 +973,23 @@ export async function importMenuItemsAction(
 
         const choiceGroupMap = new Map(Object.values(restaurant.menu.toppings || {}).map((g: any) => [g.name, g.id]));
 
+        // Validate that all referenced choice groups exist before proceeding
+        const allReferencedGroupNames = new Set<string>();
+        validatedData.data.forEach(item => {
+            (item.choice_groups || '').split(',').forEach(name => {
+                const trimmedName = name.trim();
+                if (trimmedName) allReferencedGroupNames.add(trimmedName);
+            });
+        });
+
+        const missingGroups = Array.from(allReferencedGroupNames).filter(name => !choiceGroupMap.has(name));
+
+        if (missingGroups.length > 0) {
+            return {
+                error: `The following choice groups were not found: ${missingGroups.join(', ')}. Please import them first or correct the names in your file.`
+            };
+        }
+
         let createdCount = 0;
         let updatedCount = 0;
         
