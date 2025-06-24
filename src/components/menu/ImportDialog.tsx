@@ -42,6 +42,7 @@ const MenuItemImportSchema = z.object({
     name: z.string().min(1),
     price: z.number().min(0),
   })).min(1),
+  choice_groups: z.string().optional(),
 });
 type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 
@@ -122,6 +123,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
             section: row.section,
             image_url: row.image_url || '',
             variations: variations.map((v: any) => ({ name: v.name, price: parseFloat(v.price) || 0 })),
+            choice_groups: row.choice_groups || '',
           };
         }).filter(Boolean) as MenuItemImportData[];
 
@@ -156,6 +158,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
             section: row.section,
             image_url: row.image_url || '',
             variations: [],
+            choice_groups: row.choice_groups || '',
           });
         }
 
@@ -223,9 +226,10 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
             item_description_th: "พิซซ่าคลาสสิกกับมะเขือเทศ มอสซาเรลล่า และใบโหระพา",
             section: "Pizza",
             image_url: "https://placehold.co/600x400.png",
-            variations: JSON.stringify([{name: "Medium 10\"", price: 250}, {name: "Large 12\"", price: 350}])
+            variations: JSON.stringify([{name: "Medium 10\"", price: 250}, {name: "Large 12\"", price: 350}]),
+            choice_groups: "Size,Extra Toppings",
         }];
-        columns = ['item_name', 'item_name_th', 'item_description', 'item_description_th', 'section', 'image_url', 'variations'];
+        columns = ['item_name', 'item_name_th', 'item_description', 'item_description_th', 'section', 'image_url', 'variations', 'choice_groups'];
     } else {
         templateData = [{
             item_name: "Margherita Pizza",
@@ -235,14 +239,16 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
             section: "Pizza",
             image_url: "https://placehold.co/600x400.png",
             variation_name: "Medium 10\"",
-            price: 250
+            price: 250,
+            choice_groups: "Size,Extra Toppings",
         }, {
             item_name: "Margherita Pizza",
             item_name_th: "", item_description: "", item_description_th: "", section: "", image_url: "",
             variation_name: "Large 12\"",
-            price: 350
+            price: 350,
+            choice_groups: "Size,Extra Toppings",
         }];
-        columns = ['item_name', 'item_name_th', 'item_description', 'item_description_th', 'section', 'image_url', 'variation_name', 'price'];
+        columns = ['item_name', 'item_name_th', 'item_description', 'item_description_th', 'section', 'image_url', 'variation_name', 'price', 'choice_groups'];
     }
 
     const csvString = unparse(templateData, { columns });

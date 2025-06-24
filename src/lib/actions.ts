@@ -950,6 +950,7 @@ const MenuItemImportSchema = z.object({
         name: z.string().min(1),
         price: z.number().min(0),
     })).min(1),
+    choice_groups: z.string().optional(),
 });
 
 export async function importMenuItemsAction(
@@ -967,8 +968,10 @@ export async function importMenuItemsAction(
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
         if (!restaurant) return { error: 'Restaurant not found.' };
+
+        const choiceGroupMap = new Map(Object.values(restaurant.menu.toppings || {}).map((g: any) => [g.name, g.id]));
 
         let createdCount = 0;
         let updatedCount = 0;
@@ -999,10 +1002,17 @@ export async function importMenuItemsAction(
                 }
             }
 
+            const topping_ids = (item.choice_groups || '')
+                .split(',')
+                .map(name => name.trim())
+                .filter(Boolean)
+                .map(name => choiceGroupMap.get(name))
+                .filter((id): id is number => id !== undefined);
+
             const newVariations = item.variations.map(v => ({
                 id: Math.floor(Math.random() * 1000000000), name: v.name, price: v.price,
                 price_before_discount: v.price, code: new ObjectId().toString(), remote_code: '',
-                container_price: 0, topping_ids: [], topping_properties: [],
+                container_price: 0, topping_ids, topping_properties: [],
                 unit_pricing: null, total_price: 0, dietary_attributes: {}
             }));
             

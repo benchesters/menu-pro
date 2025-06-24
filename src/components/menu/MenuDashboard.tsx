@@ -104,9 +104,9 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     
     const handleSelectAll = (checked: boolean) => {
         if (checked) {
-            setSelectedItemIds(itemIdsToDisplay);
+            setSelectedItemIds(prev => [...new Set([...prev, ...itemIdsToDisplay])]);
         } else {
-            setSelectedItemIds([]);
+            setSelectedItemIds(prev => prev.filter(id => !itemIdsToDisplay.includes(id)));
         }
     };
 
@@ -205,7 +205,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         restaurantId={restaurantId}
                         allSections={allSections.map(s => s.name)}
                     />
-                    <ExportDialog sections={allSections} restaurantName={restaurantData.restaurant_name} />
+                    <ExportDialog sections={allSections} restaurantName={restaurantData.restaurant_name} allChoiceGroups={allChoiceGroups} />
                     <AddItemDialog 
                         restaurantId={restaurantId} 
                         sections={allSections.map(s => ({id: s.id, name: s.name}))}

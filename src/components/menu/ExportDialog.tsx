@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogT
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { MenuCategory } from '@/lib/types';
+import { MenuCategory, ToppingGroup } from '@/lib/types';
 import { unparse } from 'papaparse';
 import { Download, Search, HelpCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -18,16 +18,21 @@ import { useTranslations } from '@/hooks/use-translations';
 
 interface ExportDialogProps {
   sections: MenuCategory[];
+  allChoiceGroups: ToppingGroup[];
   restaurantName: string;
 }
 
-export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
+export function ExportDialog({ sections, allChoiceGroups, restaurantName }: ExportDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSections, setSelectedSections] = useState<string[]>(() => sections.map(s => s.id));
   const [exportAsSingleRow, setExportAsSingleRow] = useState(false);
   const { toast } = useToast();
   const { t } = useTranslations();
+  
+  const choiceGroupMap = useMemo(() => {
+    return new Map(allChoiceGroups.map(group => [group.id, group.name]));
+  }, [allChoiceGroups]);
 
   useEffect(() => {
     if (isOpen) {
@@ -54,6 +59,10 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
   const handleExport = () => {
     let itemsToExport: any[] = [];
     let csvString = '';
+    
+    const getChoiceGroupNames = (toppingIds: number[]) => {
+        return (toppingIds || []).map(id => choiceGroupMap.get(id)).filter(Boolean).join(',');
+    }
 
     if (exportAsSingleRow) {
         sections.forEach(section => {
@@ -67,7 +76,8 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
                         'item_description_th': product.description_th,
                         'section': product.sectionId,
                         'image_url': product.imageUrl,
-                        'variations': JSON.stringify(product.variations.map(v => ({ name: v.name, price: v.price })))
+                        'variations': JSON.stringify(product.variations.map(v => ({ name: v.name, price: v.price }))),
+                        'choice_groups': getChoiceGroupNames(product.topping_ids),
                     });
                 });
             }
@@ -92,7 +102,8 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
                 'item_description_th',
                 'section',
                 'image_url',
-                'variations'
+                'variations',
+                'choice_groups'
             ]
         });
 
@@ -100,6 +111,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
         sections.forEach(section => {
           if (selectedSections.includes(section.id)) {
             section.products.forEach(product => {
+              const choiceGroupNames = getChoiceGroupNames(product.topping_ids);
               if (product.variations && product.variations.length > 0) {
                 product.variations.forEach(variation => {
                   itemsToExport.push({
@@ -113,6 +125,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
                     'variation_id': variation.id,
                     'variation_name': variation.name,
                     'price': variation.price,
+                    'choice_groups': choiceGroupNames,
                   });
                 });
               } else {
@@ -127,6 +140,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
                   'variation_id': '',
                   'variation_name': 'Regular',
                   'price': product.price,
+                  'choice_groups': choiceGroupNames,
                 });
               }
             });
@@ -154,7 +168,8 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
             'image_url',
             'variation_id',
             'variation_name',
-            'price'
+            'price',
+            'choice_groups'
           ]
         });
     }
