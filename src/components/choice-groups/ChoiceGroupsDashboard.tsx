@@ -563,13 +563,11 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 selectedCount={selectedGroupIds.length}
                 onDelete={() => setIsConfirmingDelete(true)}
                 onClear={() => setSelectedGroupIds([])}
-                noun="group"
             />
             <BulkActionToolbar
                 selectedCount={selectedOptionIds.length}
                 onDelete={() => setIsConfirmingOptionDelete(true)}
                 onClear={() => setSelectedOptionIds([])}
-                noun="option"
             />
              <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
                 <AlertDialogContent>

@@ -274,7 +274,6 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 onDelete={() => setIsConfirmingDelete(true)}
                 onClear={() => setSelectedItemIds([])}
                 onEditPrices={() => setIsPriceEditorOpen(true)}
-                noun="item"
             />
             <OpeningTimesEditorDialog 
                 isOpen={isHoursEditorOpen}
