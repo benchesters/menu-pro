@@ -1,4 +1,5 @@
 
+import { unstable_noStore as noStore } from 'next/cache';
 import clientPromise from './mongodb';
 import type { Restaurant, MenuCategory, MenuItem, Product, ProductVariation, ToppingGroup, MenuSection } from './types';
 
@@ -9,6 +10,7 @@ async function getRestaurantsCollection() {
 }
 
 export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
+  noStore();
   try {
     const restaurantsCollection = await getRestaurantsCollection();
     // Only fetch the two specified restaurants to prevent a slow query on a large database.
@@ -33,6 +35,7 @@ interface RestaurantDataOptions {
 }
 
 async function getRestaurantDataInternal(restaurantId: number, options: RestaurantDataOptions = {}): Promise<Restaurant | null> {
+  noStore();
   try {
     const restaurantsCollection = await getRestaurantsCollection();
     
