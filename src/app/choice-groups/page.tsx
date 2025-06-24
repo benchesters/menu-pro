@@ -1,4 +1,6 @@
 
+export const dynamic = 'force-dynamic';
+
 import { ChoiceGroupsDashboard } from '@/components/choice-groups/ChoiceGroupsDashboard';
 import { getRestaurantData } from '@/lib/data';
 
