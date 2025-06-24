@@ -100,4 +100,5 @@ export interface Restaurant {
     };
     menuImportUrl?: string;
     choiceGroupImportUrl?: string;
+    translationsImportUrl?: string;
 }

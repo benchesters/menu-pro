@@ -31,7 +31,10 @@ export function MasterDashboard({ initialView, restaurantData, deletedData }: Ma
       case 'choices':
         return <ChoiceGroupsDashboard restaurantData={restaurantData} />;
       case 'translations':
-        return <TranslationsDashboard initialTranslations={JSON.parse(JSON.stringify(translations))} />;
+        return <TranslationsDashboard 
+                  initialTranslations={JSON.parse(JSON.stringify(translations))}
+                  restaurantData={restaurantData}
+                />;
       case 'trash':
         return (
           <TrashDashboard

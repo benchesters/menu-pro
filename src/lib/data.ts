@@ -47,6 +47,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         schedules: 1,
         menuImportUrl: 1,
         choiceGroupImportUrl: 1,
+        translationsImportUrl: 1,
     };
     if (options.includeMenu || options.includeDeleted) {
         projection["menu.foods"] = 1;
@@ -235,6 +236,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       },
       menuImportUrl: restaurantDoc.menuImportUrl,
       choiceGroupImportUrl: restaurantDoc.choiceGroupImportUrl,
+      translationsImportUrl: restaurantDoc.translationsImportUrl,
     };
   } catch (error) {
     console.error(`Failed to fetch data for restaurant ${restaurantId}:`, error);

@@ -1031,7 +1031,7 @@ const MenuItemImportSchema = z.object({
 
 const normalizeName = (name: string) => {
     if (!name) return '';
-    return name.replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    return name.replace(/\s+/g, ' ').trim().toLowerCase();
 };
 
 
@@ -1511,7 +1511,7 @@ export async function saveTranslationsAction(updatedTranslations: Record<string,
     }
 }
 
-export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' | 'choiceGroup', url: string) {
+export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' | 'choiceGroup' | 'translation', url: string) {
     if (!restaurantId || !urlType || url === undefined) {
         return { error: 'Invalid data provided.' };
     }
@@ -1519,7 +1519,25 @@ export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' 
     const trimmedUrl = url.trim();
 
     if (!trimmedUrl) {
-      return { error: 'URL cannot be blank.' };
+        const fieldToUpdate = urlType === 'menu' 
+            ? 'menuImportUrl' 
+            : urlType === 'choiceGroup' 
+            ? 'choiceGroupImportUrl' 
+            : 'translationsImportUrl';
+
+        try {
+            const mongo = await clientPromise;
+            const db = mongo.db('Deegwa');
+            await db.collection('restaurants').updateOne(
+                { id: restaurantId },
+                { $set: { [fieldToUpdate]: '' } }
+            );
+            revalidatePath('/');
+            return { success: true };
+        } catch (e) {
+            console.error(e);
+            return { error: 'Failed to clear URL.' };
+        }
     }
     
     try {
@@ -1532,7 +1550,11 @@ export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' 
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
 
-        const fieldToUpdate = urlType === 'menu' ? 'menuImportUrl' : 'choiceGroupImportUrl';
+        const fieldToUpdate = urlType === 'menu' 
+            ? 'menuImportUrl' 
+            : urlType === 'choiceGroup' 
+            ? 'choiceGroupImportUrl' 
+            : 'translationsImportUrl';
 
         const result = await db.collection('restaurants').updateOne(
             { id: restaurantId },
@@ -1548,5 +1570,43 @@ export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' 
     } catch (e) {
         console.error(e);
         return { error: 'Failed to save URL.' };
+    }
+}
+
+const TranslationImportRowSchema = z.object({
+    key: z.string().min(1),
+    en: z.string(),
+    th: z.string(),
+});
+
+export async function importTranslationsAction(data: z.infer<typeof TranslationImportRowSchema>[]) {
+    const validatedData = z.array(TranslationImportRowSchema).safeParse(data);
+    if (!validatedData.success) {
+        return { error: 'Invalid data format passed to server action.' };
+    }
+
+    const newTranslations: Record<string, { en: string; th: string }> = {};
+    for (const row of validatedData.data) {
+        newTranslations[row.key] = {
+            en: row.en,
+            th: row.th,
+        };
+    }
+
+    try {
+        const filePath = path.join(process.cwd(), 'src/lib/translations.json');
+        
+        const sortedTranslations: Record<string, any> = {};
+        Object.keys(newTranslations).sort().forEach(key => {
+            sortedTranslations[key] = newTranslations[key];
+        });
+        
+        await fs.writeFile(filePath, JSON.stringify(sortedTranslations, null, 2), 'utf-8');
+        
+        revalidatePath('/', 'layout');
+        return { success: true, count: validatedData.data.length };
+    } catch (e) {
+        console.error('Failed to import translations:', e);
+        return { error: 'Failed to write to translations file during import.' };
     }
 }

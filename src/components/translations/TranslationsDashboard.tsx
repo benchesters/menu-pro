@@ -10,12 +10,16 @@ import { saveTranslationsAction } from '@/lib/actions';
 import { Loader2, Search } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { TranslationKey, TranslationDict } from '@/lib/i18n';
+import type { Restaurant } from '@/lib/types';
+import { ImportTranslationsDialog } from './ImportTranslationsDialog';
+import { ExportTranslationsDialog } from './ExportTranslationsDialog';
 
 interface TranslationsDashboardProps {
   initialTranslations: TranslationDict;
+  restaurantData: Restaurant;
 }
 
-export function TranslationsDashboard({ initialTranslations }: TranslationsDashboardProps) {
+export function TranslationsDashboard({ initialTranslations, restaurantData }: TranslationsDashboardProps) {
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const [translations, setTranslations] = useState(initialTranslations);
@@ -61,6 +65,11 @@ export function TranslationsDashboard({ initialTranslations }: TranslationsDashb
               <p className="text-muted-foreground">Edit English and Thai translations for the application UI.</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
+              <ImportTranslationsDialog 
+                restaurantId={restaurantData.id}
+                translationsImportUrl={restaurantData.translationsImportUrl}
+              />
+              <ExportTranslationsDialog translations={initialTranslations} />
               <Button onClick={handleSaveChanges} disabled={isPending}>
                   {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Save Changes
