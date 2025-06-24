@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
         hostname: 'placehold.co',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'http',
+        hostname: '217.15.163.68',
+        port: '',
+        pathname: '/**',
       }
     ],
   },

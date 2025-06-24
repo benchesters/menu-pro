@@ -96,10 +96,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             const allToppingIds = variations.flatMap(v => v.topping_ids || []);
             const uniqueToppingIds = [...new Set(allToppingIds)];
 
-            let finalImageUrl = item.food_image_url || 'https://placehold.co/100x100.png';
-            if (finalImageUrl && (finalImageUrl.includes('images.deliveryhero.io') || finalImageUrl.includes('placehold.co'))) {
-                finalImageUrl = `/images/${restaurantDoc.id}/foods/${item.id}.jpg`;
-            }
+            const finalImageUrl = `http://217.15.163.68/images/${restaurantDoc.id}/foods/${item.id}.jpg`;
 
             const menuItem: MenuItem = {
               id: String(item.id),
