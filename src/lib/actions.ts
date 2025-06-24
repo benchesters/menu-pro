@@ -49,34 +49,6 @@ async function saveImageFromDataUri(restaurantId: number, itemId: string, dataUr
     return `/images/${restaurantId}/foods/${imageName}`;
 }
 
-async function saveImageFromUrl(restaurantId: number, itemId: string, url: string): Promise<string | null> {
-    try {
-        const response = await fetch(url, { headers: { 'User-Agent': 'MenuPro-Importer/1.0' }});
-        if (!response.ok) {
-            console.warn(`Failed to fetch image for ${itemId} from ${url}: ${response.statusText}`);
-            return null;
-        }
-
-        const imageDir = path.join(process.cwd(), 'public', 'images', String(restaurantId), 'foods');
-        await fs.mkdir(imageDir, { recursive: true });
-
-        const contentType = response.headers.get('content-type');
-        const extension = contentType?.split('/')[1]?.split('+')[0] || 'jpg';
-        const imageName = `${itemId}.${extension}`;
-        const imagePath = path.join(imageDir, imageName);
-        const imageBuffer = Buffer.from(await response.arrayBuffer());
-
-        await findAndDeleteExistingImage(imageDir, itemId);
-        await fs.writeFile(imagePath, imageBuffer);
-
-        return `/images/${restaurantId}/foods/${imageName}`;
-    } catch (e) {
-        console.warn(`Could not download image for item ${itemId} from ${url}:`, e);
-        return null;
-    }
-}
-
-
 const VariationSchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1, 'Variation name cannot be empty.'),
@@ -1036,7 +1008,7 @@ const MenuItemImportSchema = z.object({
 
 const normalizeName = (name: string) => {
     if (!name) return '';
-    return name.replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    return name.replace(/\s+/g, ' ').trim().toLowerCase();
 };
 
 export async function importMenuItemsAction(
@@ -1091,8 +1063,6 @@ export async function importMenuItemsAction(
 
             if (finalImageUrl.startsWith('data:image')) {
                 finalImageUrl = await saveImageFromDataUri(restaurantId, String(itemId), finalImageUrl) || '';
-            } else if (finalImageUrl.startsWith('http')) {
-                finalImageUrl = await saveImageFromUrl(restaurantId, String(itemId), finalImageUrl) || '';
             }
             
             const topping_ids = (item.choice_groups || '')
@@ -1131,14 +1101,14 @@ export async function importMenuItemsAction(
             finalFoodList = foodsFromCsv;
             createdCount = foodsFromCsv.length;
         } else {
-            const newFoodMap = new Map(foodsFromCsv.map(f => [f.food_name, f]));
-            const existingFoods = restaurant.menu.foods || [];
+            const newFoodMap = new Map(foodsFromCsv.map(f => [normalizeName(f.food_name), f]));
+            const existingFoods = (restaurant.menu.foods || []).filter(food => !food.deletedAt && food.food_name);
             
             finalFoodList = existingFoods.map(existingFood => {
-                if (newFoodMap.has(existingFood.food_name)) {
+                if (newFoodMap.has(normalizeName(existingFood.food_name))) {
                     updatedCount++;
-                    const updatedFoodData = newFoodMap.get(existingFood.food_name)!;
-                    newFoodMap.delete(existingFood.food_name);
+                    const updatedFoodData = newFoodMap.get(normalizeName(existingFood.food_name))!;
+                    newFoodMap.delete(normalizeName(existingFood.food_name));
                     return { ...existingFood, ...updatedFoodData, id: existingFood.id };
                 }
                 return existingFood;
@@ -1515,6 +1485,3 @@ export async function saveTranslationsAction(updatedTranslations: Record<string,
         return { error: 'Failed to write to translations file.' };
     }
 }
-
-
-
