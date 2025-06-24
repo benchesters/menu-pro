@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import type { MenuItem, MenuCategory, ToppingGroup } from '@/lib/types';
 import { GripVertical, Edit, Trash2, Loader2 } from 'lucide-react';
-import { useState, useTransition, useMemo } from 'react';
+import { useState, useTransition, useMemo, useEffect } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
@@ -49,6 +49,11 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
     const [isUpdatingImage, startImageUpdateTransition] = useTransition();
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
+    const [isMounted, setIsMounted] = useState(false);
+
+    useEffect(() => {
+        setIsMounted(true);
+    }, []);
 
     const {
       attributes,
@@ -57,7 +62,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
       transform,
       transition,
       isDragging,
-    } = useSortable({ id: item.id });
+    } = useSortable({ id: item.id, disabled: !isMounted });
 
     const style = {
         transform: CSS.Transform.toString(transform),
