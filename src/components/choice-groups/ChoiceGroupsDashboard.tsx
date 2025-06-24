@@ -41,6 +41,7 @@ import { ImportChoiceGroupsDialog } from './ImportChoiceGroupsDialog';
 import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
 import { BulkActionToolbar } from '../menu/BulkActionToolbar';
+import { BulkOptionPriceEditorDialog } from './BulkOptionPriceEditorDialog';
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -64,6 +65,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const [selectedOptionIds, setSelectedOptionIds] = useState<number[]>([]);
     const [lastSelectedOptionId, setLastSelectedOptionId] = useState<number | null>(null);
     const [isConfirmingOptionDelete, setIsConfirmingOptionDelete] = useState(false);
+    const [isPriceEditorOpen, setIsPriceEditorOpen] = useState(false);
     
     useEffect(() => {
         if (selectedGroup) {
@@ -568,6 +570,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 selectedCount={selectedOptionIds.length}
                 onDelete={() => setIsConfirmingOptionDelete(true)}
                 onClear={() => setSelectedOptionIds([])}
+                onEditPrices={() => setIsPriceEditorOpen(true)}
             />
              <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
                 <AlertDialogContent>
@@ -611,6 +614,13 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            {selectedGroup && <BulkOptionPriceEditorDialog
+                isOpen={isPriceEditorOpen}
+                onOpenChange={setIsPriceEditorOpen}
+                restaurantId={restaurantData.id}
+                groupId={selectedGroup.id}
+                selectedOptionIds={selectedOptionIds}
+            />}
         </div>
     )
 }
