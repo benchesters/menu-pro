@@ -72,11 +72,19 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             : allFoods.filter((food: any) => food && !food.deletedAt);
 
         const foodItemsBySection = new Map<string, MenuItem[]>();
+        const processedIds = new Set<string>();
 
         for (const item of foodsToProcess) {
             if (!item || !item.section || item.id == null) {
               continue; 
             }
+            
+            const itemIdStr = String(item.id);
+            if (processedIds.has(itemIdStr)) {
+                continue; // Skip duplicate ID
+            }
+            processedIds.add(itemIdStr);
+            
             const sectionName = item.section;
             
             const variations: ProductVariation[] = (item.variations || [])
