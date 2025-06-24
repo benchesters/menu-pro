@@ -235,6 +235,15 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                             </div>
                         </div>
                         <div className="mt-4 flex justify-between items-center">
+                            <div className="flex items-center space-x-2">
+                                <Checkbox 
+                                    id="select-all-items"
+                                    checked={areAllSelected}
+                                    onCheckedChange={handleSelectAll}
+                                    disabled={itemIdsToDisplay.length === 0}
+                                />
+                                <Label htmlFor="select-all-items" className="text-sm font-medium">Select All</Label>
+                            </div>
                             <div>
                                 {isSearching ? (
                                     <h3 className="font-semibold">{`${filteredItems.length} results for "${filterQuery}"`}</h3>
@@ -244,15 +253,6 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                         {(language === 'th' || language === 'both') && <h3 className="font-semibold">{activeSection?.name_th}</h3>}
                                     </>
                                 )}
-                            </div>
-                            <div className="flex items-center space-x-2">
-                                <Checkbox 
-                                    id="select-all-items"
-                                    checked={areAllSelected}
-                                    onCheckedChange={handleSelectAll}
-                                    disabled={itemIdsToDisplay.length === 0}
-                                />
-                                <Label htmlFor="select-all-items" className="text-sm">Select All</Label>
                             </div>
                         </div>
                     </div>
