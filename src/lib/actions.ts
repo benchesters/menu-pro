@@ -1056,7 +1056,7 @@ export async function importMenuItemsAction(
 
         const allReferencedGroupNames = new Set<string>();
         validatedData.data.forEach(item => {
-            (item.choice_groups || '').split(',').forEach(name => {
+            (item.choice_groups || '').split('|').forEach(name => {
                 const trimmedName = name.trim();
                 if (trimmedName) allReferencedGroupNames.add(trimmedName);
             });
@@ -1086,7 +1086,7 @@ export async function importMenuItemsAction(
             }
             
             const topping_ids = (item.choice_groups || '')
-                .split(',')
+                .split('|')
                 .map(name => name.trim())
                 .filter(Boolean)
                 .map(name => choiceGroupMap.get(name))

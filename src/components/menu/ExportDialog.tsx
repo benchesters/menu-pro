@@ -61,7 +61,7 @@ export function ExportDialog({ sections, allChoiceGroups, restaurantName }: Expo
     let csvString = '';
     
     const getChoiceGroupNames = (toppingIds: number[]) => {
-        return (toppingIds || []).map(id => choiceGroupMap.get(id)).filter(Boolean).join(',');
+        return (toppingIds || []).map(id => choiceGroupMap.get(id)).filter(Boolean).join('|');
     }
 
     if (exportAsSingleRow) {
