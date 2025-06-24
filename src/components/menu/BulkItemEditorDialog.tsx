@@ -134,43 +134,40 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
                     <TableRow>
                     <TableHead>Name (EN)</TableHead>
                     <TableHead>Name (TH)</TableHead>
-                    <TableHead className="w-[200px]">Price</TableHead>
+                    <TableHead className="w-[150px] text-right">Price</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {editedItems.map(item => (
                     <TableRow key={item.id}>
-                        <TableCell className="align-top font-medium">
+                        <TableCell>
                            <Input
                                 value={item.name}
                                 onChange={(e) => handleItemChange(item.id, 'name', e.target.value)}
                             />
                         </TableCell>
-                        <TableCell className="align-top">
+                        <TableCell>
                            <Input
                                 value={item.name_th}
                                 onChange={(e) => handleItemChange(item.id, 'name_th', e.target.value)}
                             />
                         </TableCell>
-                        <TableCell>
-                            <div className="space-y-2">
-                                {item.variations.map(variation => (
-                                    <div key={variation.id} className="flex items-center gap-2">
-                                        {item.variations.length > 1 && (
-                                            <span className="text-muted-foreground text-sm flex-1 truncate">{variation.name}</span>
-                                        )}
-                                        <div className="relative w-32">
-                                            <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>
-                                            <Input
-                                                type="number"
-                                                value={variation.price}
-                                                onChange={(e) => handlePriceChange(item.id, variation.id, e.target.value)}
-                                                className="pl-7 text-right"
-                                            />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                        <TableCell className="text-right">
+                           {item.variations.length === 1 ? (
+                                <div className="relative w-32 inline-block">
+                                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>
+                                    <Input
+                                        type="number"
+                                        value={item.variations[0].price}
+                                        onChange={(e) => handlePriceChange(item.id, item.variations[0].id, e.target.value)}
+                                        className="pl-7 text-right"
+                                    />
+                                </div>
+                            ) : (
+                                <div className="text-muted-foreground text-sm px-2 py-1.5" title="Use the 'Edit Prices' bulk action for items with multiple variations.">
+                                    Multiple Prices
+                                </div>
+                            )}
                         </TableCell>
                     </TableRow>
                     ))}
