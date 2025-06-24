@@ -37,7 +37,7 @@ interface MenuItemCardProps {
   language: Language;
   allChoiceGroups: ToppingGroup[];
   isSelected: boolean;
-  onSelectionChange: (itemId: string, isSelected: boolean) => void;
+  onSelectionChange: (itemId: string, options: { shiftKey: boolean }) => void;
 }
 
 export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange }: MenuItemCardProps) {
@@ -184,7 +184,10 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                 </button>
                 <Checkbox
                     checked={isSelected}
-                    onCheckedChange={(checked) => onSelectionChange(item.id, !!checked)}
+                    onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+                        onSelectionChange(item.id, { shiftKey: e.shiftKey });
+                    }}
+                    onCheckedChange={() => {}}
                     aria-label={`Select ${item.name}`}
                 />
             </div>

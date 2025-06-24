@@ -47,6 +47,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [filterQuery, setFilterQuery] = useState('');
     const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
     const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+    const [lastSelectedItemId, setLastSelectedItemId] = useState<string | null>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
@@ -67,6 +68,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setInputValue(e.target.value);
         setSelectedItemIds([]);
+        setLastSelectedItemId(null);
         startTransition(() => {
             setFilterQuery(e.target.value);
         });
@@ -76,6 +78,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
         setInputValue('');
         setFilterQuery('');
         setSelectedItemIds([]);
+        setLastSelectedItemId(null);
     }
 
     const isSearching = filterQuery.length > 0;
@@ -99,14 +102,37 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
         }
     };
 
-    const handleSelectionChange = (itemId: string, selected: boolean) => {
-        setSelectedItemIds(prev => {
-            if (selected) {
-                return [...prev, itemId];
-            } else {
-                return prev.filter(id => id !== itemId);
+    const handleSelectionChange = (itemId: string, options: { shiftKey: boolean }) => {
+        const { shiftKey } = options;
+
+        if (shiftKey && lastSelectedItemId) {
+            const currentItemIndex = itemsToDisplay.findIndex(item => item.id === itemId);
+            const lastItemIndex = itemsToDisplay.findIndex(item => item.id === lastSelectedItemId);
+            
+            if (currentItemIndex > -1 && lastItemIndex > -1) {
+                const start = Math.min(currentItemIndex, lastItemIndex);
+                const end = Math.max(currentItemIndex, lastItemIndex);
+                const rangeIds = itemsToDisplay.slice(start, end + 1).map(item => item.id);
+                
+                setSelectedItemIds(prev => {
+                    const newSelection = new Set(prev);
+                    rangeIds.forEach(id => newSelection.add(id));
+                    return Array.from(newSelection);
+                });
+                return;
             }
+        }
+
+        setSelectedItemIds(prev => {
+            const newSelection = new Set(prev);
+            if (newSelection.has(itemId)) {
+                newSelection.delete(itemId);
+            } else {
+                newSelection.add(itemId);
+            }
+            return Array.from(newSelection);
         });
+        setLastSelectedItemId(itemId);
     };
 
     const handleBulkDelete = () => {
@@ -136,6 +162,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const handleSectionSelect = (sectionName: string) => {
         clearSearch();
         setActiveSectionName(sectionName);
+        setLastSelectedItemId(null);
     };
     
     return (

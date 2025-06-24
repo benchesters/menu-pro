@@ -29,7 +29,7 @@ interface MenuListProps {
   language: Language;
   allChoiceGroups: ToppingGroup[];
   selectedItemIds: string[];
-  onSelectionChange: (itemId: string, selected: boolean) => void;
+  onSelectionChange: (itemId: string, options: { shiftKey: boolean }) => void;
 }
 
 export const MenuList = memo(({ items, restaurantId, sections, language, allChoiceGroups, selectedItemIds, onSelectionChange }: MenuListProps) => {
