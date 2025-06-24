@@ -14,6 +14,7 @@ import { useUndo } from '@/hooks/use-undo';
 import { bulkMoveItemsAction, bulkRestoreItemsSectionAction } from '@/lib/actions';
 import { Loader2 } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
+import { useTranslations } from '@/hooks/use-translations';
 
 const MoveItemsSchema = z.object({
   sectionId: z.string().min(1, "Please select a destination section."),
@@ -32,6 +33,7 @@ export function BulkMoveDialog({ isOpen, onOpenChange, restaurantId, selectedIte
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const { setUndoAction } = useUndo();
+  const { t } = useTranslations();
 
   const form = useForm<MoveItemsFormValues>({
     resolver: zodResolver(MoveItemsSchema),
@@ -69,9 +71,9 @@ export function BulkMoveDialog({ isOpen, onOpenChange, restaurantId, selectedIte
     }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Move Items to Section</DialogTitle>
+          <DialogTitle>{t('BULK_MOVE_ITEMS_TITLE')}</DialogTitle>
           <DialogDescription>
-            Move the {selectedItemIds.length} selected items to a new menu section.
+            {t('BULK_MOVE_ITEMS_DESC', { count: selectedItemIds.length })}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -81,7 +83,7 @@ export function BulkMoveDialog({ isOpen, onOpenChange, restaurantId, selectedIte
               name="sectionId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Destination Section</FormLabel>
+                  <FormLabel>{t('DESTINATION_SECTION')}</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                         <SelectTrigger>
@@ -101,10 +103,10 @@ export function BulkMoveDialog({ isOpen, onOpenChange, restaurantId, selectedIte
           </form>
         </Form>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('CANCEL')}</Button>
           <Button type="submit" form="move-items-form" disabled={isPending}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Move Items
+            {t('MOVE_ITEMS')}
           </Button>
         </DialogFooter>
       </DialogContent>

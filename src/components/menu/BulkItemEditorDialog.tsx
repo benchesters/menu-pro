@@ -12,6 +12,7 @@ import { Loader2 } from 'lucide-react';
 import { MenuItem, ProductVariation } from '@/lib/types';
 import _isEqual from 'lodash/isEqual';
 import { Input } from '@/components/ui/input';
+import { useTranslations } from '@/hooks/use-translations';
 
 interface BulkItemEditorDialogProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
   const { toast } = useToast();
   const { setUndoAction } = useUndo();
   const [editedItems, setEditedItems] = useState<EditableMenuItemForDialog[]>([]);
+  const { t } = useTranslations();
 
   useEffect(() => {
     if (isOpen) {
@@ -138,9 +140,9 @@ export function BulkItemEditorDialog({ isOpen, onOpenChange, items, restaurantId
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Bulk Edit Items</DialogTitle>
+          <DialogTitle>{t('BULK_EDIT_ITEMS_TITLE')}</DialogTitle>
           <DialogDescription>
-            Quickly edit details for the {items.length} selected items. Changes will be saved for all items at once.
+            {t('BULK_EDIT_ITEMS_DESC', { count: items.length })}
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] overflow-y-auto">
