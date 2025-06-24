@@ -8,11 +8,18 @@ import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Plus, Edit, Search, Trash2 } from 'lucide-react';
+import { Plus, Edit, Search, Trash2, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { EditableField } from '@/components/menu/EditableField';
-import { updateChoiceGroupAction, updateChoiceGroupOptionAction, deleteChoiceGroupAction, restoreChoiceGroupAction } from '@/lib/actions';
+import { 
+    updateChoiceGroupAction, 
+    updateChoiceGroupOptionAction, 
+    deleteChoiceGroupAction, 
+    restoreChoiceGroupAction,
+    bulkDeleteChoiceGroupsAction,
+    bulkRestoreChoiceGroupsAction
+} from '@/lib/actions';
 import { ChoiceGroupEditorDrawer } from './ChoiceGroupEditorDrawer';
 import {
   AlertDialog,
@@ -27,6 +34,9 @@ import {
 } from "@/components/ui/alert-dialog"
 import { ExportChoiceGroupsDialog } from './ExportChoiceGroupsDialog';
 import { ImportChoiceGroupsDialog } from './ImportChoiceGroupsDialog';
+import { Checkbox } from '../ui/checkbox';
+import { Label } from '../ui/label';
+import { BulkActionToolbar } from '../menu/BulkActionToolbar';
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -39,9 +49,13 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const [searchQuery, setSearchQuery] = useState('');
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [groupToEdit, setGroupToEdit] = useState<ToppingGroup | null>(null);
-    const [, startTransition] = useTransition();
+    const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
+
+    const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
+    const [lastSelectedGroupId, setLastSelectedGroupId] = useState<number | null>(null);
+    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
     const filteredChoiceGroups = useMemo(() => {
         if (!searchQuery) {
@@ -63,7 +77,55 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         }
     }, [filteredChoiceGroups, selectedGroup]);
 
+    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setSearchQuery(e.target.value);
+        setLastSelectedGroupId(null);
+    };
 
+    const filteredGroupIds = useMemo(() => filteredChoiceGroups.map(g => g.id), [filteredChoiceGroups]);
+    const areAllFilteredSelected = filteredGroupIds.length > 0 && filteredGroupIds.every(id => selectedGroupIds.includes(id));
+
+    const handleSelectAll = (checked: boolean) => {
+        if (checked) {
+            setSelectedGroupIds(prev => [...new Set([...prev, ...filteredGroupIds])]);
+        } else {
+            setSelectedGroupIds(prev => prev.filter(id => !filteredGroupIds.includes(id)));
+        }
+    };
+
+    const handleSelectionChange = (groupId: number, options: { shiftKey: boolean }) => {
+        const { shiftKey } = options;
+
+        if (shiftKey && lastSelectedGroupId) {
+            const currentItemIndex = filteredChoiceGroups.findIndex(g => g.id === groupId);
+            const lastItemIndex = filteredChoiceGroups.findIndex(g => g.id === lastSelectedGroupId);
+            
+            if (currentItemIndex > -1 && lastItemIndex > -1) {
+                const start = Math.min(currentItemIndex, lastItemIndex);
+                const end = Math.max(currentItemIndex, lastItemIndex);
+                const rangeIds = filteredChoiceGroups.slice(start, end + 1).map(g => g.id);
+                
+                setSelectedGroupIds(prev => {
+                    const newSelection = new Set(prev);
+                    rangeIds.forEach(id => newSelection.add(id));
+                    return Array.from(newSelection);
+                });
+                return;
+            }
+        }
+
+        setSelectedGroupIds(prev => {
+            const newSelection = new Set(prev);
+            if (newSelection.has(groupId)) {
+                newSelection.delete(groupId);
+            } else {
+                newSelection.add(groupId);
+            }
+            return Array.from(newSelection);
+        });
+        setLastSelectedGroupId(groupId);
+    };
+    
     const handleGroupSave = (field: keyof Omit<ToppingGroup, 'options' | 'id'>, value: string | number) => {
         if (!selectedGroup) return;
         
@@ -103,7 +165,6 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                     const nextGroup = choiceGroups.find(g => g.id !== groupToDelete.id);
                     setSelectedGroup(nextGroup || null);
                 }
-                router.refresh();
                 setUndoAction({
                     description: `Deleted group "${groupToDelete.name}"`,
                     execute: async () => {
@@ -111,7 +172,34 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                         router.refresh();
                     }
                 });
+                router.refresh();
             }
+        });
+    };
+    
+    const handleBulkDelete = () => {
+        startTransition(async () => {
+            const groupsToDelete = [...selectedGroupIds];
+            const result = await bulkDeleteChoiceGroupsAction(restaurantData.id, groupsToDelete);
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            } else {
+                toast({ title: 'Groups moved to trash', description: `${result.count} groups have been deleted.` });
+                setUndoAction({
+                    description: `Deleted ${groupsToDelete.length} groups.`,
+                    execute: async () => {
+                        await bulkRestoreChoiceGroupsAction(restaurantData.id, groupsToDelete);
+                        router.refresh();
+                    }
+                });
+                if (selectedGroup && selectedGroupIds.includes(selectedGroup.id)) {
+                    const nextGroup = choiceGroups.find(g => !groupsToDelete.includes(g.id));
+                    setSelectedGroup(nextGroup || null);
+                }
+            }
+            setSelectedGroupIds([]);
+            setIsConfirmingDelete(false);
+            router.refresh();
         });
     };
 
@@ -146,57 +234,79 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             
             <div className="grid grid-cols-1 wide:grid-cols-[300px_1fr] gap-6">
                 <aside>
-                    <div className="border rounded-lg bg-white p-4 h-full">
+                    <div className="border rounded-lg bg-white p-4 h-full flex flex-col">
                         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Groups</h3>
                         <div className="relative mb-4">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="Search groups..."
                                 value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
+                                onChange={handleSearchChange}
                                 className="pl-8"
                             />
                         </div>
-                        <ul className="space-y-1">
+                        <div className="flex items-center space-x-2 border-b pb-2 mb-2">
+                            <Checkbox
+                                id="select-all-groups"
+                                checked={areAllFilteredSelected}
+                                onCheckedChange={handleSelectAll}
+                                disabled={filteredGroupIds.length === 0}
+                            />
+                            <Label htmlFor="select-all-groups" className="text-sm font-medium">Select All</Label>
+                        </div>
+                        <ul className="space-y-1 overflow-y-auto flex-1">
                             {filteredChoiceGroups.map(group => (
                                 <li 
                                     key={group.id} 
                                     className={cn(
-                                        "p-2 rounded-md hover:bg-muted font-medium text-sm flex items-center justify-between group/item",
+                                        "rounded-md hover:bg-muted font-medium text-sm flex items-center justify-between group/item",
                                         selectedGroup?.id === group.id && 'bg-blue-100 hover:bg-blue-100'
                                     )}
                                 >
-                                    <div
-                                        className="flex-1 cursor-pointer"
-                                        onClick={() => setSelectedGroup(group)}
-                                    >
-                                        <div className={cn(selectedGroup?.id === group.id && 'text-primary')}>
-                                            <span>{group.name}</span>
-                                            <span className="block text-muted-foreground font-normal">{group.name_th}</span>
+                                    <div className="flex items-center gap-3 p-2 flex-1 min-w-0">
+                                        <Checkbox
+                                            checked={selectedGroupIds.includes(group.id)}
+                                            onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+                                                e.stopPropagation();
+                                                handleSelectionChange(group.id, { shiftKey: e.shiftKey });
+                                            }}
+                                            onCheckedChange={() => {}}
+                                            aria-label={`Select group ${group.name}`}
+                                        />
+                                        <div
+                                            className="flex-1 cursor-pointer min-w-0"
+                                            onClick={() => setSelectedGroup(group)}
+                                        >
+                                            <div className={cn(selectedGroup?.id === group.id && 'text-primary')}>
+                                                <span className="truncate block">{group.name}</span>
+                                                <span className="block text-muted-foreground font-normal truncate">{group.name_th}</span>
+                                            </div>
                                         </div>
                                     </div>
-                                    <span className="text-xs text-muted-foreground mr-2">({group.options.length})</span>
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover/item:opacity-100 focus:opacity-100">
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    This will move the choice group "{group.name}" to the trash. You can restore it later.
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                <AlertDialogAction onClick={() => handleDeleteGroup(group)} className={buttonVariants({ variant: 'destructive' })}>
-                                                    Delete
-                                                </AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
+                                    <div className="flex items-center pr-2">
+                                        <span className="text-xs text-muted-foreground mr-2">({group.options.length})</span>
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover/item:opacity-100 focus:opacity-100">
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This will move the choice group "{group.name}" to the trash. You can restore it later.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDeleteGroup(group)} className={buttonVariants({ variant: 'destructive' })}>
+                                                        Delete
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
                                 </li>
                             ))}
                             {filteredChoiceGroups.length === 0 && (
@@ -295,6 +405,32 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 group={groupToEdit}
                 restaurantId={restaurantData.id}
             />
+            <BulkActionToolbar
+                selectedCount={selectedGroupIds.length}
+                onDelete={() => setIsConfirmingDelete(true)}
+                onClear={() => setSelectedGroupIds([])}
+            />
+             <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will move {selectedGroupIds.length} choice group{selectedGroupIds.length > 1 ? 's' : ''} to the trash. You can restore them later.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={handleBulkDelete} 
+                            disabled={isPending} 
+                            className={buttonVariants({ variant: 'destructive' })}
+                        >
+                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Move to Trash
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

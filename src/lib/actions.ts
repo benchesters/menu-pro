@@ -661,6 +661,63 @@ export async function permanentlyDeleteChoiceGroupAction(restaurantId: number, g
     }
 }
 
+export async function bulkDeleteChoiceGroupsAction(restaurantId: number, groupIds: number[]) {
+    if (!restaurantId || !groupIds || groupIds.length === 0) {
+        return { error: 'Invalid IDs provided.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const updatePayload: { [key: string]: any } = {};
+        const now = new Date().toISOString();
+        for (const groupId of groupIds) {
+            updatePayload[`menu.toppings.${groupId}.deletedAt`] = now;
+        }
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: updatePayload }
+        );
+
+        revalidatePath('/choice-groups');
+        revalidatePath('/trash');
+        return { success: true, count: groupIds.length };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk delete choice groups.' };
+    }
+}
+
+export async function bulkRestoreChoiceGroupsAction(restaurantId: number, groupIds: number[]) {
+    if (!restaurantId || !groupIds || groupIds.length === 0) {
+        return { error: 'Invalid IDs provided for restore.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const unsetPayload: { [key: string]: string } = {};
+        for (const groupId of groupIds) {
+            unsetPayload[`menu.toppings.${groupId}.deletedAt`] = "";
+        }
+
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $unset: unsetPayload }
+        );
+        
+        revalidatePath('/choice-groups');
+        revalidatePath('/trash');
+        return { success: true, count: groupIds.length };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk restore choice groups.' };
+    }
+}
+
 export async function getRestaurantListAction() {
     const restaurants = await getRestaurants();
     return JSON.parse(JSON.stringify(restaurants));
