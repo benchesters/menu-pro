@@ -1,6 +1,4 @@
 
-export const dynamic = 'force-dynamic';
-
 import { MenuDashboard } from '@/components/menu/MenuDashboard';
 import { getRestaurantData } from '@/lib/data';
 

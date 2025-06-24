@@ -1,6 +1,4 @@
 
-export const dynamic = 'force-dynamic';
-
 import { TranslationsDashboard } from '@/components/translations/TranslationsDashboard';
 import { translations } from '@/lib/i18n';
 

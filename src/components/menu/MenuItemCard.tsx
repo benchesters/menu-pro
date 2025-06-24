@@ -39,11 +39,9 @@ interface MenuItemCardProps {
   allChoiceGroups: ToppingGroup[];
   isSelected: boolean;
   onSelectionChange: (itemId: string, options: { shiftKey: boolean }) => void;
-  isViewingAll?: boolean;
-  sectionName?: string;
 }
 
-export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange, isViewingAll, sectionName }: MenuItemCardProps) {
+export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange }: MenuItemCardProps) {
     const router = useRouter();
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -184,9 +182,6 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
         ? `฿${minPrice.toFixed(2)}` 
         : `฿${minPrice.toFixed(2)} - ฿${maxPrice.toFixed(2)}`;
 
-    const showSectionBadge = isViewingAll && sectionName;
-    const hasBadges = (assignedGroups.length > 0 || showSectionBadge);
-
   return (
     <>
         <div 
@@ -267,13 +262,8 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                             textClassName="text-sm text-muted-foreground line-clamp-2"
                         />
                     )}
-                    {hasBadges && (
+                    {assignedGroups.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 pt-2">
-                            {showSectionBadge && (
-                                <Badge variant="outline" className="font-normal border-blue-200 bg-blue-100 text-blue-800">
-                                    {sectionName}
-                                </Badge>
-                            )}
                             {assignedGroups.map(group => (
                                 <Badge key={group.id} variant="outline" className="bg-green-100 border-green-200 text-green-800 font-normal">
                                     {group.name}

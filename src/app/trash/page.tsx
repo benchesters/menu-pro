@@ -1,6 +1,4 @@
 
-export const dynamic = 'force-dynamic';
-
 import { TrashDashboard } from '@/components/trash/TrashDashboard';
 import { getDeletedData } from '@/lib/data';
 
