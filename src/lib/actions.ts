@@ -1052,7 +1052,11 @@ export async function importMenuItemsAction(
         const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
         if (!restaurant) return { error: 'Restaurant not found.' };
 
-        const choiceGroupMap = new Map(Object.values(restaurant.menu.toppings || {}).map((g: any) => [g.name, g.id]));
+        const choiceGroupMap = new Map(
+            Object.values(restaurant.menu.toppings || {})
+                .filter((g:any) => g.name)
+                .map((g: any) => [g.name.trim(), g.id])
+        );
 
         const allReferencedGroupNames = new Set<string>();
         validatedData.data.forEach(item => {
