@@ -55,7 +55,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
                         'item_name_th': product.name_th,
                         'item_description': product.description,
                         'item_description_th': product.description_th,
-                        'category': product.category,
+                        'section': product.sectionId,
                         'image_url': product.imageUrl,
                         'variations': JSON.stringify(product.variations.map(v => ({ name: v.name, price: v.price })))
                     });
@@ -80,7 +80,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
                 'item_name_th',
                 'item_description',
                 'item_description_th',
-                'category',
+                'section',
                 'image_url',
                 'variations'
             ]
@@ -98,7 +98,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
                     'item_name_th': product.name_th,
                     'item_description': product.description,
                     'item_description_th': product.description_th,
-                    'category': product.category,
+                    'section': product.sectionId,
                     'image_url': product.imageUrl,
                     'variation_id': variation.id,
                     'variation_name': variation.name,
@@ -112,7 +112,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
                   'item_name_th': product.name_th,
                   'item_description': product.description,
                   'item_description_th': product.description_th,
-                  'category': product.category,
+                  'section': product.sectionId,
                   'image_url': product.imageUrl,
                   'variation_id': '',
                   'variation_name': 'Regular',
@@ -140,7 +140,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
             'item_name_th',
             'item_description',
             'item_description_th',
-            'category',
+            'section',
             'image_url',
             'variation_id',
             'variation_name',
