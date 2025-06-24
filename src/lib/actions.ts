@@ -1034,6 +1034,8 @@ const MenuItemImportSchema = z.object({
     choice_groups: z.string().optional(),
 });
 
+const normalizeName = (name: string) => name.trim().toLowerCase();
+
 export async function importMenuItemsAction(
     restaurantId: number,
     data: z.infer<typeof MenuItemImportSchema>[],
@@ -1052,25 +1054,26 @@ export async function importMenuItemsAction(
         const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
         if (!restaurant) return { error: 'Restaurant not found.' };
 
-        const choiceGroupMap = new Map(
-            Object.values(restaurant.menu.toppings || {})
-                .filter((g:any) => g.name)
-                .map((g: any) => [g.name.trim(), g.id])
-        );
+        const choiceGroupMap = new Map<string, number>();
+        Object.values(restaurant.menu.toppings || {}).forEach((g: any) => {
+            if (g && g.name) {
+                choiceGroupMap.set(normalizeName(g.name), g.id);
+            }
+        });
 
-        const allReferencedGroupNames = new Set<string>();
+        const missingGroups = new Set<string>();
         validatedData.data.forEach(item => {
-            (item.choice_groups || '').split('|').forEach(name => {
-                const trimmedName = name.trim();
-                if (trimmedName) allReferencedGroupNames.add(trimmedName);
+            (item.choice_groups || '').split('|').forEach(rawName => {
+                const name = rawName.trim();
+                if (name && !choiceGroupMap.has(normalizeName(name))) {
+                    missingGroups.add(name);
+                }
             });
         });
 
-        const missingGroups = Array.from(allReferencedGroupNames).filter(name => !choiceGroupMap.has(name));
-
-        if (missingGroups.length > 0) {
+        if (missingGroups.size > 0) {
             return {
-                error: `The following choice groups were not found: ${missingGroups.join(', ')}. Please import them first or correct the names in your file.`
+                error: `The following choice groups were not found: ${Array.from(missingGroups).join(', ')}. Please import them first or correct the names in your file.`
             };
         }
 
@@ -1093,7 +1096,7 @@ export async function importMenuItemsAction(
                 .split('|')
                 .map(name => name.trim())
                 .filter(Boolean)
-                .map(name => choiceGroupMap.get(name))
+                .map(name => choiceGroupMap.get(normalizeName(name)))
                 .filter((id): id is number => id !== undefined);
 
             const newVariations = item.variations.map(v => ({
