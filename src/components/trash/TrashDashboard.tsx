@@ -28,6 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useTranslations } from '@/hooks/use-translations';
 
 interface TrashDashboardProps {
   restaurantId: number;
@@ -41,6 +42,7 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
   const [isPermanentlyDeleting, startPermanentDeleteTransition] = useTransition();
   const [itemToDelete, setItemToDelete] = useState<MenuItem | ToppingGroup | null>(null);
   const { toast } = useToast();
+  const { t } = useTranslations();
 
   const handleRestoreItem = (item: MenuItem) => {
     startTransition(async () => {
@@ -89,8 +91,8 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
     return (
         <div>
             <div className="mb-4">
-                <h1 className="text-2xl font-bold">Trash</h1>
-                <p className="text-muted-foreground">Restore deleted dishes and choice groups here.</p>
+                <h1 className="text-2xl font-bold">{t('TRASH_TITLE')}</h1>
+                <p className="text-muted-foreground">{t('TRASH_DESC')}</p>
             </div>
             <Card>
                 <CardHeader>
@@ -109,19 +111,19 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
   return (
     <>
       <div className="mb-4">
-        <h1 className="text-2xl font-bold">Trash</h1>
-        <p className="text-muted-foreground">Restore or permanently delete items here.</p>
+        <h1 className="text-2xl font-bold">{t('TRASH_TITLE')}</h1>
+        <p className="text-muted-foreground">{t('TRASH_DESC')}</p>
       </div>
 
       <Tabs defaultValue="dishes">
         <TabsList className="grid w-full grid-cols-2 wide:w-[400px]">
           <TabsTrigger value="dishes">
             <Utensils className="mr-2 h-4 w-4" />
-            Dishes ({deletedDishes?.length ?? 0})
+            {t('DISHES')} ({deletedDishes?.length ?? 0})
           </TabsTrigger>
           <TabsTrigger value="groups">
             <Trash className="mr-2 h-4 w-4" />
-            Choice Groups ({deletedChoiceGroups?.length ?? 0})
+            {t('CHOICE_GROUPS')} ({deletedChoiceGroups?.length ?? 0})
           </TabsTrigger>
         </TabsList>
         <TabsContent value="dishes">
@@ -130,10 +132,10 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Dish Name</TableHead>
-                    <TableHead>Section</TableHead>
-                    <TableHead>Deleted</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t('DISH_NAME')}</TableHead>
+                    <TableHead>{t('SECTION')}</TableHead>
+                    <TableHead>{t('DELETED')}</TableHead>
+                    <TableHead className="text-right">{t('ACTIONS')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -153,11 +155,11 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                         <TableCell className="text-right space-x-2">
                           <Button size="sm" onClick={() => handleRestoreItem(item)} disabled={isPending || isPermanentlyDeleting}>
                             <RefreshCcw className="mr-2 h-4 w-4" />
-                            Restore
+                            {t('RESTORE')}
                           </Button>
                            <Button size="sm" variant="destructive" onClick={() => setItemToDelete(item)} disabled={isPending || isPermanentlyDeleting}>
                             <Trash className="mr-2 h-4 w-4" />
-                            Delete
+                            {t('DELETE')}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -180,10 +182,10 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Group Name</TableHead>
-                    <TableHead>Options</TableHead>
-                    <TableHead>Deleted</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t('GROUP_NAME_EN')}</TableHead>
+                    <TableHead>{t('OPTIONS')}</TableHead>
+                    <TableHead>{t('DELETED')}</TableHead>
+                    <TableHead className="text-right">{t('ACTIONS')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -203,11 +205,11 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                         <TableCell className="text-right space-x-2">
                           <Button size="sm" onClick={() => handleRestoreGroup(group)} disabled={isPending || isPermanentlyDeleting}>
                              <RefreshCcw className="mr-2 h-4 w-4" />
-                            Restore
+                            {t('RESTORE')}
                           </Button>
                           <Button size="sm" variant="destructive" onClick={() => setItemToDelete(group)} disabled={isPending || isPermanentlyDeleting}>
                             <Trash className="mr-2 h-4 w-4" />
-                            Delete
+                            {t('DELETE')}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -236,7 +238,7 @@ export function TrashDashboard({ restaurantId, deletedDishes, deletedChoiceGroup
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{t('CANCEL')}</AlertDialogCancel>
                 <AlertDialogAction
                     className={buttonVariants({ variant: 'destructive' })}
                     onClick={handlePermanentDelete}

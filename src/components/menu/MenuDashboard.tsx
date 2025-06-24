@@ -33,6 +33,7 @@ import { bulkDeleteItemsAction, bulkRestoreItemsAction } from '@/lib/actions';
 import { BulkPriceEditorDialog } from './BulkPriceEditorDialog';
 import { BulkItemEditorDialog } from './BulkItemEditorDialog';
 import { BulkMoveDialog } from './BulkMoveDialog';
+import { useTranslations } from '@/hooks/use-translations';
 
 interface MenuDashboardProps {
     restaurantData: Restaurant;
@@ -40,6 +41,7 @@ interface MenuDashboardProps {
 
 export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const { language } = useLanguage();
+    const { t, tFor } = useTranslations();
     const restaurantId = restaurantData.id;
     const allSections = restaurantData.menu.menu_categories || [];
     const allChoiceGroups = restaurantData.menu.toppings || [];
@@ -181,7 +183,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 <div className="relative w-full wide:flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input 
-                        placeholder="Search menu items..." 
+                        placeholder={t('SEARCH_ITEMS_PLACEHOLDER')}
                         className="pl-9 h-12 pr-9"
                         value={inputValue}
                         onChange={handleSearchChange}
@@ -231,7 +233,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                             <div>
                                 {(language === 'en' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name}</h2>}
                                 {(language === 'th' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name_th}</h2>}
-                                <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold" onClick={() => setIsHoursEditorOpen(true)}>EDIT HOURS</Button></p>
+                                <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold" onClick={() => setIsHoursEditorOpen(true)}>{t('EDIT_HOURS')}</Button></p>
                             </div>
                         </div>
                         <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
@@ -242,7 +244,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                     onCheckedChange={handleSelectAll}
                                     disabled={itemIdsToDisplay.length === 0}
                                 />
-                                <Label htmlFor="select-all-items" className="text-sm font-medium">Select All</Label>
+                                <Label htmlFor="select-all-items" className="text-sm font-medium">{t('SELECT_ALL')}</Label>
                             </div>
                             <div className="text-center">
                                 {isSearching ? (
@@ -295,20 +297,20 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
             <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogTitle>{t('ARE_YOU_SURE')}</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will move {selectedItemIds.length} item{selectedItemIds.length > 1 ? 's' : ''} to the trash. You can restore them later.
+                            {t('CONFIRM_BULK_DELETE_ITEMS_DESC', { count: selectedItemIds.length })}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>{t('CANCEL')}</AlertDialogCancel>
                         <AlertDialogAction 
                             onClick={handleBulkDelete} 
                             disabled={isPending} 
                             className={buttonVariants({ variant: 'destructive' })}
                         >
                             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Move to Trash
+                            {t('MOVE_TO_TRASH')}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

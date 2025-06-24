@@ -43,6 +43,7 @@ import { Label } from '../ui/label';
 import { BulkActionToolbar } from '../menu/BulkActionToolbar';
 import { BulkOptionPriceEditorDialog } from './BulkOptionPriceEditorDialog';
 import { BulkOptionEditorDialog } from './BulkOptionEditorDialog';
+import { useTranslations } from '@/hooks/use-translations';
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -50,6 +51,7 @@ interface ChoiceGroupsDashboardProps {
 
 export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardProps) {
     const router = useRouter();
+    const { t, language } = useTranslations();
     const choiceGroups = restaurantData.menu.toppings || [];
     const [selectedGroupId, setSelectedGroupId] = useState<number | null>(choiceGroups[0]?.id || null);
     
@@ -343,15 +345,15 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         <div>
             <div className="flex flex-col wide:flex-row wide:items-center wide:justify-between gap-4 mb-4">
                 <div className="flex-1">
-                    <h1 className="text-2xl font-bold">Choice Groups Management</h1>
-                    <p className="text-muted-foreground">Manage your topping and choice groups here.</p>
+                    <h1 className="text-2xl font-bold">{t('CHOICE_GROUPS_MANAGEMENT')}</h1>
+                    <p className="text-muted-foreground">{t('CHOICE_GROUPS_MANAGEMENT_DESC')}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                     <ImportChoiceGroupsDialog restaurantId={restaurantData.id} />
                     <ExportChoiceGroupsDialog choiceGroups={choiceGroups} restaurantName={restaurantData.restaurant_name} />
                     <Button onClick={handleAddGroupClick} className="w-full wide:w-auto">
                         <Plus className="mr-2 h-4 w-4" />
-                        Add Group
+                        {t('ADD_GROUP')}
                     </Button>
                 </div>
             </div>
@@ -359,11 +361,11 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             <div className="grid grid-cols-1 wide:grid-cols-[300px_1fr] gap-6">
                 <aside>
                     <div className="border rounded-lg bg-white p-4 h-full flex flex-col">
-                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Groups</h3>
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">{t('GROUPS')}</h3>
                         <div className="relative mb-4">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
-                                placeholder="Search groups..."
+                                placeholder={t('SEARCH_GROUPS_PLACEHOLDER')}
                                 value={searchQuery}
                                 onChange={handleSearchChange}
                                 className="pl-8"
@@ -376,7 +378,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                 onCheckedChange={handleSelectAllGroups}
                                 disabled={filteredGroupIds.length === 0}
                             />
-                            <Label htmlFor="select-all-groups" className="text-sm font-medium">Select All</Label>
+                            <Label htmlFor="select-all-groups" className="text-sm font-medium">{t('SELECT_ALL')}</Label>
                         </div>
                         <ul className="space-y-1 overflow-y-auto flex-1">
                             {filteredChoiceGroups.map(group => (
@@ -417,15 +419,15 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             </AlertDialogTrigger>
                                             <AlertDialogContent>
                                                 <AlertDialogHeader>
-                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogTitle>{t('ARE_YOU_SURE')}</AlertDialogTitle>
                                                     <AlertDialogDescription>
-                                                        This will move the choice group "{group.name}" to the trash. You can restore it later.
+                                                      {t('CONFIRM_DELETE_GROUP_DESC', { name: group.name })}
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
-                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogCancel>{t('CANCEL')}</AlertDialogCancel>
                                                     <AlertDialogAction onClick={() => handleDeleteGroup(group)} className={buttonVariants({ variant: 'destructive' })}>
-                                                        Delete
+                                                        {t('DELETE')}
                                                     </AlertDialogAction>
                                                 </AlertDialogFooter>
                                             </AlertDialogContent>
@@ -435,7 +437,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                             ))}
                             {filteredChoiceGroups.length === 0 && (
                                 <li className="text-center text-sm text-muted-foreground py-4">
-                                    No groups found.
+                                    {t('NO_GROUPS_FOUND')}
                                 </li>
                             )}
                         </ul>
@@ -462,7 +464,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                     </div>
                                     <Button variant="outline" onClick={handleEditGroupClick} className="w-full wide:w-auto">
                                         <Edit className="mr-2 h-4 w-4" />
-                                        Edit Group
+                                        {t('EDIT_GROUP')}
                                     </Button>
                                 </div>
                                 <div className="text-sm text-muted-foreground pt-4 flex items-center gap-4">
@@ -477,7 +479,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                 </div>
                             </CardHeader>
                             <CardContent>
-                                <h4 className="font-semibold mb-2">Options</h4>
+                                <h4 className="font-semibold mb-2">{t('OPTIONS')}</h4>
                                 <div className="border rounded-lg overflow-x-auto">
                                     <Table>
                                         <TableHeader>
@@ -491,10 +493,10 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                                         aria-label="Select all options"
                                                     />
                                                 </TableHead>
-                                                <TableHead>Name (EN)</TableHead>
-                                                <TableHead>Name (TH)</TableHead>
-                                                <TableHead className="text-right">Price</TableHead>
-                                                <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+                                                <TableHead>{t('NAME_EN')}</TableHead>
+                                                <TableHead>{t('NAME_TH')}</TableHead>
+                                                <TableHead className="text-right">{t('PRICE')}</TableHead>
+                                                <TableHead className="w-12"><span className="sr-only">{t('ACTIONS')}</span></TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -533,15 +535,15 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                                             </AlertDialogTrigger>
                                                             <AlertDialogContent>
                                                                 <AlertDialogHeader>
-                                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                                    <AlertDialogTitle>{t('ARE_YOU_SURE')}</AlertDialogTitle>
                                                                     <AlertDialogDescription>
                                                                         This will delete the option "{option.name}". This action can be undone.
                                                                     </AlertDialogDescription>
                                                                 </AlertDialogHeader>
                                                                 <AlertDialogFooter>
-                                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                    <AlertDialogCancel>{t('CANCEL')}</AlertDialogCancel>
                                                                     <AlertDialogAction onClick={() => handleDeleteOption(option.id, option.name)} disabled={isPending} className={buttonVariants({ variant: 'destructive' })}>
-                                                                        Delete
+                                                                        {t('DELETE')}
                                                                     </AlertDialogAction>
                                                                 </AlertDialogFooter>
                                                             </AlertDialogContent>
@@ -595,20 +597,20 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
              <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogTitle>{t('ARE_YOU_SURE')}</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will move {selectedGroupIds.length} choice group{selectedGroupIds.length > 1 ? 's' : ''} to the trash. You can restore them later.
+                           {t('CONFIRM_BULK_DELETE_GROUPS_DESC', { count: selectedGroupIds.length })}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>{t('CANCEL')}</AlertDialogCancel>
                         <AlertDialogAction 
                             onClick={handleBulkDelete} 
                             disabled={isPending} 
                             className={buttonVariants({ variant: 'destructive' })}
                         >
                             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Move to Trash
+                            {t('MOVE_TO_TRASH')}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -616,20 +618,20 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             <AlertDialog open={isConfirmingOptionDelete} onOpenChange={setIsConfirmingOptionDelete}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogTitle>{t('ARE_YOU_SURE')}</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will delete {selectedOptionIds.length} option{selectedOptionIds.length > 1 ? 's' : ''}. This action is undoable.
+                            {t('CONFIRM_BULK_DELETE_OPTIONS_DESC', { count: selectedOptionIds.length })}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>{t('CANCEL')}</AlertDialogCancel>
                         <AlertDialogAction 
                             onClick={handleBulkDeleteOptions} 
                             disabled={isPending} 
                             className={buttonVariants({ variant: 'destructive' })}
                         >
                             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Delete
+                            {t('DELETE')}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

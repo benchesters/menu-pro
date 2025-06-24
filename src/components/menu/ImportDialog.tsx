@@ -24,6 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useTranslations } from '@/hooks/use-translations';
 
 interface ImportDialogProps {
   restaurantId: number;
@@ -56,6 +57,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
+  const { t } = useTranslations();
 
   const resetState = () => {
     setFile(null);
@@ -263,7 +265,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
       <DialogTrigger asChild>
         <Button className="bg-green-600 hover:bg-green-700 text-white h-12 w-full sm:w-auto">
             <Upload className="mr-2 h-4 w-4" />
-            Import CSV
+            {t('IMPORT_CSV')}
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -290,10 +292,12 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
                 <p className="text-sm font-medium">Download a template:</p>
                 <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => downloadTemplate('multi-row')}>
-                        <Download className="mr-2 h-4 w-4" /> Variation per Row
+                        <Download className="mr-2 h-4 w-4" />
+                        Variation per Row
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => downloadTemplate('single-row')}>
-                        <Download className="mr-2 h-4 w-4" /> Single Item per Row
+                        <Download className="mr-2 h-4 w-4" />
+                        Single Item per Row
                     </Button>
                 </div>
             </div>
@@ -316,7 +320,7 @@ export function ImportDialog({ restaurantId, allSections }: ImportDialogProps) {
           )}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
           <Button onClick={handleImport} disabled={isPending || parsedData.length === 0 || !!error}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {wipeData ? 'Wipe & Import' : 'Import Menu'}

@@ -12,6 +12,7 @@ import { unparse } from 'papaparse';
 import { Download, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { useTranslations } from '@/hooks/use-translations';
 
 interface ExportChoiceGroupsDialogProps {
   choiceGroups: ToppingGroup[];
@@ -23,6 +24,7 @@ export function ExportChoiceGroupsDialog({ choiceGroups, restaurantName }: Expor
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroups, setSelectedGroups] = useState<number[]>(() => choiceGroups.map(g => g.id));
   const { toast } = useToast();
+  const { t } = useTranslations();
 
   const filteredGroups = useMemo(() => {
     if (!searchQuery) {
@@ -145,7 +147,7 @@ export function ExportChoiceGroupsDialog({ choiceGroups, restaurantName }: Expor
       <DialogTrigger asChild>
         <Button variant="outline">
           <Download className="mr-2 h-4 w-4" />
-          Export Groups
+          {t('EXPORT_GROUPS')}
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -207,7 +209,7 @@ export function ExportChoiceGroupsDialog({ choiceGroups, restaurantName }: Expor
           </ScrollArea>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
           <Button onClick={handleExport} disabled={selectedGroups.length === 0}>
             Export ({totalRowsToExport} rows)
           </Button>

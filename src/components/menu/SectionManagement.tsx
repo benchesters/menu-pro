@@ -11,6 +11,7 @@ import { updateSectionVisibilityAction } from '@/lib/actions';
 import { cn } from '@/lib/utils';
 import { HideSectionDialog } from './HideSectionDialog';
 import type { Language } from '@/hooks/use-language';
+import { useTranslations } from '@/hooks/use-translations';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
@@ -27,6 +28,7 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
+    const { t } = useTranslations();
 
     const handleVisibilityChange = (sectionName: string, visible: boolean, reason?: string, notes?: string) => {
         const oldVisibility = !visible;
@@ -62,7 +64,7 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
         <div className={cn("border rounded-lg bg-white p-4 h-full transition-opacity", isSearching && "opacity-50 pointer-events-none")}>
             <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    {mode === 'list' ? 'Sections' : 'Manage Visibility'}
+                    {mode === 'list' ? t('SECTIONS') : t('MANAGE_VISIBILITY')}
                 </h3>
                  <div className="flex items-center gap-1">
                     <Button variant={mode === 'visibility' ? 'secondary' : 'ghost'} size="icon" className="h-7 w-7" onClick={() => setMode(prev => prev === 'list' ? 'visibility' : 'list')}>
@@ -90,7 +92,7 @@ export const SectionManagement = memo(({ sections, activeSectionName, onSectionS
                                 <div className='flex items-center gap-2'>
                                     <div className="flex flex-col items-end">
                                         <span className={cn("text-xs font-bold", section.visible ? 'text-green-600' : 'text-red-600')}>
-                                            {section.visible ? 'VISIBLE' : 'HIDDEN'}
+                                            {section.visible ? t('VISIBLE') : t('HIDDEN')}
                                         </span>
                                     </div>
                                     <Switch

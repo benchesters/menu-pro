@@ -8,6 +8,7 @@ import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
 import { useMemo } from 'react';
+import { useTranslations } from '@/hooks/use-translations';
 
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
@@ -19,6 +20,7 @@ export function Header({ restaurants }: HeaderProps) {
     const searchParams = useSearchParams();
     const currentRestaurantId = searchParams.get('restaurant_id') || '99999';
     const { language, setLanguage } = useLanguage();
+    const { t } = useTranslations();
 
     const handleRestaurantChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -35,10 +37,10 @@ export function Header({ restaurants }: HeaderProps) {
     }
 
     const currentPage = useMemo(() => {
-        if (pathname.startsWith('/choice-groups')) return {value: '/choice-groups', label: 'Choice Groups'};
-        if (pathname.startsWith('/trash')) return {value: '/trash', label: 'Trash'};
-        return { value: '/', label: 'Menu Management'};
-    }, [pathname]);
+        if (pathname.startsWith('/choice-groups')) return {value: '/choice-groups', label: t('CHOICE_GROUPS')};
+        if (pathname.startsWith('/trash')) return {value: '/trash', label: t('TRASH')};
+        return { value: '/', label: t('MENU_MANAGEMENT')};
+    }, [pathname, t]);
 
   return (
     <header className="sticky top-0 z-10 flex h-20 items-center gap-4 border-b bg-background px-4 wide:px-6">
@@ -53,16 +55,16 @@ export function Header({ restaurants }: HeaderProps) {
                     <SelectValue placeholder="Select an area" />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem value="/">Menu Management</SelectItem>
-                    <SelectItem value="/choice-groups">Choice Groups</SelectItem>
-                    <SelectItem value="/trash">Trash</SelectItem>
+                    <SelectItem value="/">{t('MENU_MANAGEMENT')}</SelectItem>
+                    <SelectItem value="/choice-groups">{t('CHOICE_GROUPS')}</SelectItem>
+                    <SelectItem value="/trash">{t('TRASH')}</SelectItem>
                 </SelectContent>
             </Select>
         </div>
       
         <div className="flex items-center gap-4 ml-auto">
             <div className="hidden wide:flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Restaurant</span>
+                <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>
                 <Select value={currentRestaurantId} onValueChange={handleRestaurantChange}>
                 <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Select restaurant" />

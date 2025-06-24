@@ -12,6 +12,7 @@ import { Loader2 } from 'lucide-react';
 import { ToppingOption } from '@/lib/types';
 import _isEqual from 'lodash/isEqual';
 import { Input } from '@/components/ui/input';
+import { useTranslations } from '@/hooks/use-translations';
 
 interface BulkOptionEditorDialogProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
   const { toast } = useToast();
   const { setUndoAction } = useUndo();
   const [editedOptions, setEditedOptions] = useState<EditableOptionForDialog[]>([]);
+  const { t } = useTranslations();
 
   useEffect(() => {
     if (isOpen) {
@@ -69,7 +71,7 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
       });
       
       if (changedOptionsData.length === 0) {
-        toast({ description: 'No changes to save.' });
+        toast({ description: t('NO_CHANGES_TO_SAVE') });
         onOpenChange(false);
         return;
       }
@@ -107,18 +109,18 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Bulk Edit Options</DialogTitle>
+          <DialogTitle>{t('BULK_EDIT_OPTIONS_TITLE')}</DialogTitle>
           <DialogDescription>
-            Quickly edit details for the {options.length} selected options. Changes will be saved for all items at once.
+            {t('BULK_EDIT_OPTIONS_DESC', { count: options.length })}
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] overflow-y-auto">
             <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>Name (EN)</TableHead>
-                    <TableHead>Name (TH)</TableHead>
-                    <TableHead className="text-right w-[150px]">Price</TableHead>
+                    <TableHead>{t('NAME_EN')}</TableHead>
+                    <TableHead>{t('NAME_TH')}</TableHead>
+                    <TableHead className="text-right w-[150px]">{t('PRICE')}</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -141,7 +143,8 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
                          <div className="relative">
                             <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>
                             <Input
-                                type="number"
+                                type="text"
+                                inputMode="decimal"
                                 value={option.price}
                                 onChange={(e) => handleOptionChange(option.id, 'price', e.target.value)}
                                 className="pl-7 text-right"
@@ -154,10 +157,10 @@ export function BulkOptionEditorDialog({ isOpen, onOpenChange, options, restaura
             </Table>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('CANCEL')}</Button>
           <Button onClick={handleSaveChanges} disabled={isPending}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Save Changes
+            {t('SAVE_CHANGES')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -14,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useTranslations } from '@/hooks/use-translations';
 
 interface ExportDialogProps {
   sections: MenuCategory[];
@@ -26,6 +27,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
   const [selectedSections, setSelectedSections] = useState<string[]>(() => sections.map(s => s.id));
   const [exportAsSingleRow, setExportAsSingleRow] = useState(false);
   const { toast } = useToast();
+  const { t } = useTranslations();
 
   useEffect(() => {
     if (isOpen) {
@@ -205,12 +207,12 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
       <DialogTrigger asChild>
         <Button variant="outline" className="h-12">
           <Download className="mr-2 h-4 w-4" />
-          Export Menu
+          {t('EXPORT_MENU')}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Export Menu to CSV</DialogTitle>
+          <DialogTitle>{t('EXPORT_MENU')} to CSV</DialogTitle>
         </DialogHeader>
         <div className="py-4 space-y-4">
           <p className="text-sm text-muted-foreground">
@@ -291,7 +293,7 @@ export function ExportDialog({ sections, restaurantName }: ExportDialogProps) {
 
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
           <Button onClick={handleExport} disabled={selectedSections.length === 0}>
             Export ({totalRowsToExport} rows)
           </Button>

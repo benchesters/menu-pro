@@ -15,6 +15,7 @@ import { useUndo } from '@/hooks/use-undo';
 import { bulkUpdateChoiceGroupOptionPricesAction, bulkRestoreChoiceGroupOptionPricesAction } from '@/lib/actions';
 import { Loader2, TrendingUp, TrendingDown, Percent, Coins } from 'lucide-react';
 import { Separator } from '../ui/separator';
+import { useTranslations } from '@/hooks/use-translations';
 
 const PriceEditorSchema = z.object({
   type: z.enum(['increase', 'decrease']),
@@ -35,6 +36,7 @@ export function BulkOptionPriceEditorDialog({ isOpen, onOpenChange, restaurantId
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
   const { setUndoAction } = useUndo();
+  const { t } = useTranslations();
 
   const form = useForm<PriceEditorFormValues>({
     resolver: zodResolver(PriceEditorSchema),
@@ -83,9 +85,9 @@ export function BulkOptionPriceEditorDialog({ isOpen, onOpenChange, restaurantId
     }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Bulk Edit Option Prices</DialogTitle>
+          <DialogTitle>{t('BULK_EDIT_OPTION_PRICES_TITLE')}</DialogTitle>
           <DialogDescription>
-            Adjust prices for the {selectedOptionIds.length} selected options. This action can be undone.
+            {t('BULK_EDIT_OPTION_PRICES_DESC', { count: selectedOptionIds.length })}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -95,7 +97,7 @@ export function BulkOptionPriceEditorDialog({ isOpen, onOpenChange, restaurantId
               name="type"
               render={({ field }) => (
                 <FormItem className="space-y-3">
-                  <FormLabel>Adjustment Type</FormLabel>
+                  <FormLabel>{t('ADJUSTMENT_TYPE')}</FormLabel>
                   <FormControl>
                     <RadioGroup
                       onValueChange={field.onChange}
@@ -108,7 +110,7 @@ export function BulkOptionPriceEditorDialog({ isOpen, onOpenChange, restaurantId
                         </FormControl>
                         <FormLabel htmlFor="increase" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
                             <TrendingUp className="mb-3 h-6 w-6" />
-                            Increase
+                            {t('INCREASE')}
                         </FormLabel>
                       </FormItem>
                       <FormItem className="flex-1">
@@ -117,7 +119,7 @@ export function BulkOptionPriceEditorDialog({ isOpen, onOpenChange, restaurantId
                         </FormControl>
                          <FormLabel htmlFor="decrease" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
                             <TrendingDown className="mb-3 h-6 w-6" />
-                            Decrease
+                            {t('DECREASE')}
                         </FormLabel>
                       </FormItem>
                     </RadioGroup>
@@ -131,7 +133,7 @@ export function BulkOptionPriceEditorDialog({ isOpen, onOpenChange, restaurantId
               name="valueType"
               render={({ field }) => (
                 <FormItem className="space-y-3">
-                  <FormLabel>Value Type</FormLabel>
+                  <FormLabel>{t('VALUE_TYPE')}</FormLabel>
                   <FormControl>
                     <RadioGroup
                       onValueChange={field.onChange}
@@ -144,7 +146,7 @@ export function BulkOptionPriceEditorDialog({ isOpen, onOpenChange, restaurantId
                         </FormControl>
                          <FormLabel htmlFor="fixed" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
                             <Coins className="mb-3 h-6 w-6" />
-                            Fixed Amount (฿)
+                            {t('FIXED_AMOUNT')}
                         </FormLabel>
                       </FormItem>
                       <FormItem className="flex-1">
@@ -153,7 +155,7 @@ export function BulkOptionPriceEditorDialog({ isOpen, onOpenChange, restaurantId
                         </FormControl>
                          <FormLabel htmlFor="percentage" className="flex flex-col items-center justify-center rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
                             <Percent className="mb-3 h-6 w-6" />
-                            Percentage (%)
+                            {t('PERCENTAGE')}
                         </FormLabel>
                       </FormItem>
                     </RadioGroup>
@@ -185,10 +187,10 @@ export function BulkOptionPriceEditorDialog({ isOpen, onOpenChange, restaurantId
           </form>
         </Form>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('CANCEL')}</Button>
           <Button type="submit" form="price-editor-form" disabled={isPending}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Apply Changes
+            {t('SAVE_CHANGES')}
           </Button>
         </DialogFooter>
       </DialogContent>

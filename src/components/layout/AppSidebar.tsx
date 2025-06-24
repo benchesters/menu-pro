@@ -21,11 +21,13 @@ import {
   Boxes,
   Trash,
 } from 'lucide-react';
+import { useTranslations } from '@/hooks/use-translations';
 
 export function AppSidebar() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { t } = useTranslations();
 
   const handleNavigate = (path: string) => {
     const currentParams = new URLSearchParams(searchParams.toString());
@@ -50,51 +52,51 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: 'Dashboard', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: t('DASHBOARD'), side:'right'}}>
               <LayoutDashboard />
-              Dashboard
+              {t('DASHBOARD')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: 'Reports', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: t('REPORTS'), side:'right'}}>
               <BarChart />
-              Reports
+              {t('REPORTS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: 'Orders', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: t('ORDERS'), side:'right'}}>
               <Package />
-              Orders
+              {t('ORDERS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/')} tooltip={{children: 'Menu Management', side:'right'}} isActive={getIsActive('/')}>
+            <SidebarMenuButton onClick={() => handleNavigate('/')} tooltip={{children: t('MENU_MANAGEMENT'), side:'right'}} isActive={getIsActive('/')}>
               <Settings />
-              Menu Management
+              {t('MENU_MANAGEMENT')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/choice-groups')} tooltip={{children: 'Choice Groups', side:'right'}} isActive={getIsActive('/choice-groups')}>
+            <SidebarMenuButton onClick={() => handleNavigate('/choice-groups')} tooltip={{children: t('CHOICE_GROUPS'), side:'right'}} isActive={getIsActive('/choice-groups')}>
               <Boxes />
-              Choice Groups
+              {t('CHOICE_GROUPS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/trash')} tooltip={{children: 'Trash', side:'right'}} isActive={getIsActive('/trash')}>
+            <SidebarMenuButton onClick={() => handleNavigate('/trash')} tooltip={{children: t('TRASH'), side:'right'}} isActive={getIsActive('/trash')}>
               <Trash />
-              Trash
+              {t('TRASH')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: 'Request Changes', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: t('REQUEST_CHANGES'), side:'right'}}>
               <MessageSquare />
-              Request Changes
+              {t('REQUEST_CHANGES')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: 'Opening Times', side:'right'}}>
+            <SidebarMenuButton tooltip={{children: t('OPENING_TIMES'), side:'right'}}>
               <Clock />
-              Opening Times
+              {t('OPENING_TIMES')}
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

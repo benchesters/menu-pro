@@ -25,6 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useTranslations } from '@/hooks/use-translations';
 
 interface ImportChoiceGroupsDialogProps {
   restaurantId: number;
@@ -52,6 +53,7 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const router = useRouter();
+  const { t } = useTranslations();
   
   const [wipeData, setWipeData] = useState(false);
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
@@ -228,7 +230,7 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
       <DialogTrigger asChild>
         <Button variant="outline">
           <Upload className="mr-2 h-4 w-4" />
-          Import Groups
+          {t('IMPORT_GROUPS')}
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -311,7 +313,7 @@ export function ImportChoiceGroupsDialog({ restaurantId }: ImportChoiceGroupsDia
                 </Button>
             )}
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
               <Button onClick={handleImport} disabled={isPending || (parsedData.length === 0 && !wipeData) || !!error}>
                 {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isConflictState ? 'Overwrite & Import' : (wipeData ? 'Wipe & Import' : 'Import')}

@@ -30,6 +30,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useTranslations } from '@/hooks/use-translations';
 
 const ChoiceOptionInputSchema = z.object({
   id: z.number().optional(),
@@ -66,6 +67,7 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
   const { toast } = useToast();
   const { setUndoAction } = useUndo();
   const isEditMode = !!group;
+  const { t } = useTranslations();
 
   const form = useForm<ChoiceGroupFormValues>({
     resolver: zodResolver(ChoiceGroupFormSchema),
@@ -139,7 +141,7 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-2xl p-0 flex flex-col">
         <SheetHeader className="p-6 border-b">
-          <SheetTitle>{isEditMode ? 'Edit Choice Group' : 'Add New Choice Group'}</SheetTitle>
+          <SheetTitle>{isEditMode ? t('EDIT_GROUP') : t('ADD_GROUP')}</SheetTitle>
           <SheetDescription>{isEditMode ? 'Modify the details of this choice group and its options.' : 'Create a new group of choices for your menu items.'}</SheetDescription>
         </SheetHeader>
 
@@ -149,14 +151,14 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
               <div className="grid wide:grid-cols-2 gap-6">
                 <FormField control={form.control} name="name" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Name (EN)</FormLabel>
+                    <FormLabel>{t('NAME_EN')}</FormLabel>
                     <FormControl><Input {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="name_th" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Name (TH)</FormLabel>
+                    <FormLabel>{t('NAME_TH')}</FormLabel>
                     <FormControl><Input {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
@@ -165,14 +167,14 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
               <div className="grid wide:grid-cols-2 gap-6">
                 <FormField control={form.control} name="description" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description (EN)</FormLabel>
+                    <FormLabel>{t('DESCRIPTION_EN')}</FormLabel>
                     <FormControl><Textarea {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="description_th" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description (TH)</FormLabel>
+                    <FormLabel>{t('DESCRIPTION_TH')}</FormLabel>
                     <FormControl><Textarea {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
@@ -181,14 +183,14 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
               <div className="grid wide:grid-cols-2 gap-6">
                 <FormField control={form.control} name="quantity_minimum" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Minimum Choices</FormLabel>
+                    <FormLabel>{t('MIN_CHOICES')}</FormLabel>
                     <FormControl><Input type="number" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="quantity_maximum" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Maximum Choices</FormLabel>
+                    <FormLabel>{t('MAX_CHOICES')}</FormLabel>
                     <FormControl><Input type="number" {...field} /></FormControl>
                      <p className="text-xs text-muted-foreground">Set to 0 for unlimited choices.</p>
                     <FormMessage />
@@ -197,21 +199,21 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
               </div>
 
               <div>
-                <h4 className="text-lg font-semibold mb-4 border-t pt-6">Options</h4>
+                <h4 className="text-lg font-semibold mb-4 border-t pt-6">{t('OPTIONS')}</h4>
                 <div className="space-y-4">
                   {fields.map((field, index) => (
                     <div key={field.id} className="flex items-start gap-4 p-4 border rounded-lg bg-muted/50">
                       <div className="grid gap-4 flex-1">
                         <div className="grid wide:grid-cols-2 gap-4">
                             <FormField control={form.control} name={`options.${index}.name`} render={({ field }) => (
-                                <FormItem><FormLabel>Option Name (EN)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>{t('OPTION_NAME_EN')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <FormField control={form.control} name={`options.${index}.name_th`} render={({ field }) => (
-                                <FormItem><FormLabel>Option Name (TH)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>{t('OPTION_NAME_TH')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                         </div>
                         <FormField control={form.control} name={`options.${index}.price`} render={({ field }) => (
-                            <FormItem><FormLabel>Price</FormLabel>
+                            <FormItem><FormLabel>{t('PRICE')}</FormLabel>
                                 <FormControl>
                                     <div className="relative"><span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span><Input type="number" step="0.01" className="pl-8" {...field} /></div>
                                 </FormControl><FormMessage />
@@ -227,7 +229,7 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
                    <FormMessage>{form.formState.errors.options?.root?.message}</FormMessage>
                 </div>
                  <Button type="button" variant="outline" className="w-full mt-4" onClick={() => append({ name: '', name_th: '', price: 0 })}>
-                    <Plus className="mr-2 h-4 w-4" /> Add Option
+                    <Plus className="mr-2 h-4 w-4" /> {t('ADD_OPTION')}
                 </Button>
               </div>
             </form>
@@ -238,12 +240,12 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
           <div className={cn("flex w-full", isEditMode ? "justify-between" : "justify-end")}>
             {isEditMode && (
               <Button variant="destructive" onClick={handleDelete} disabled={isPending}>
-                <Trash2 className="mr-2 h-4 w-4" /> Delete Group
+                <Trash2 className="mr-2 h-4 w-4" /> {t('DELETE_GROUP')}
               </Button>
             )}
             <Button type="submit" form="choice-group-editor-form" disabled={isPending}>
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditMode ? 'Save Changes' : 'Create Group'}
+              {isEditMode ? t('SAVE_CHANGES') : t('CREATE_GROUP')}
             </Button>
           </div>
         </SheetFooter>
