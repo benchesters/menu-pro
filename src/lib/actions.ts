@@ -8,6 +8,7 @@ import { ObjectId } from 'mongodb';
 import { getRestaurants } from './data';
 import fs from 'fs/promises';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import type { ToppingOption } from './types';
 
 const VariationSchema = z.object({
@@ -997,28 +998,46 @@ export async function importMenuItemsAction(
 
         for (const item of validatedData.data) {
             let finalImageUrl = item.image_url || '';
-            if (finalImageUrl && (finalImageUrl.startsWith('http://') || finalImageUrl.startsWith('https://'))) {
-                try {
-                    const response = await fetch(finalImageUrl);
-                    if (!response.ok) {
-                        console.warn(`Failed to fetch image for ${item.item_name}: ${response.statusText}`);
-                    } else {
-                        const imageBuffer = Buffer.from(await response.arrayBuffer());
-                        // Sanitize filename to prevent path traversal
-                        const imageName = path.basename(new URL(finalImageUrl).pathname).replace(/[^a-zA-Z0-9._-]/g, '');
-                        if (imageName) {
-                            const imageDir = path.join(process.cwd(), 'public', 'images', String(restaurantId), 'foods');
-                            await fs.mkdir(imageDir, { recursive: true });
+            
+            if (finalImageUrl) {
+                const imageDir = path.join(process.cwd(), 'public', 'images', String(restaurantId), 'foods');
+                await fs.mkdir(imageDir, { recursive: true });
+
+                if (finalImageUrl.startsWith('data:image')) {
+                    try {
+                        const matches = finalImageUrl.match(/^data:(image\/([a-zA-Z]+));base64,(.*)$/);
+                        if (matches && matches.length === 4) {
+                            const extension = matches[2];
+                            const base64Data = matches[3];
+                            const imageBuffer = Buffer.from(base64Data, 'base64');
+                            const imageName = `${randomUUID()}.${extension}`;
                             const imagePath = path.join(imageDir, imageName);
                             await fs.writeFile(imagePath, imageBuffer);
                             finalImageUrl = `/images/${restaurantId}/foods/${imageName}`;
                         }
+                    } catch (e) {
+                        console.warn(`Could not process data URI for item "${item.item_name}":`, e);
                     }
-                } catch (e) {
-                    console.warn(`Could not download image for ${item.item_name} from ${finalImageUrl}:`, e);
+                } else if (finalImageUrl.startsWith('http://') || finalImageUrl.startsWith('https://')) {
+                    try {
+                        const response = await fetch(finalImageUrl);
+                        if (!response.ok) {
+                            console.warn(`Failed to fetch image for ${item.item_name}: ${response.statusText}`);
+                        } else {
+                            const imageBuffer = Buffer.from(await response.arrayBuffer());
+                            const imageName = path.basename(new URL(finalImageUrl).pathname).replace(/[^a-zA-Z0-9._-]/g, '');
+                            if (imageName) {
+                                const imagePath = path.join(imageDir, imageName);
+                                await fs.writeFile(imagePath, imageBuffer);
+                                finalImageUrl = `/images/${restaurantId}/foods/${imageName}`;
+                            }
+                        }
+                    } catch (e) {
+                        console.warn(`Could not download image for ${item.item_name} from ${finalImageUrl}:`, e);
+                    }
                 }
             }
-
+            
             const topping_ids = (item.choice_groups || '')
                 .split(',')
                 .map(name => name.trim())
