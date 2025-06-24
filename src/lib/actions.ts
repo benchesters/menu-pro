@@ -1036,8 +1036,8 @@ const MenuItemImportSchema = z.object({
 
 const normalizeName = (name: string) => {
     if (!name) return '';
-    // Replace non-breaking spaces with regular spaces, then trim and lowercase.
-    return name.replace(/\u00A0/g, ' ').trim().toLowerCase();
+    // Replace non-breaking spaces and other weird whitespace, then trim and lowercase.
+    return name.replace(/\s+/g, ' ').trim().toLowerCase();
 };
 
 export async function importMenuItemsAction(
@@ -1079,7 +1079,7 @@ export async function importMenuItemsAction(
             const missingGroupsArray = Array.from(missingGroups);
             const formattedList = missingGroupsArray.map(name => `"${name}"`).join(', ');
             return {
-                error: `The following choice groups were not found: ${formattedList}. Please import them first or correct the names in your file.`
+                error: `The following choice groups were not found: ${formattedList}. Please ensure choice groups are separated by a pipe character (|) in your CSV file and that the names match exactly. Exporting your current menu is a good way to see the expected format.`
             };
         }
 
@@ -1516,4 +1516,5 @@ export async function saveTranslationsAction(updatedTranslations: Record<string,
         return { error: 'Failed to write to translations file.' };
     }
 }
+
 
