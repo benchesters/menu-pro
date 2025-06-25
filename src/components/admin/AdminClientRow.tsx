@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useTransition } from 'react';
@@ -9,43 +10,44 @@ import { Switch } from '@/components/ui/switch';
 import { EditableField } from '@/components/menu/EditableField';
 import { updateClientDetailsAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
-import { useRouter } from 'next/navigation';
 import { Checkbox } from '@/components/ui/checkbox';
+import _merge from 'lodash/merge';
 
 interface AdminClientRowProps {
     client: Client;
     isSelected: boolean;
     onSelectionChange: (clientId: number, checked: boolean) => void;
+    onClientUpdate: (clientId: number, updatedData: Partial<Client['clientDetails']>) => void;
 }
 
-export function AdminClientRow({ client, isSelected, onSelectionChange }: AdminClientRowProps) {
+export function AdminClientRow({ client, isSelected, onSelectionChange, onClientUpdate }: AdminClientRowProps) {
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
-    const router = useRouter();
 
-    const handleFieldSave = (field: string, value: string | number | boolean) => {
-        startTransition(async () => {
-            const data: any = {};
-            const fieldParts = field.split('.');
+    const handleFieldSave = (field: string, value: any) => {
+        const data: any = {};
+        const fieldParts = field.split('.');
 
-            if (fieldParts.length > 1) {
-                let current = data;
-                for (let i = 0; i < fieldParts.length - 1; i++) {
-                    current[fieldParts[i]] = current[fieldParts[i]] || {};
-                    current = current[fieldParts[i]];
-                }
-                current[fieldParts[fieldParts.length - 1]] = value;
-            } else {
-                data[field] = value;
+        if (fieldParts.length > 1) {
+            let current = data;
+            for (let i = 0; i < fieldParts.length - 1; i++) {
+                current[fieldParts[i]] = current[fieldParts[i]] || {};
+                current = current[fieldParts[i]];
             }
+            current[fieldParts[fieldParts.length - 1]] = value;
+        } else {
+            data[field] = value;
+        }
+        
+        // Optimistic UI update
+        onClientUpdate(client.id, data);
 
+        // Server action
+        startTransition(async () => {
             const result = await updateClientDetailsAction(client.id, data);
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
-            } else {
-                // No toast on success for inline edits to avoid being noisy.
-                // The UI updates optimistically, and router.refresh() gets the latest state.
-                router.refresh();
+                // Note: Consider reverting the optimistic update here if needed.
             }
         });
     };

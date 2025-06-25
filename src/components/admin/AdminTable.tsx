@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useTransition, useEffect } from 'react';
@@ -24,6 +25,8 @@ import { buttonVariants } from '../ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { deonboardClientsAction, bulkRestoreClientsAction } from '@/lib/actions';
+import _merge from 'lodash/merge';
+
 
 type SortableKeys = 'id' | 'restaurant_name' | 'clientDetails.contactName';
 
@@ -41,6 +44,18 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
     useEffect(() => {
         setClients(initialClients);
     }, [initialClients]);
+
+    const handleClientUpdate = (clientId: number, updatedData: Partial<Client['clientDetails']>) => {
+        setClients(currentClients =>
+            currentClients.map(client => {
+                if (client.id === clientId) {
+                    const newClientDetails = _merge({}, client.clientDetails, updatedData);
+                    return { ...client, clientDetails: newClientDetails };
+                }
+                return client;
+            })
+        );
+    };
 
     const filteredClients = useMemo(() => {
         let searchableClients = [...clients];
@@ -196,6 +211,7 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
                                 client={client}
                                 isSelected={selectedClients.includes(client.id)}
                                 onSelectionChange={handleSelectClient}
+                                onClientUpdate={handleClientUpdate}
                             />
                         )) : (
                             <TableRow>
