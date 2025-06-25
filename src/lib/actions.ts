@@ -1736,7 +1736,7 @@ export async function loginAction(formData: FormData) {
     session.username = user.name;
     await session.save();
     revalidatePath('/');
-    return redirect('/');
+    return redirect('/admin');
   }
 
   // On failure, redirect back to login. A real app would show an error message.
