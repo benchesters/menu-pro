@@ -35,42 +35,32 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
   }
 
   const restaurantsCollection = await getRestaurantsCollection();
-  
+
   try {
-    // This robust search method ensures all search terms are found in the document.
-    // It creates a case-insensitive regular expression for each word in the query.
-    const words = query.split(/\s+/).filter(Boolean).map(word =>
-      // Escape special regex characters in the user's input
-      word.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')
-    );
+    // This correctly formats the query for a text index "AND" search.
+    // A query for "Subway Bangkok" becomes "\"Subway\" \"Bangkok\""
+    const searchQuery = query.split(/\s+/).filter(Boolean).map(word => `"${word}"`).join(' ');
 
-    // This condition ensures that a document must match ALL words provided in the search query.
-    const regexConditions = words.map(word => ({
-        $or: [
-            { restaurant_name: new RegExp(word, 'i') },
-            { restaurant_name_th: new RegExp(word, 'i') },
-            { city: new RegExp(word, 'i') },
-            { street_address: new RegExp(word, 'i') },
-            { cuisine: new RegExp(word, 'i') },
-            { cuisine_th: new RegExp(word, 'i') },
-        ]
-    }));
+    const mongoQuery = { $text: { $search: searchQuery } };
 
-    const mongoQuery = regexConditions.length > 0 ? { $and: regexConditions } : {};
-    
     const projection = {
       id: 1,
       restaurant_name: 1,
       street_address: 1,
       city: 1,
       _id: 0,
+      score: { $meta: "textScore" } // Project the text score for sorting by relevance
     };
-    
-    const results = await restaurantsCollection.find(mongoQuery, { 
-        projection, 
-        limit 
-    }).toArray();
-    
+
+    const sortOrder = {
+        score: { $meta: "textScore" } // Sort by relevance score
+    };
+
+    const results = await restaurantsCollection.find(mongoQuery, {
+        projection,
+        limit
+    }).sort(sortOrder).toArray();
+
     return results.map(r => ({
       id: r.id,
       restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
@@ -80,7 +70,7 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
 
   } catch (err: any) {
     console.error('Restaurant search failed:', err.message);
-    return []; // Return empty on error to prevent crashes.
+    return [];
   }
 }
 
