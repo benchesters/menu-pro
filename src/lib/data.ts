@@ -36,10 +36,14 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
 
   const restaurantsCollection = await getRestaurantsCollection();
   
+  // By wrapping each term in quotes, we force MongoDB to perform an AND search.
+  // e.g., "subway bangkok" becomes "\"subway\" \"bangkok\""
+  const searchString = query.split(' ').filter(term => term.length > 0).map(term => `"${term}"`).join(' ');
+
   try {
     // Use the text index you created!
     const results = await restaurantsCollection.find(
-      { $text: { $search: query } },
+      { $text: { $search: searchString } },
       { 
         projection: {
           id: 1,
