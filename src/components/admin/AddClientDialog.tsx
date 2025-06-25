@@ -109,6 +109,7 @@ export function AddClientDialog() {
     }, [searchQuery, debouncedSearch, step]);
 
     const handleRestaurantSelect = (restaurant: RestaurantSearchResult) => {
+        onboardingForm.reset();
         setSelectedRestaurant(restaurant);
         setStep('onboard');
         setIsSearchOpen(false);
