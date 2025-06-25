@@ -12,6 +12,7 @@ export const sessionOptions = {
   password: process.env.SESSION_SECRET as string,
   cookieOptions: {
     secure: process.env.NODE_ENV === 'production',
+    sameSite: 'none' as const,
   },
   ttl: 60 * 60 * 24 * 30, // 30 days
 };
