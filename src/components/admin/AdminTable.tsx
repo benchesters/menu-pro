@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import type { Client } from '@/app/admin/page';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AdminClientRow } from '@/components/admin/AdminClientRow';
@@ -21,6 +22,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { buttonVariants } from '../ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { useUndo } from '@/hooks/use-undo';
+import { deonboardClientsAction, bulkRestoreClientsAction } from '@/lib/actions';
 
 type SortableKeys = 'id' | 'restaurant_name' | 'clientDetails.contactName';
 
@@ -32,6 +35,8 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
+    const { setUndoAction } = useUndo();
+    const router = useRouter();
 
     const filteredClients = useMemo(() => {
         let searchableClients = [...clients];
@@ -105,8 +110,32 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
     };
 
     const handleBulkDelete = () => {
-        toast({ title: 'Pending Implementation', description: 'Bulk de-onboarding is not yet implemented.' });
-        setIsConfirmingDelete(false);
+        if (selectedClients.length === 0) return;
+
+        startTransition(async () => {
+            const clientsToDeonboard = [...selectedClients];
+            
+            setClients(prev => prev.filter(c => !clientsToDeonboard.includes(c.id)));
+            setSelectedClients([]);
+            setIsConfirmingDelete(false);
+
+            const result = await deonboardClientsAction(clientsToDeonboard);
+            
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+                router.refresh(); 
+            } else if (result.success && result.deonboardedClients) {
+                toast({ title: 'Clients De-onboarded', description: `${result.count} client(s) have been de-onboarded.` });
+                setUndoAction({
+                    description: `De-onboarded ${clientsToDeonboard.length} client(s).`,
+                    execute: async () => {
+                        await bulkRestoreClientsAction(result.deonboardedClients!);
+                        router.refresh();
+                    }
+                });
+                router.refresh();
+            }
+        });
     };
 
     return (
@@ -184,7 +213,7 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                           This will de-onboard {selectedClients.length} client(s). This is a placeholder and the action is not yet implemented.
+                           This will de-onboard {selectedClients.length} client(s). This action can be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -195,7 +224,7 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
                             className={buttonVariants({ variant: 'destructive' })}
                         >
                             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Confirm
+                            De-onboard
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
