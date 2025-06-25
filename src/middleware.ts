@@ -6,17 +6,15 @@ import { sessionOptions, type SessionData } from './lib/session';
 
 export async function middleware(request: NextRequest) {
   const session = await getIronSession<SessionData>(request.cookies, sessionOptions);
+  const { isLoggedIn, username } = session;
   const { pathname, search } = request.nextUrl;
 
-  // If user is trying to access login page but is already logged in, redirect to admin
-  if (session.isLoggedIn && pathname.startsWith('/login')) {
+  // Auth logic: redirect if not logged in or if trying to access login page when already logged in.
+  if (isLoggedIn && pathname.startsWith('/login')) {
     return NextResponse.redirect(new URL('/admin', request.url));
   }
-
-  // If user is not logged in and is trying to access a protected route, redirect to login
-  if (!session.isLoggedIn && !pathname.startsWith('/login')) {
+  if (!isLoggedIn && !pathname.startsWith('/login')) {
     const loginUrl = new URL('/login', request.url);
-    // Add a redirect_to parameter to send the user back after login
     const redirectTo = pathname + search;
     if (redirectTo !== '/') {
         loginUrl.searchParams.set('redirect_to', redirectTo);
@@ -24,7 +22,18 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  // Pass session state to Server Components via request headers
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-is-logged-in', String(isLoggedIn || 'false'));
+  if (isLoggedIn) {
+      requestHeaders.set('x-username', username);
+  }
+  
+  return NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
 }
 
 export const config = {

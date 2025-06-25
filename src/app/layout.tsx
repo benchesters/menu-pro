@@ -10,7 +10,7 @@ import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
 import { getRestaurantListAction } from '@/lib/actions';
-import { getSession } from '@/lib/session';
+import { headers } from 'next/headers';
 
 export const metadata: Metadata = {
   title: 'Menu Management',
@@ -23,17 +23,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const restaurants = await getRestaurantListAction();
-  const session = await getSession();
-
-  if (!session.isLoggedIn) {
-    return (
-      <html lang="en" suppressHydrationWarning>
-        <body className={cn("font-body antialiased")} suppressHydrationWarning>
-          {children}
-        </body>
-      </html>
-    )
-  }
+  const headerList = headers();
+  const isLoggedIn = headerList.get('x-is-logged-in') === 'true';
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -42,15 +33,21 @@ export default async function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet" />
       </head>
-      <body className={cn("font-body antialiased bg-muted/40")} suppressHydrationWarning>
+      <body className={cn("font-body antialiased", isLoggedIn ? "bg-muted/40" : "")} suppressHydrationWarning>
         <UndoProvider>
           <LanguageProvider>
             <SidebarProvider>
-                <AppSidebar />
-                <SidebarInset>
-                    <Header restaurants={restaurants} isLoggedIn={session.isLoggedIn} />
-                    {children}
-                </SidebarInset>
+                {isLoggedIn ? (
+                  <>
+                    <AppSidebar />
+                    <SidebarInset>
+                        <Header restaurants={restaurants} isLoggedIn={isLoggedIn} />
+                        {children}
+                    </SidebarInset>
+                  </>
+                ) : (
+                  children
+                )}
             </SidebarProvider>
             <Toaster />
             <UndoToast />
