@@ -38,8 +38,7 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
     const restaurants = await restaurantsCollection.find(
       { restaurant_name: { $regex: query, $options: 'i' } },
       {
-        projection: { id: 1, restaurant_name: 1, _id: 0 },
-        limit: 15
+        projection: { id: 1, restaurant_name: 1, _id: 0 }
       }
     ).toArray();
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
