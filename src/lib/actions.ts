@@ -1709,11 +1709,12 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
 export async function loginAction(formData: FormData) {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
-  let redirectTo = formData.get('redirect_to') as string;
-  
-  if (!redirectTo || redirectTo.startsWith('/login')) {
-    redirectTo = '/admin';
-  }
+  const redirectToPath = formData.get('redirect_to') as string;
+
+  // Redirect to the intended path, or default to /admin if none was provided.
+  // Avoid redirecting to the login page itself.
+  const redirectTo = (redirectToPath && !redirectToPath.startsWith('/login')) ? redirectToPath : '/admin';
+
 
   const mongo = await clientPromise;
   const db = mongo.db('Deegwa');
