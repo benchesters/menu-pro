@@ -42,16 +42,26 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
  *     city: "text",
  *     street_address: "text",
  *     cuisine: "text",
- *     cuisine_th: "text"
+ *     cuisine_th: "text",
+ *     "menu.foods.food_name": "text"
  *   },
  *   {
- *     name: "RestaurantTextIndex"
+ *     name: "RestaurantTextIndex",
+ *     weights: {
+ *       restaurant_name: 10,
+ *       restaurant_name_th: 10,
+ *       city: 8,
+ *       cuisine: 5,
+ *       cuisine_th: 5,
+ *       street_address: 3,
+ *       "menu.foods.food_name": 2
+ *     }
  *   }
  * )
  * 
  * This creates a single compound text index that enables efficient, relevance-ranked searching across all specified fields.
  */
-export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
+export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'>[]> {
   noStore();
   if (!query || query.trim().length < 2) {
     return [];
@@ -59,9 +69,7 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   try {
     const restaurantsCollection = await getRestaurantsCollection();
 
-    // This performs a text search using the dedicated text index.
-    // It's the most efficient way to search across multiple fields for multiple words.
-    // The query string `\"word1\" \"word2\"` ensures that all terms must be present in the matched documents.
+    // The search string is broken into terms, each wrapped in quotes to ensure all terms must be present in the matched documents.
     const searchTerms = query.split(' ').filter(Boolean).map(term => `"${term}"`).join(' ');
 
     const finalQuery = { $text: { $search: searchTerms } };
@@ -69,68 +77,56 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
     const restaurants = await restaurantsCollection.find(
       finalQuery,
       {
+        // Projection to return only the required fields, plus the relevance score.
         projection: {
           id: 1,
           restaurant_name: 1,
-          _id: 0,
+          street_address: 1,
+          city: 1,
+          _id: 0, // Exclude the default _id field
           score: { $meta: "textScore" }
         }
       }
     )
-    .sort({ score: { $meta: "textScore" } })
-    .limit(50)
+    .sort({ score: { $meta: "textScore" } }) // Sort by relevance score
+    .limit(50) // Limit to 50 results for performance
     .toArray();
 
-    return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
+    return restaurants.map(r => ({ 
+        id: r.id, 
+        restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
+        street_address: r.street_address || 'No address provided',
+        city: r.city || 'No city provided'
+    }));
+
   } catch (error) {
     console.error('Failed to search restaurants:', error);
-    if ((error as Error).message.includes('text index required')) {
+    // Provide a helpful error message if the text index is missing.
+    if ((error as Error).message.includes('text index required') || (error as any).codeName === 'IndexNotFound') {
       console.error('---');
-      console.error('TEXT INDEX MISSING: The search failed because the required text index does not exist on the `restaurants` collection. Please see the instructions in the `searchRestaurants` function in `src/lib/data.ts`.');
+      console.error('TEXT INDEX MISSING: The search failed because the required text index ("RestaurantTextIndex") does not exist on the `restaurants` collection. Please follow the guide to create it.');
       console.error('---');
-      return [];
     }
-    // Fallback to a slower, more robust regex search if text search fails for other reasons.
-    console.warn("Text search failed, falling back to slower regex search. Error:", error);
-    try {
-      const restaurantsCollection = await getRestaurantsCollection();
-      const searchTerms = query.split(' ').filter(Boolean);
-      const andClauses = searchTerms.map(term => {
-        const regex = new RegExp(term, 'i');
-        return {
-          $or: [
-            { restaurant_name: regex },
-            { restaurant_name_th: regex },
-            { city: regex },
-            { street_address: regex },
-            { cuisine: regex },
-            { cuisine_th: regex },
-          ]
-        };
-      });
-      const regexQuery = { $and: andClauses };
-      const restaurants = await restaurantsCollection.find(regexQuery, {
-        projection: { id: 1, restaurant_name: 1, _id: 0 }
-      }).limit(50).toArray();
-      return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
-    } catch (regexError) {
-      console.error('Fallback regex search also failed:', regexError);
-      return [];
-    }
+    return []; // Return empty array on any error.
   }
 }
 
-
-export async function getRestaurantNameById(id: number): Promise<string | null> {
+export async function getRestaurantHeaderData(id: number): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'> | null> {
     noStore();
     try {
         const restaurantsCollection = await getRestaurantsCollection();
         const restaurant = await restaurantsCollection.findOne({ id: id }, {
-            projection: { restaurant_name: 1, _id: 0 }
+            projection: { id: 1, restaurant_name: 1, street_address: 1, city: 1, _id: 0 }
         });
-        return restaurant?.restaurant_name || null;
+        if (!restaurant) return null;
+        return {
+            id: restaurant.id,
+            restaurant_name: restaurant.restaurant_name || 'Unnamed Restaurant',
+            street_address: restaurant.street_address || 'No address',
+            city: restaurant.city || 'No city'
+        };
     } catch (error) {
-        console.error(`Failed to fetch restaurant name for id ${id}:`, error);
+        console.error(`Failed to fetch header data for restaurant id ${id}:`, error);
         return null;
     }
 }

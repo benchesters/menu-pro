@@ -20,17 +20,25 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { refreshAllFromSheetsAction, searchRestaurantsAction, getRestaurantNameAction } from '@/lib/actions';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { refreshAllFromSheetsAction, searchRestaurantsAction, getRestaurantHeaderDataAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
 }
+
+type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name'> & Partial<Pick<Restaurant, 'street_address' | 'city'>>;
 
 export function Header({ restaurants: initialRestaurants }: HeaderProps) {
     const router = useRouter();
@@ -46,43 +54,41 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
     
     const [open, setOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
-    const [searchResults, setSearchResults] = useState<Pick<Restaurant, 'id' | 'restaurant_name'>[]>(initialRestaurants);
-    const [selectedRestaurant, setSelectedRestaurant] = useState<Pick<Restaurant, 'id' | 'restaurant_name'> | null>(null);
+    const [searchResults, setSearchResults] = useState<RestaurantForHeader[]>(initialRestaurants);
+    const [selectedRestaurant, setSelectedRestaurant] = useState<RestaurantForHeader | null>(null);
     const [isSearching, startSearchTransition] = useTransition();
 
     useEffect(() => {
         const findAndSetCurrent = async () => {
-            const foundInInitial = initialRestaurants.find(r => String(r.id) === currentRestaurantId);
-            const foundInSearch = searchResults.find(r => String(r.id) === currentRestaurantId);
+            const allKnownRestaurants = [...initialRestaurants, ...searchResults];
+            const found = allKnownRestaurants.find(r => String(r.id) === currentRestaurantId);
+
+            if (found && found.id === selectedRestaurant?.id) {
+                return; // Already up-to-date
+            }
             
-            if (foundInInitial) {
-                setSelectedRestaurant(foundInInitial);
-            } else if (foundInSearch) {
-                setSelectedRestaurant(foundInSearch);
+            if (found) {
+                setSelectedRestaurant(found);
             } else if (currentRestaurantId) {
-                const name = await getRestaurantNameAction(Number(currentRestaurantId));
-                if (name) {
-                    const newRestaurant = { id: Number(currentRestaurantId), restaurant_name: name };
-                    setSelectedRestaurant(newRestaurant);
-                    if (!searchResults.some(r => r.id === newRestaurant.id)) {
-                        setSearchResults(prev => [newRestaurant, ...prev]);
-                    }
+                const restaurantDetails = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
+                if (restaurantDetails) {
+                    setSelectedRestaurant(restaurantDetails);
                 } else {
                     setSelectedRestaurant(null); 
                 }
             }
         };
         findAndSetCurrent();
-    }, [currentRestaurantId, initialRestaurants]);
+    }, [currentRestaurantId, initialRestaurants, searchResults, selectedRestaurant]);
 
     useEffect(() => {
         const handler = setTimeout(() => {
-            if (searchQuery.trim().length > 1) {
+            if (searchQuery.trim().length >= 2) {
                 startSearchTransition(async () => {
                     const results = await searchRestaurantsAction(searchQuery);
                     setSearchResults(results);
                 });
-            } else {
+            } else if (searchQuery.trim().length === 0) {
                 setSearchResults(initialRestaurants);
             }
         }, 300); // 300ms debounce
@@ -153,7 +159,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
-                    className="w-[200px] justify-between"
+                    className="w-[250px] justify-between"
                 >
                     <span className="truncate">
                         {selectedRestaurant ? selectedRestaurant.restaurant_name : "Select restaurant..."}
@@ -161,7 +167,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-[200px] p-0">
+            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                 <Command>
                     <CommandInput 
                         placeholder="Search restaurants..."
@@ -176,17 +182,15 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                                 <CommandItem
                                     key={restaurant.id}
                                     value={restaurant.restaurant_name}
-                                    onSelect={() => {
-                                        handleRestaurantChange(restaurant.id);
-                                    }}
+                                    onSelect={() => handleRestaurantChange(restaurant.id)}
+                                    className="flex flex-col items-start px-2 py-1.5 cursor-pointer"
                                 >
-                                    <Check
-                                        className={cn(
-                                            "mr-2 h-4 w-4",
-                                            String(selectedRestaurant?.id) === String(restaurant.id) ? "opacity-100" : "opacity-0"
-                                        )}
-                                    />
-                                    {restaurant.restaurant_name}
+                                    <div className="font-medium">{restaurant.restaurant_name}</div>
+                                    {(restaurant.street_address && restaurant.street_address !== 'No address provided') && (
+                                        <div className="text-xs text-muted-foreground mt-1">
+                                            {restaurant.street_address}{restaurant.city && restaurant.city !== 'No city provided' ? `, ${restaurant.city}` : ''}
+                                        </div>
+                                    )}
                                 </CommandItem>
                             ))}
                         </CommandGroup>

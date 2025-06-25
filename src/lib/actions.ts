@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import clientPromise from './mongodb';
 import { ObjectId } from 'mongodb';
-import { getRestaurants, getRestaurantNameById, searchRestaurants } from './data';
+import { getRestaurants, searchRestaurants, getRestaurantHeaderData } from './data';
 import fs from 'fs/promises';
 import path from 'path';
 import type { ToppingOption } from './types';
@@ -876,9 +876,9 @@ export async function searchRestaurantsAction(query: string) {
     return JSON.parse(JSON.stringify(restaurants));
 }
 
-export async function getRestaurantNameAction(id: number) {
-    const name = await getRestaurantNameById(id);
-    return name;
+export async function getRestaurantHeaderDataAction(id: number) {
+    const data = await getRestaurantHeaderData(id);
+    return data ? JSON.parse(JSON.stringify(data)) : null;
 }
 
 
