@@ -28,47 +28,44 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
   }
 }
 
-/**
- * Performs a search for restaurants using the MongoDB text index.
- * Note: This requires a text index to be created on the `restaurants` collection.
- * You can create it with the following command in mongosh:
- * db.restaurants.createIndex({
- *   restaurant_name: "text",
- *   restaurant_name_th: "text",
- *   city: "text",
- *   street_address: "text",
- *   cuisine: "text",
- *   cuisine_th: "text"
- * })
- */
 export async function searchRestaurants(query: string, limit: number = 50): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'>[]> {
   noStore();
   if (!query || query.trim().length < 2) {
     return [];
   }
+
   const restaurantsCollection = await getRestaurantsCollection();
   
-  // For a multi-word query like "subway bangkok", MongoDB's $text operator
-  // performs an OR search by default. To enforce an AND search where all
-  // terms must be present, we wrap each term in double quotes.
-  const formattedQuery = query.trim().split(/\s+/).map(term => `"${term}"`).join(' ');
+  // This robust method uses regular expressions to ensure all search terms are found.
+  // It's more reliable than the text index which was causing issues.
+  const terms = query.trim().split(/\s+/).filter(Boolean);
+  const regexConditions = terms.map(term => {
+    const regex = new RegExp(term, 'i'); // 'i' for case-insensitive
+    return {
+      $or: [
+        { restaurant_name: regex },
+        { restaurant_name_th: regex },
+        { city: regex },
+        { street_address: regex },
+        { cuisine: regex },
+        { cuisine_th: regex },
+      ]
+    };
+  });
+
+  const mongoQuery = { $and: regexConditions };
 
   try {
-    const results = await restaurantsCollection.find(
-      { $text: { $search: formattedQuery } },
-      {
-        projection: {
-          score: { $meta: "textScore" },
-          id: 1,
-          restaurant_name: 1,
-          street_address: 1,
-          city: 1,
-          _id: 0
-        },
-        sort: { score: { $meta: "textScore" } },
-        limit: limit
-      }
-    ).toArray();
+    const results = await restaurantsCollection.find(mongoQuery, {
+      projection: {
+        id: 1,
+        restaurant_name: 1,
+        street_address: 1,
+        city: 1,
+        _id: 0
+      },
+      limit: limit
+    }).toArray();
     
     return results.map(r => ({
       id: r.id,
@@ -77,9 +74,7 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
       city: r.city || 'No city provided'
     }));
   } catch (err: any) {
-    console.error('Text search failed:', err.message);
-    // This can happen if the text index doesn't exist.
-    // Returning an empty array to prevent the app from crashing.
+    console.error('Regex search failed:', err.message);
     return [];
   }
 }
