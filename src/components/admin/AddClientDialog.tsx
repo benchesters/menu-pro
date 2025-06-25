@@ -129,6 +129,16 @@ export function AddClientDialog() {
         if (!open) resetFlow();
         setIsOpen(open);
     }
+    
+    const goToAddStep = () => {
+        addRestaurantForm.reset();
+        setStep('add');
+    }
+
+    const goToSearchStep = () => {
+        addRestaurantForm.reset();
+        setStep('search');
+    }
 
     const onOnboardSubmit = (data: OnboardingFormValues) => {
         if (!selectedRestaurant) return;
@@ -181,24 +191,26 @@ export function AddClientDialog() {
                                         value={searchQuery}
                                         onValueChange={setSearchQuery}
                                     />
-                                    <CommandList 
-                                        className="max-h-64 overflow-y-auto"
+                                    <CommandList
+                                        className="max-h-[300px]"
                                         onWheel={(e) => {
-                                            const target = e.currentTarget;
-                                            target.scrollTop += e.deltaY;
+                                            e.currentTarget.scrollTop += e.deltaY;
                                         }}
                                     >
-                                        {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
-                                        {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && (
-                                            <CommandEmpty>
+                                        <CommandEmpty>
+                                            {isSearching && searchQuery.length >= 2 ? (
+                                                <div className="p-2 flex justify-center items-center">
+                                                    <Loader2 className="h-4 w-4 animate-spin"/>
+                                                </div>
+                                            ) : (searchQuery.length >= 2 && !isSearching && searchResults.length === 0) ? (
                                                 <div className="py-4 text-center text-sm">
                                                     <p className="mb-2">No restaurant found.</p>
-                                                    <Button variant="link" className="p-0 h-auto" onClick={() => setStep('add')}>
+                                                    <Button variant="link" className="p-0 h-auto" onClick={goToAddStep}>
                                                         Add a new restaurant instead?
                                                     </Button>
                                                 </div>
-                                            </CommandEmpty>
-                                        )}
+                                            ) : null}
+                                        </CommandEmpty>
                                         <CommandGroup>
                                             {searchResults.map((restaurant) => (
                                                 <CommandItem
@@ -226,7 +238,7 @@ export function AddClientDialog() {
                 return (
                      <Form {...addRestaurantForm}>
                         <form onSubmit={addRestaurantForm.handleSubmit(onAddRestaurantSubmit)} className="space-y-4" autoComplete="off">
-                            <Button variant="ghost" size="sm" className="mb-2 -ml-3" onClick={() => setStep('search')}>
+                            <Button variant="ghost" size="sm" className="mb-2 -ml-3" onClick={goToSearchStep}>
                                 <ArrowLeft className="mr-2 h-4 w-4" /> Back to Search
                             </Button>
                             <FormField control={addRestaurantForm.control} name="name" render={({ field }) => (

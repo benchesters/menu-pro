@@ -22,9 +22,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const restaurants = await getRestaurantListAction();
   const headerList = headers();
   const isLoggedIn = headerList.get('x-is-logged-in') === 'true';
+  const restaurants = await getRestaurantListAction();
 
   return (
     <html lang="en" suppressHydrationWarning>
