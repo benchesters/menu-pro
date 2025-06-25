@@ -37,11 +37,28 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
   const restaurantsCollection = await getRestaurantsCollection();
 
   try {
-    // Correctly format the query for a text index "AND" search.
-    // Each term is wrapped in escaped quotes to ensure all terms must be present.
-    const searchTerms = query.split(/\s+/).filter(Boolean).map(term => `"${term}"`).join(' ');
+    const searchTerms = query.split(/\s+/).filter(Boolean);
 
-    const mongoQuery = { $text: { $search: searchTerms } };
+    // Create an array of $or conditions, one for each search term.
+    const andClauses = searchTerms.map(term => {
+      const escapedTerm = term.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+      const regex = new RegExp(escapedTerm, 'i'); // 'i' for case-insensitive
+
+      // Each term must be found in at least one of these fields.
+      return {
+        $or: [
+          { restaurant_name: regex },
+          { restaurant_name_th: regex },
+          { city: regex },
+          { street_address: regex },
+          { cuisine: regex },
+          { cuisine_th: regex },
+        ]
+      };
+    });
+
+    // Combine all the term conditions with an $and.
+    const mongoQuery = { $and: andClauses };
 
     const projection = {
       id: 1,
@@ -49,11 +66,11 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
       street_address: 1,
       city: 1,
       _id: 0,
-      score: { $meta: "textScore" } // Project the text search score for sorting
     };
     
+    // With this manual query, we can't sort by textScore, so we sort by name.
     const sortOrder = {
-        score: { $meta: "textScore" } // Sort by relevance score
+        restaurant_name: 1
     };
 
     const results = await restaurantsCollection.find(mongoQuery, {
@@ -70,40 +87,7 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
 
   } catch (err: any) {
     console.error('Restaurant search failed:', err.message);
-    // As a fallback for environments where the text index might not be set up,
-    // we can use a slower but more reliable regex search.
-    try {
-        console.warn('Text search failed, falling back to regex search. Ensure a text index exists for optimal performance.');
-        const words = query.split(/\s+/).filter(Boolean);
-        const andClauses = words.map(word => {
-          const escapedWord = word.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-          const regex = new RegExp(escapedWord, 'i');
-          return {
-            $or: [
-              { restaurant_name: regex },
-              { restaurant_name_th: regex },
-              { city: regex },
-              { street_address: regex },
-              { cuisine: regex },
-              { cuisine_th: regex },
-            ]
-          };
-        });
-
-        const regexQuery = { $and: andClauses };
-        const projection = { id: 1, restaurant_name: 1, street_address: 1, city: 1, _id: 0 };
-        const results = await restaurantsCollection.find(regexQuery, { projection, limit }).toArray();
-        
-        return results.map((r: any) => ({
-            id: r.id,
-            restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
-            street_address: r.street_address || 'No address provided',
-            city: r.city || 'No city provided'
-        }));
-    } catch (fallbackErr: any) {
-        console.error('Fallback regex search also failed:', fallbackErr.message);
-        return [];
-    }
+    return [];
   }
 }
 
