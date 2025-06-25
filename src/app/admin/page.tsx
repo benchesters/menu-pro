@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AddClientDialog } from '@/components/admin/AddClientDialog';
+import { ExternalLink } from 'lucide-react';
 
 // Define a type for the client data for this page
 type Client = {
@@ -36,6 +37,7 @@ export default async function AdminPage() {
         <Table>
             <TableHeader>
                 <TableRow>
+                    <TableHead className="w-[120px]">ID</TableHead>
                     <TableHead>Restaurant</TableHead>
                     <TableHead>Contact</TableHead>
                     <TableHead>Status</TableHead>
@@ -46,7 +48,18 @@ export default async function AdminPage() {
             <TableBody>
                 {clients.length > 0 ? clients.map(client => (
                     <TableRow key={client.id}>
-                        <TableCell className="font-medium">{client.restaurant_name}</TableCell>
+                        <TableCell className="font-mono text-sm">{client.id}</TableCell>
+                        <TableCell className="font-medium">
+                            <a
+                                href={`https://${client.id}.deegwa.com`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-2 text-primary hover:underline underline-offset-4"
+                            >
+                                {client.restaurant_name}
+                                <ExternalLink className="h-3 w-3" />
+                            </a>
+                        </TableCell>
                         <TableCell>
                             <div>{client.clientDetails.contactName}</div>
                             <div className="text-sm text-muted-foreground">{client.clientDetails.contactEmail}</div>
@@ -66,7 +79,7 @@ export default async function AdminPage() {
                     </TableRow>
                 )) : (
                     <TableRow>
-                        <TableCell colSpan={5} className="h-24 text-center">
+                        <TableCell colSpan={6} className="h-24 text-center">
                             No clients onboarded yet. Click "Add New Client" to get started.
                         </TableCell>
                     </TableRow>
