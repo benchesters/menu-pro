@@ -40,7 +40,10 @@ export function AppSidebar() {
   }
   
   const getIsActive = (view: string) => {
-    return currentView === view;
+    if (view === 'translations') {
+      return pathname === '/translations';
+    }
+    return currentView === view && pathname === '/';
   }
 
   return (
@@ -52,6 +55,24 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
+           <SidebarMenuItem>
+            <SidebarMenuButton tooltip={{children: t('DASHBOARD'), side:'right'}} disabled>
+              <LayoutDashboard />
+              {t('DASHBOARD')}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip={{children: t('REPORTS'), side:'right'}} disabled>
+              <BarChart />
+              {t('REPORTS')}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip={{children: t('ORDERS'), side:'right'}} disabled>
+              <Package />
+              {t('ORDERS')}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={() => handleNavigate('menu')} tooltip={{children: t('MENU_MANAGEMENT'), side:'right'}} isActive={getIsActive('menu')}>
               <ClipboardList />
@@ -65,7 +86,7 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
            <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('translations')} tooltip={{children: t('TRANSLATIONS'), side:'right'}} isActive={getIsActive('translations') || pathname === '/translations'}>
+            <SidebarMenuButton onClick={() => handleNavigate('translations')} tooltip={{children: t('TRANSLATIONS'), side:'right'}} isActive={getIsActive('translations')}>
               <Languages />
               {t('TRANSLATIONS')}
             </SidebarMenuButton>
@@ -80,6 +101,18 @@ export function AppSidebar() {
             <SidebarMenuButton onClick={() => handleNavigate('settings')} tooltip={{children: t('SETTINGS'), side:'right'}} isActive={getIsActive('settings')}>
               <Settings />
               {t('SETTINGS')}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <SidebarMenuButton tooltip={{children: t('REQUEST_CHANGES'), side:'right'}} disabled>
+              <MessageSquare />
+              {t('REQUEST_CHANGES')}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <SidebarMenuButton tooltip={{children: t('OPENING_TIMES'), side:'right'}} disabled>
+              <Clock />
+              {t('OPENING_TIMES')}
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

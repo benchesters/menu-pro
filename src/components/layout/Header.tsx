@@ -9,7 +9,7 @@ import { useLanguage } from '@/hooks/use-language';
 import { useState, useTransition, useEffect } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { RefreshCw, Loader2, Check, ChevronsUpDown } from 'lucide-react';
+import { RefreshCw, Loader2, Check, ChevronsUpDown, ChevronDown } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +24,7 @@ import { refreshAllFromSheetsAction, searchRestaurantsAction, getRestaurantNameA
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 
@@ -37,20 +38,20 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
     const searchParams = useSearchParams();
     const { toast } = useToast();
     const currentRestaurantId = searchParams.get('restaurant_id') || '99999';
-    const currentView = searchParams.get('view') || 'menu';
+    
     const { language, setLanguage } = useLanguage();
     const { t } = useTranslations();
     const [isRefreshing, startRefreshTransition] = useTransition();
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     
-    // State for the restaurant search combobox
     const [open, setOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [searchResults, setSearchResults] = useState<Pick<Restaurant, 'id' | 'restaurant_name'>[]>(initialRestaurants);
     const [selectedRestaurant, setSelectedRestaurant] = useState<Pick<Restaurant, 'id' | 'restaurant_name'> | null>(null);
     const [isSearching, startSearchTransition] = useTransition();
 
-     // Effect to set the currently selected restaurant for display
+    const currentView = (pathname === '/translations' ? 'translations' : searchParams.get('view')) || 'menu';
+
     useEffect(() => {
         const findAndSetCurrent = async () => {
             const foundInInitial = initialRestaurants.find(r => String(r.id) === currentRestaurantId);
@@ -61,7 +62,6 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
             } else if (foundInSearch) {
                 setSelectedRestaurant(foundInSearch);
             } else {
-                // If not in any current list, fetch its name by ID for display
                 const name = await getRestaurantNameAction(Number(currentRestaurantId));
                 if (name) {
                     setSelectedRestaurant({ id: Number(currentRestaurantId), restaurant_name: name });
@@ -73,14 +73,11 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
         findAndSetCurrent();
     }, [currentRestaurantId, initialRestaurants, searchResults]);
 
-    // Effect to search for restaurants as the user types
     useEffect(() => {
         const handler = setTimeout(() => {
             if (searchQuery.length > 0) {
                 startSearchTransition(async () => {
                     const results = await searchRestaurantsAction(searchQuery);
-                    // Add the currently selected restaurant to the search results if it's not already there
-                    // This prevents it from disappearing from the list while searching
                     if (selectedRestaurant && !results.some(r => r.id === selectedRestaurant.id)) {
                         setSearchResults([selectedRestaurant, ...results]);
                     } else {
@@ -90,7 +87,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
             } else {
                 setSearchResults(initialRestaurants);
             }
-        }, 200); // Debounce search by 200ms
+        }, 200);
 
         return () => {
             clearTimeout(handler);
@@ -110,8 +107,9 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
 
     const handleViewChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
+        const path = value === 'translations' ? '/translations' : '/';
         params.set('view', value);
-        router.push(`${pathname}?${params.toString()}`);
+        router.push(`${path}?${params.toString()}`);
     }
 
     const handleRefresh = () => {
@@ -200,6 +198,26 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
         </Popover>
     );
 
+    const pageSelectorDropdown = (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="text-xl font-semibold h-auto py-2 px-4">
+                    <span>{currentPage.label}</span>
+                    <ChevronDown className="ml-2 h-5 w-5" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+                <DropdownMenuRadioGroup value={currentView} onValueChange={handleViewChange}>
+                    {pageOptions.map(option => (
+                        <DropdownMenuRadioItem key={option.value} value={option.value}>
+                            {option.label}
+                        </DropdownMenuRadioItem>
+                    ))}
+                </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+
   return (
     <>
     <header className="sticky top-0 z-10 flex h-20 items-center gap-4 border-b bg-background px-4 wide:px-6">
@@ -209,7 +227,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
 
         {/* Desktop View */}
         <div className="hidden wide:flex items-center gap-4 flex-1">
-            <h1 className="font-semibold text-2xl">{currentPage.label}</h1>
+            {pageSelectorDropdown}
         </div>
       
         <div className="flex items-center gap-4 ml-auto">
