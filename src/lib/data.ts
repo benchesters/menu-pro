@@ -29,62 +29,57 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
 }
 
 /**
- * Performs a robust, case-insensitive "AND" search across multiple fields using regex.
- * This approach is more reliable than a text index if the index is not configured or behaving unexpectedly.
- * It's slower than a perfect text index but guarantees correctness.
+ * Performs a search for restaurants using the MongoDB text index.
+ * Note: This requires a text index to be created on the `restaurants` collection.
+ * You can create it with the following command in mongosh:
+ * db.restaurants.createIndex({
+ *   restaurant_name: "text",
+ *   restaurant_name_th: "text",
+ *   city: "text",
+ *   street_address: "text",
+ *   cuisine: "text",
+ *   cuisine_th: "text"
+ * })
  */
-export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'>[]> {
+export async function searchRestaurants(query: string, limit: number = 50): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'>[]> {
   noStore();
   if (!query || query.trim().length < 2) {
     return [];
   }
+  const restaurantsCollection = await getRestaurantsCollection();
+  
+  // For a multi-word query like "subway bangkok", MongoDB's $text operator
+  // performs an OR search by default. To enforce an AND search where all
+  // terms must be present, we wrap each term in double quotes.
+  const formattedQuery = query.trim().split(/\s+/).map(term => `"${term}"`).join(' ');
+
   try {
-    const restaurantsCollection = await getRestaurantsCollection();
-    // Creates a case-insensitive regex for each word in the query.
-    // The `replace` handles special regex characters to avoid errors.
-    const searchTerms = query.trim().split(/\s+/).map(term => new RegExp(term.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i'));
-
-    // This query structure ensures that ALL search terms match.
-    // For each term, it can match in ANY of the specified fields ($or).
-    // The top-level $and ensures all terms must be found somewhere.
-    const finalQuery = {
-        $and: searchTerms.map(term => ({
-            $or: [
-                { restaurant_name: term },
-                { restaurant_name_th: term },
-                { city: term },
-                { street_address: term },
-                { cuisine: term },
-                { cuisine_th: term }
-            ]
-        }))
-    };
-
-    const restaurants = await restaurantsCollection.find(
-      finalQuery,
+    const results = await restaurantsCollection.find(
+      { $text: { $search: formattedQuery } },
       {
         projection: {
+          score: { $meta: "textScore" },
           id: 1,
           restaurant_name: 1,
           street_address: 1,
           city: 1,
           _id: 0
-        }
+        },
+        sort: { score: { $meta: "textScore" } },
+        limit: limit
       }
-    )
-    .limit(50) // Limit results to prevent performance issues with very broad queries.
-    .toArray();
-
-    return restaurants.map(r => ({ 
-        id: r.id, 
-        restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
-        street_address: r.street_address || 'No address provided',
-        city: r.city || 'No city provided'
+    ).toArray();
+    
+    return results.map(r => ({
+      id: r.id,
+      restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
+      street_address: r.street_address || 'No address provided',
+      city: r.city || 'No city provided'
     }));
-
-  } catch (error) {
-    console.error('Failed to search restaurants with regex:', error);
-    // Return empty array on error to prevent crashing the app.
+  } catch (err: any) {
+    console.error('Text search failed:', err.message);
+    // This can happen if the text index doesn't exist.
+    // Returning an empty array to prevent the app from crashing.
     return [];
   }
 }
