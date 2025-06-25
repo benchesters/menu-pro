@@ -37,7 +37,11 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
   const restaurantsCollection = await getRestaurantsCollection();
 
   try {
-    const mongoQuery = { $text: { $search: query } };
+    // Correctly format the search query to ensure an AND search for all terms.
+    // "Subway Bangkok" becomes "\"Subway\" \"Bangkok\""
+    const formattedQuery = query.trim().split(/\s+/).map(word => `"${word}"`).join(' ');
+
+    const mongoQuery = { $text: { $search: formattedQuery } };
     
     const projection = {
         id: 1,
