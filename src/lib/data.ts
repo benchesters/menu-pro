@@ -37,27 +37,40 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
   const restaurantsCollection = await getRestaurantsCollection();
 
   try {
-    // The query for the text search.
-    const mongoQuery = { $text: { $search: query } };
+    const words = query.split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+        return [];
+    }
 
-    // The projection to return only necessary fields AND the search score.
+    const regexes = words.map(word => new RegExp(word, 'i'));
+
+    // This creates an AND condition for each word in the search query.
+    // For each word, it must match at least one of the fields in the $or array.
+    const andConditions = regexes.map(regex => ({
+        $or: [
+            { restaurant_name: regex },
+            { restaurant_name_th: regex },
+            { city: regex },
+            { street_address: regex },
+            { cuisine: regex },
+            { cuisine_th: regex },
+            { 'menu.foods.food_name': regex },
+        ],
+    }));
+
+    const mongoQuery = { $and: andConditions };
+
     const projection = {
       id: 1,
       restaurant_name: 1,
       street_address: 1,
       city: 1,
       _id: 0,
-      score: { $meta: "textScore" } // Include the score for sorting.
     };
     
-    // The sort order, by relevance score.
-    const sortOrder = {
-        score: { $meta: "textScore" }
-    };
-
     const results = await restaurantsCollection.find(mongoQuery, {
         projection
-    }).sort(sortOrder).limit(limit).toArray();
+    }).limit(limit).toArray();
     
     return results.map((r: any) => ({
       id: r.id,
