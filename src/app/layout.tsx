@@ -10,7 +10,7 @@ import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
 import { getRestaurantListAction } from '@/lib/actions';
-import { headers } from 'next/headers';
+import { getSession } from '@/lib/session';
 
 export const metadata: Metadata = {
   title: 'Menu Management',
@@ -22,8 +22,8 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const headerList = headers();
-  const isLoggedIn = headerList.get('x-is-logged-in') === 'true';
+  const session = await getSession();
+  const isLoggedIn = session.isLoggedIn;
   const restaurants = await getRestaurantListAction();
 
   return (
