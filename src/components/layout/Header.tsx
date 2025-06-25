@@ -50,11 +50,6 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
     const [selectedRestaurant, setSelectedRestaurant] = useState<Pick<Restaurant, 'id' | 'restaurant_name'> | null>(null);
     const [isSearching, startSearchTransition] = useTransition();
 
-    const selectedRestaurantRef = useRef(selectedRestaurant);
-    selectedRestaurantRef.current = selectedRestaurant;
-
-    const currentView = (pathname === '/translations' ? 'translations' : searchParams.get('view')) || 'menu';
-
     useEffect(() => {
         const findAndSetCurrent = async () => {
             const foundInInitial = initialRestaurants.find(r => String(r.id) === currentRestaurantId);
@@ -64,34 +59,33 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                 setSelectedRestaurant(foundInInitial);
             } else if (foundInSearch) {
                 setSelectedRestaurant(foundInSearch);
-            } else {
+            } else if (currentRestaurantId) {
                 const name = await getRestaurantNameAction(Number(currentRestaurantId));
                 if (name) {
-                    setSelectedRestaurant({ id: Number(currentRestaurantId), restaurant_name: name });
+                    const newRestaurant = { id: Number(currentRestaurantId), restaurant_name: name };
+                    setSelectedRestaurant(newRestaurant);
+                    if (!searchResults.some(r => r.id === newRestaurant.id)) {
+                        setSearchResults(prev => [newRestaurant, ...prev]);
+                    }
                 } else {
                     setSelectedRestaurant(null); 
                 }
             }
         };
         findAndSetCurrent();
-    }, [currentRestaurantId, initialRestaurants, searchResults]);
+    }, [currentRestaurantId, initialRestaurants]);
 
     useEffect(() => {
         const handler = setTimeout(() => {
-            if (searchQuery.length > 0) {
+            if (searchQuery.trim().length > 1) {
                 startSearchTransition(async () => {
                     const results = await searchRestaurantsAction(searchQuery);
-                    const currentSelected = selectedRestaurantRef.current;
-                    if (currentSelected && !results.some(r => r.id === currentSelected.id)) {
-                        setSearchResults([currentSelected, ...results]);
-                    } else {
-                        setSearchResults(results);
-                    }
+                    setSearchResults(results);
                 });
             } else {
                 setSearchResults(initialRestaurants);
             }
-        }, 200);
+        }, 300); // 300ms debounce
 
         return () => {
             clearTimeout(handler);
@@ -150,7 +144,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
         { value: 'settings', label: t('SETTINGS') }
     ];
     
-    const currentPage = pageOptions.find(p => p.value === currentView) || pageOptions[0];
+    const currentPage = pageOptions.find(p => p.value === ((pathname === '/translations' ? 'translations' : searchParams.get('view')) || 'menu')) || pageOptions[0];
 
     const restaurantSearchCombobox = (
          <Popover open={open} onOpenChange={setOpen}>
@@ -176,7 +170,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                     />
                     <CommandList>
                         {isSearching && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
-                        <CommandEmpty>No restaurant found.</CommandEmpty>
+                        {!isSearching && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
                         <CommandGroup>
                             {searchResults.map((restaurant) => (
                                 <CommandItem
@@ -211,7 +205,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-                <DropdownMenuRadioGroup value={currentView} onValueChange={handleViewChange}>
+                <DropdownMenuRadioGroup value={currentPage.value} onValueChange={handleViewChange}>
                     {pageOptions.map(option => (
                         <DropdownMenuRadioItem key={option.value} value={option.value}>
                             {option.label}

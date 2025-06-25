@@ -58,9 +58,12 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   }
   try {
     const restaurantsCollection = await getRestaurantsCollection();
+    
+    // To perform an AND search with the text index, we wrap each term in double quotes.
+    // "Subway Bangkok" becomes "\"Subway\" \"Bangkok\""
+    const searchTerms = query.split(' ').filter(Boolean).map(term => `"${term}"`).join(' ');
 
-    // Use MongoDB's native text search operator ($text) for powerful, multi-field searching.
-    const finalQuery = { $text: { $search: query } };
+    const finalQuery = { $text: { $search: searchTerms } };
 
     const restaurants = await restaurantsCollection.find(
       finalQuery,
@@ -69,23 +72,22 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
           id: 1,
           restaurant_name: 1,
           _id: 0,
-          score: { $meta: "textScore" } // Project the relevance score
+          score: { $meta: "textScore" }
         }
       }
     )
-    .sort({ score: { $meta: "textScore" } }) // Sort by relevance
-    .limit(50) // Limit to top 50 results for performance
+    .sort({ score: { $meta: "textScore" } })
+    .limit(50)
     .toArray();
 
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
   } catch (error) {
     console.error('Failed to search restaurants:', error);
-    // Add a check for a common error when the text index is missing.
     if ((error as Error).message.includes('text index required')) {
       console.error('---');
       console.error('TEXT INDEX MISSING: The search failed because the required text index does not exist on the `restaurants` collection. Please see the instructions in the `searchRestaurants` function in `src/lib/data.ts`.');
       console.error('---');
-      return []; // Return empty so the app doesn't crash.
+      return [];
     }
     return [];
   }
