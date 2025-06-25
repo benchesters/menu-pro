@@ -26,6 +26,7 @@ const SettingsFormSchema = z.object({
   city: z.string().optional(),
   postal_code: z.string().optional(),
   cuisine: z.string().optional(),
+  cuisine_th: z.string().optional(),
   menuImportUrl: z.string().url('Invalid URL.').or(z.literal('')),
   choiceGroupImportUrl: z.string().url('Invalid URL.').or(z.literal('')),
   translationsImportUrl: z.string().url('Invalid URL.').or(z.literal('')),
@@ -53,6 +54,7 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
       city: restaurantData.city || '',
       postal_code: restaurantData.postal_code || '',
       cuisine: restaurantData.cuisine || '',
+      cuisine_th: restaurantData.cuisine_th || '',
       menuImportUrl: restaurantData.menuImportUrl || '',
       choiceGroupImportUrl: restaurantData.choiceGroupImportUrl || '',
       translationsImportUrl: restaurantData.translationsImportUrl || '',
@@ -115,17 +117,30 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                                 )}
                             />
                         </div>
-                         <FormField
-                            control={form.control}
-                            name="cuisine"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>{t('CUISINE')}</FormLabel>
-                                    <FormControl><Input placeholder="e.g. Thai, Italian, Fusion" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                        <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="cuisine"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>{t('CUISINE')}</FormLabel>
+                                        <FormControl><Input placeholder="e.g. Thai, Italian, Fusion" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="cuisine_th"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>{t('CUISINE_TH')}</FormLabel>
+                                        <FormControl><Input placeholder="เช่น ไทย, อิตาเลียน, ฟิวชั่น" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
                     </CardContent>
                     <Separator />
                     <CardHeader>

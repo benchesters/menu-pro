@@ -152,6 +152,10 @@
     "en": "Cuisine",
     "th": "ประเภทอาหาร"
   },
+  "CUISINE_TH": {
+    "en": "Cuisine (TH)",
+    "th": "ประเภทอาหาร (ไทย)"
+  },
   "DASHBOARD": {
     "en": "Dashboard",
     "th": "แดชบอร์ด"

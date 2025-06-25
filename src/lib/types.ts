@@ -106,4 +106,5 @@ export interface Restaurant {
     city?: string;
     postal_code?: string;
     cuisine?: string;
+    cuisine_th?: string;
 }

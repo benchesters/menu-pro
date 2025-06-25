@@ -1578,6 +1578,7 @@ const RestaurantSettingsSchema = z.object({
   city: z.string().optional(),
   postal_code: z.string().optional(),
   cuisine: z.string().optional(),
+  cuisine_th: z.string().optional(),
   menuImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
   choiceGroupImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
   translationsImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),

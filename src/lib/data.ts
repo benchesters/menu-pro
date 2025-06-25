@@ -55,6 +55,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         city: 1,
         postal_code: 1,
         cuisine: 1,
+        cuisine_th: 1,
     };
     if (options.includeMenu || options.includeDeleted) {
         projection["menu.foods"] = 1;
@@ -224,6 +225,14 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         cuisineString = cuisineData;
     }
 
+    const cuisineThData = restaurantDoc.cuisine_th;
+    let cuisineThString = '';
+    if (Array.isArray(cuisineThData)) {
+        cuisineThString = cuisineThData.map(c => (typeof c === 'object' && c !== null && (c as any).name) ? (c as any).name : String(c)).join(', ');
+    } else if (typeof cuisineThData === 'string') {
+        cuisineThString = cuisineThData;
+    }
+
     return {
       _id: restaurantDoc._id.toString(),
       id: restaurantDoc.id,
@@ -247,6 +256,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       city: restaurantDoc.city,
       postal_code: restaurantDoc.postal_code,
       cuisine: cuisineString, // Use transformed string
+      cuisine_th: cuisineThString,
     };
   } catch (error) {
     console.error(`Failed to fetch data for restaurant ${restaurantId}:`, error);
