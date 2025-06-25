@@ -28,7 +28,7 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
   }
 }
 
-export async function searchRestaurants(query: string, limit: number = 50): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'>[]> {
+export async function searchRestaurants(query: string, limit: number = 200): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'>[]> {
   noStore();
   if (!query || query.trim().length < 2) {
     return [];
@@ -347,3 +347,5 @@ export async function getDeletedData(restaurantId: number): Promise<{deletedDish
     
     return { deletedDishes, deletedChoiceGroups };
 }
+
+    
