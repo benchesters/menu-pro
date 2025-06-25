@@ -1748,3 +1748,43 @@ export async function logoutAction() {
   session.destroy();
   redirect('/login');
 }
+
+const OnboardingFormSchema = z.object({
+    contactName: z.string().min(1, 'Contact name is required.'),
+    contactEmail: z.string().email('Please enter a valid email.'),
+    isLive: z.boolean().default(false),
+    subscription: z.object({
+        amount: z.coerce.number().min(0, 'Amount must be positive.'),
+        frequency: z.enum(['monthly', 'annual']),
+        lengthInMonths: z.coerce.number().int().min(1, 'Subscription must be at least 1 month.'),
+    })
+});
+
+type OnboardingFormValues = z.infer<typeof OnboardingFormSchema>;
+
+export async function onboardClientAction(restaurantId: number, data: OnboardingFormValues) {
+    const validatedFields = OnboardingFormSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid data provided.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: { clientDetails: validatedFields.data } }
+        );
+
+        if (result.matchedCount === 0) {
+            return { error: 'Restaurant not found to onboard.' };
+        }
+
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to onboard client.' };
+    }
+}

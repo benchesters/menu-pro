@@ -2,7 +2,7 @@ import { getOnboardedClients } from '@/lib/data';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { PlusCircle } from 'lucide-react';
+import { AddClientDialog } from '@/components/admin/AddClientDialog';
 
 // Define a type for the client data for this page
 type Client = {
@@ -30,10 +30,7 @@ export default async function AdminPage() {
           <h1 className="text-2xl font-bold">Admin Dashboard</h1>
           <p className="text-muted-foreground">Manage your restaurant clients and platform settings here.</p>
         </div>
-        <Button>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Add New Client
-        </Button>
+        <AddClientDialog />
       </div>
       <div className="border rounded-lg bg-white">
         <Table>
