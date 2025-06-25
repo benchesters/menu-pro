@@ -36,34 +36,28 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
 
   const restaurantsCollection = await getRestaurantsCollection();
   
-  // This robust method uses regular expressions to ensure all search terms are found.
-  // It's more reliable than the text index which was causing issues.
-  const terms = query.trim().split(/\s+/).filter(Boolean);
-  const regexConditions = terms.map(term => {
-    const regex = new RegExp(term, 'i'); // 'i' for case-insensitive
-    return {
-      $or: [
-        { restaurant_name: regex },
-        { restaurant_name_th: regex },
-        { city: regex },
-        { street_address: regex },
-        { cuisine: regex },
-        { cuisine_th: regex },
-      ]
-    };
-  });
-
-  const mongoQuery = { $and: regexConditions };
-
   try {
+    // This query uses the text index you created.
+    // The database will use the weights assigned (e.g., city: 8, restaurant_name: 10) 
+    // to calculate a relevance score for each match.
+    const mongoQuery = { $text: { $search: query } };
+
+    // We project the score so we can sort by it.
+    const projection = {
+      id: 1,
+      restaurant_name: 1,
+      street_address: 1,
+      city: 1,
+      _id: 0,
+      score: { $meta: "textScore" }
+    };
+
+    // Sorting by the textScore ensures the most relevant results (with higher weights) appear first.
+    const sortOrder = { score: { $meta: "textScore" } };
+
     const results = await restaurantsCollection.find(mongoQuery, {
-      projection: {
-        id: 1,
-        restaurant_name: 1,
-        street_address: 1,
-        city: 1,
-        _id: 0
-      },
+      projection: projection,
+      sort: sortOrder,
       limit: limit
     }).toArray();
     
@@ -74,8 +68,8 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
       city: r.city || 'No city provided'
     }));
   } catch (err: any) {
-    console.error('Regex search failed:', err.message);
-    return [];
+    console.error('Text search failed. Ensure the "RestaurantTextIndex" text index exists on the `restaurants` collection.', err.message);
+    return []; // Return empty on error to prevent crashes.
   }
 }
 
