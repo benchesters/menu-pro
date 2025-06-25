@@ -37,11 +37,28 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
   const restaurantsCollection = await getRestaurantsCollection();
 
   try {
-    // This correctly formats the query for a text index "AND" search.
-    // A query for "Subway Bangkok" becomes "\"Subway\" \"Bangkok\""
-    const searchQuery = query.split(/\s+/).filter(Boolean).map(word => `"${word}"`).join(' ');
+    const words = query.split(/\s+/).filter(Boolean);
 
-    const mongoQuery = { $text: { $search: searchQuery } };
+    // For each word, create a condition that it must appear in AT LEAST ONE of the fields.
+    const andClauses = words.map(word => {
+      // Escape special regex characters in the search word.
+      const escapedWord = word.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+      const regex = new RegExp(escapedWord, 'i'); // 'i' for case-insensitivity
+
+      return {
+        $or: [
+          { restaurant_name: { $regex: regex } },
+          { restaurant_name_th: { $regex: regex } },
+          { city: { $regex: regex } },
+          { street_address: { $regex: regex } },
+          { cuisine: { $regex: regex } },
+          { cuisine_th: { $regex: regex } },
+        ]
+      };
+    });
+
+    // Combine all word conditions with an AND. The document must match ALL words.
+    const mongoQuery = { $and: andClauses };
 
     const projection = {
       id: 1,
@@ -49,18 +66,17 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
       street_address: 1,
       city: 1,
       _id: 0,
-      score: { $meta: "textScore" } // Project the text score for sorting by relevance
     };
-
+    
     const sortOrder = {
-        score: { $meta: "textScore" } // Sort by relevance score
+        restaurant_name: 1
     };
 
     const results = await restaurantsCollection.find(mongoQuery, {
         projection,
         limit
     }).sort(sortOrder).toArray();
-
+    
     return results.map(r => ({
       id: r.id,
       restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
