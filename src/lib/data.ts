@@ -29,35 +29,9 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
 }
 
 /**
- * Performs a text search on the restaurants collection using a text index.
- * This requires a one-time setup on the database.
- *
- * In `mongosh`, run this command to create the required index:
- * ```
- * db.restaurants.createIndex(
- *   {
- *     restaurant_name: "text",
- *     restaurant_name_th: "text",
- *     city: "text",
- *     street_address: "text",
- *     cuisine: "text",
- *     cuisine_th: "text",
- *     "menu.foods.food_name": "text"
- *   },
- *   {
- *     name: "RestaurantTextIndex",
- *     weights: {
- *       restaurant_name: 10,
- *       restaurant_name_th: 10,
- *       city: 8,
- *       cuisine: 5,
- *       cuisine_th: 5,
- *       street_address: 3,
- *       "menu.foods.food_name": 2
- *     }
- *   }
- * )
- * ```
+ * Performs a robust, case-insensitive "AND" search across multiple fields using regex.
+ * This approach is more reliable than a text index if the index is not configured or behaving unexpectedly.
+ * It's slower than a perfect text index but guarantees correctness.
  */
 export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'>[]> {
   noStore();
@@ -66,11 +40,26 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   }
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    
-    // The $text operator on a text index will perform a logical AND of the terms in the search string.
-    // For example, a search for "subway bangkok" will find documents containing both "subway" AND "bangkok".
-    const finalQuery = { $text: { $search: query } };
-    
+    // Creates a case-insensitive regex for each word in the query.
+    // The `replace` handles special regex characters to avoid errors.
+    const searchTerms = query.trim().split(/\s+/).map(term => new RegExp(term.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i'));
+
+    // This query structure ensures that ALL search terms match.
+    // For each term, it can match in ANY of the specified fields ($or).
+    // The top-level $and ensures all terms must be found somewhere.
+    const finalQuery = {
+        $and: searchTerms.map(term => ({
+            $or: [
+                { restaurant_name: term },
+                { restaurant_name_th: term },
+                { city: term },
+                { street_address: term },
+                { cuisine: term },
+                { cuisine_th: term }
+            ]
+        }))
+    };
+
     const restaurants = await restaurantsCollection.find(
       finalQuery,
       {
@@ -79,13 +68,12 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
           restaurant_name: 1,
           street_address: 1,
           city: 1,
-          _id: 0,
-          score: { $meta: "textScore" }
+          _id: 0
         }
       }
     )
-    .sort({ score: { $meta: "textScore" } })
-    .toArray(); // No limit, to return all matches.
+    .limit(50) // Limit results to prevent performance issues with very broad queries.
+    .toArray();
 
     return restaurants.map(r => ({ 
         id: r.id, 
@@ -95,7 +83,8 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
     }));
 
   } catch (error) {
-    console.error('Failed to search restaurants with text index:', error);
+    console.error('Failed to search restaurants with regex:', error);
+    // Return empty array on error to prevent crashing the app.
     return [];
   }
 }
@@ -324,7 +313,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     if (Array.isArray(cuisineThData)) {
         cuisineThString = cuisineThData.map(c => (typeof c === 'object' && c !== null && (c as any).name) ? (c as any).name : String(c)).join(', ');
     } else if (typeof cuisineThData === 'string') {
-        cuisineThString = cuisineThData;
+        cuisineThString = cuisineData;
     }
 
     return {

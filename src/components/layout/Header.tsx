@@ -6,10 +6,10 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
-import { useState, useTransition, useEffect, useRef } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { RefreshCw, Loader2, Check, ChevronsUpDown, ChevronDown } from 'lucide-react';
+import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,8 +31,6 @@ import { refreshAllFromSheetsAction, searchRestaurantsAction, getRestaurantHeade
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { cn } from '@/lib/utils';
-
 
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
@@ -54,49 +52,48 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
     
     const [open, setOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
-    const [searchResults, setSearchResults] = useState<RestaurantForHeader[]>(initialRestaurants);
-    const [selectedRestaurant, setSelectedRestaurant] = useState<RestaurantForHeader | null>(null);
+    const [searchResults, setSearchResults] = useState<RestaurantForHeader[]>([]);
     const [isSearching, startSearchTransition] = useTransition();
 
-    useEffect(() => {
-        const findAndSetCurrent = async () => {
-            const allKnownRestaurants = [...initialRestaurants, ...searchResults];
-            const found = allKnownRestaurants.find(r => String(r.id) === currentRestaurantId);
+    const [currentRestaurantDetails, setCurrentRestaurantDetails] = useState<RestaurantForHeader | null>(null);
+    const [isLoadingDetails, setIsLoadingDetails] = useState(true);
 
-            if (found && found.id === selectedRestaurant?.id) {
-                return; // Already up-to-date
+    useEffect(() => {
+        const fetchCurrentRestaurantDetails = async () => {
+            setIsLoadingDetails(true);
+            const foundInInitial = initialRestaurants.find(r => String(r.id) === currentRestaurantId);
+            if (foundInInitial) {
+                setCurrentRestaurantDetails(foundInInitial);
+                setIsLoadingDetails(false);
+                return;
             }
             
-            if (found) {
-                setSelectedRestaurant(found);
-            } else if (currentRestaurantId) {
-                const restaurantDetails = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
-                if (restaurantDetails) {
-                    setSelectedRestaurant(restaurantDetails);
-                } else {
-                    setSelectedRestaurant(null); 
-                }
+            const details = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
+            if (details) {
+                setCurrentRestaurantDetails(details);
             }
+            setIsLoadingDetails(false);
         };
-        findAndSetCurrent();
-    }, [currentRestaurantId, initialRestaurants, searchResults, selectedRestaurant]);
+        
+        fetchCurrentRestaurantDetails();
+    }, [currentRestaurantId, initialRestaurants]);
 
     useEffect(() => {
         const handler = setTimeout(() => {
-            if (searchQuery.trim().length >= 2) {
-                startSearchTransition(async () => {
-                    const results = await searchRestaurantsAction(searchQuery);
-                    setSearchResults(results);
-                });
-            } else if (searchQuery.trim().length === 0) {
-                setSearchResults(initialRestaurants);
+            if (searchQuery.trim().length < 2) {
+                setSearchResults([]);
+                return;
             }
+            startSearchTransition(async () => {
+                const results = await searchRestaurantsAction(searchQuery);
+                setSearchResults(results);
+            });
         }, 300); // 300ms debounce
 
         return () => {
             clearTimeout(handler);
         };
-    }, [searchQuery, initialRestaurants]);
+    }, [searchQuery]);
 
     const handleRestaurantChange = (restaurantId: number) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -107,7 +104,6 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
         router.push(`${pathname}?${params.toString()}`);
         setOpen(false);
     };
-
 
     const handleViewChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -162,7 +158,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                     className="w-[250px] justify-between"
                 >
                     <span className="truncate">
-                        {selectedRestaurant ? selectedRestaurant.restaurant_name : "Select restaurant..."}
+                        {isLoadingDetails ? "Loading..." : (currentRestaurantDetails ? currentRestaurantDetails.restaurant_name : "Select restaurant...")}
                     </span>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
@@ -176,7 +172,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                     />
                     <CommandList>
                         {isSearching && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
-                        {!isSearching && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
+                        {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
                         <CommandGroup>
                             {searchResults.map((restaurant) => (
                                 <CommandItem
