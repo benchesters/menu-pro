@@ -10,6 +10,10 @@ import fs from 'fs/promises';
 import path from 'path';
 import type { ToppingOption } from './types';
 import { parse } from 'papaparse';
+import { getSession } from './session';
+import { redirect } from 'next/navigation';
+import bcrypt from 'bcryptjs';
+
 
 // --- IMAGE HANDLING HELPERS ---
 
@@ -1700,4 +1704,47 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         console.error('Refresh from sheets failed:', e);
         return { error: e.message || 'An unexpected error occurred during refresh.' };
     }
+}
+
+export async function loginAction(formData: FormData) {
+  const email = formData.get('email') as string;
+  const password = formData.get('password') as string;
+
+  const mongo = await clientPromise;
+  const db = mongo.db('Deegwa');
+  const usersCollection = db.collection('users');
+
+  let user = await usersCollection.findOne({ email });
+
+  // One-time seed for the first admin user
+  if (!user && email === 'admin@menuaid.com' && password === 'password123') {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const result = await usersCollection.insertOne({
+      email: 'admin@menuaid.com',
+      password: hashedPassword,
+      name: 'Admin',
+      role: 'admin',
+      createdAt: new Date(),
+    });
+    // Re-fetch the user after creation
+    user = await usersCollection.findOne({ _id: result.insertedId });
+  }
+
+  if (user && (await bcrypt.compare(password, user.password))) {
+    const session = await getSession();
+    session.isLoggedIn = true;
+    session.username = user.name;
+    await session.save();
+    revalidatePath('/');
+    return redirect('/');
+  }
+
+  // On failure, redirect back to login. A real app would show an error message.
+  return redirect('/login');
+}
+
+export async function logoutAction() {
+  const session = await getSession();
+  session.destroy();
+  redirect('/login');
 }
