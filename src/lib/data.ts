@@ -49,6 +49,10 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         translationsImportUrl: 1,
         contact_email: 1,
         phone_number: 1,
+        street_address: 1,
+        city: 1,
+        postal_code: 1,
+        cuisine: 1,
     };
     if (options.includeMenu || options.includeDeleted) {
         projection["menu.foods"] = 1;
@@ -228,6 +232,10 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       translationsImportUrl: restaurantDoc.translationsImportUrl,
       contact_email: restaurantDoc.contact_email,
       phone_number: restaurantDoc.phone_number,
+      street_address: restaurantDoc.street_address,
+      city: restaurantDoc.city,
+      postal_code: restaurantDoc.postal_code,
+      cuisine: restaurantDoc.cuisine,
     };
   } catch (error) {
     console.error(`Failed to fetch data for restaurant ${restaurantId}:`, error);

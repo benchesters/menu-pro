@@ -8,6 +8,14 @@
     "en": "Actions",
     "th": "การกระทำ"
   },
+  "ADDRESS_INFORMATION": {
+    "en": "Address Information",
+    "th": "ข้อมูลที่อยู่"
+  },
+  "ADDRESS_INFORMATION_DESC": {
+    "en": "Manage the physical address of the restaurant.",
+    "th": "จัดการที่อยู่ของร้านอาหาร"
+  },
   "ADD_GROUP": {
     "en": "Add Group",
     "th": "เพิ่มกลุ่ม"
@@ -100,6 +108,10 @@
     "en": "Manage your topping and choice groups here.",
     "th": "จัดการท็อปปิ้งและกลุ่มตัวเลือกของคุณที่นี่"
   },
+  "CITY": {
+    "en": "City",
+    "th": "เมือง"
+  },
   "CLEAR_ALL": {
     "en": "Clear All",
     "th": "ล้างทั้งหมด"
@@ -135,6 +147,10 @@
   "CREATE_GROUP": {
     "en": "Create Group",
     "th": "สร้างกลุ่ม"
+  },
+  "CUISINE": {
+    "en": "Cuisine",
+    "th": "ประเภทอาหาร"
   },
   "DASHBOARD": {
     "en": "Dashboard",
@@ -328,6 +344,10 @@
     "en": "Phone Number",
     "th": "เบอร์โทรศัพท์"
   },
+  "POSTAL_CODE": {
+    "en": "Postal Code",
+    "th": "รหัสไปรษณีย์"
+  },
   "PRICE": {
     "en": "Price",
     "th": "ราคา"
@@ -427,6 +447,10 @@
   "SETTINGS_SAVED": {
     "en": "Settings Saved",
     "th": "บันทึกการตั้งค่าแล้ว"
+  },
+  "STREET_ADDRESS": {
+    "en": "Street Address",
+    "th": "ที่อยู่"
   },
   "TRASH": {
     "en": "Trash",

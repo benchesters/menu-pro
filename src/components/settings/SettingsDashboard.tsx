@@ -15,12 +15,17 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Loader2 } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
 
 const SettingsFormSchema = z.object({
   restaurant_name: z.string().min(1, 'Restaurant name is required.'),
   restaurant_name_th: z.string().optional(),
   contact_email: z.string().email('Invalid email address.').or(z.literal('')),
   phone_number: z.string().optional(),
+  street_address: z.string().optional(),
+  city: z.string().optional(),
+  postal_code: z.string().optional(),
+  cuisine: z.string().optional(),
   menuImportUrl: z.string().url('Invalid URL.').or(z.literal('')),
   choiceGroupImportUrl: z.string().url('Invalid URL.').or(z.literal('')),
   translationsImportUrl: z.string().url('Invalid URL.').or(z.literal('')),
@@ -44,6 +49,10 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
       restaurant_name_th: restaurantData.restaurant_name_th || '',
       contact_email: restaurantData.contact_email || '',
       phone_number: restaurantData.phone_number || '',
+      street_address: restaurantData.street_address || '',
+      city: restaurantData.city || '',
+      postal_code: restaurantData.postal_code || '',
+      cuisine: restaurantData.cuisine || '',
       menuImportUrl: restaurantData.menuImportUrl || '',
       choiceGroupImportUrl: restaurantData.choiceGroupImportUrl || '',
       translationsImportUrl: restaurantData.translationsImportUrl || '',
@@ -106,6 +115,17 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                                 )}
                             />
                         </div>
+                         <FormField
+                            control={form.control}
+                            name="cuisine"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>{t('CUISINE')}</FormLabel>
+                                    <FormControl><Input placeholder="e.g. Thai, Italian, Fusion" {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
                     </CardContent>
                     <Separator />
                     <CardHeader>
@@ -131,6 +151,48 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('PHONE_NUMBER')}</FormLabel>
+                                        <FormControl><Input {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
+                    </CardContent>
+                    <Separator />
+                    <CardHeader>
+                        <CardTitle>{t('ADDRESS_INFORMATION')}</CardTitle>
+                        <CardDescription>{t('ADDRESS_INFORMATION_DESC')}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <FormField
+                            control={form.control}
+                            name="street_address"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>{t('STREET_ADDRESS')}</FormLabel>
+                                    <FormControl><Textarea {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="city"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>{t('CITY')}</FormLabel>
+                                        <FormControl><Input {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="postal_code"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>{t('POSTAL_CODE')}</FormLabel>
                                         <FormControl><Input {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>

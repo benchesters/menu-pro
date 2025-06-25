@@ -102,4 +102,8 @@ export interface Restaurant {
     translationsImportUrl?: string;
     contact_email?: string;
     phone_number?: string;
+    street_address?: string;
+    city?: string;
+    postal_code?: string;
+    cuisine?: string;
 }
