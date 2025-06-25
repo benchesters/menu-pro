@@ -6,7 +6,9 @@ import { Label } from '@/components/ui/label';
 import { ClipboardList } from 'lucide-react';
 import { LoginButton } from '@/components/auth/LoginButton';
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: { searchParams: { redirect_to?: string } }) {
+  const redirectTo = searchParams.redirect_to || '/admin';
+
   return (
     <div className="flex items-center justify-center min-h-screen bg-muted/40">
       <Card className="w-full max-w-sm">
@@ -21,6 +23,7 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           <form action={loginAction} className="space-y-4">
+            <input type="hidden" name="redirect_to" value={redirectTo} />
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input id="email" name="email" type="email" placeholder="admin@example.com" required />

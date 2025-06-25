@@ -6,7 +6,7 @@ import { sessionOptions, type SessionData } from './lib/session';
 
 export async function middleware(request: NextRequest) {
   const session = await getIronSession<SessionData>(request.cookies, sessionOptions);
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
   // If user is trying to access login page but is already logged in, redirect to admin
   if (session.isLoggedIn && pathname.startsWith('/login')) {
@@ -15,7 +15,13 @@ export async function middleware(request: NextRequest) {
 
   // If user is not logged in and is trying to access a protected route, redirect to login
   if (!session.isLoggedIn && !pathname.startsWith('/login')) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    const loginUrl = new URL('/login', request.url);
+    // Add a redirect_to parameter to send the user back after login
+    const redirectTo = pathname + search;
+    if (redirectTo !== '/') {
+        loginUrl.searchParams.set('redirect_to', redirectTo);
+    }
+    return NextResponse.redirect(loginUrl);
   }
 
   return NextResponse.next();

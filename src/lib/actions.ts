@@ -1709,6 +1709,11 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
 export async function loginAction(formData: FormData) {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
+  let redirectTo = formData.get('redirect_to') as string;
+  
+  if (!redirectTo || redirectTo.startsWith('/login')) {
+    redirectTo = '/admin';
+  }
 
   const mongo = await clientPromise;
   const db = mongo.db('Deegwa');
@@ -1736,7 +1741,7 @@ export async function loginAction(formData: FormData) {
     session.username = user.name;
     await session.save();
     revalidatePath('/');
-    return redirect('/admin');
+    return redirect(redirectTo);
   }
 
   // On failure, redirect back to login. A real app would show an error message.
