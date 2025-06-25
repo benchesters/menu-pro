@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useTransition } from 'react';
+import { useState, useMemo, useTransition, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Client } from '@/app/admin/page';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -37,6 +37,10 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
     const router = useRouter();
+
+    useEffect(() => {
+        setClients(initialClients);
+    }, [initialClients]);
 
     const filteredClients = useMemo(() => {
         let searchableClients = [...clients];
