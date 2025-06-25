@@ -29,37 +29,8 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
 }
 
 /**
- * Performs a professional-grade, multi-field text search for restaurants.
- * 
- * --- IMPORTANT DATABASE REQUIREMENT ---
- * For this search to function correctly, a text index MUST be created on the `restaurants` collection.
- * This is a one-time setup. Run the following command in your MongoDB shell:
- * 
- * db.restaurants.createIndex(
- *   {
- *     restaurant_name: "text",
- *     restaurant_name_th: "text",
- *     city: "text",
- *     street_address: "text",
- *     cuisine: "text",
- *     cuisine_th: "text",
- *     "menu.foods.food_name": "text"
- *   },
- *   {
- *     name: "RestaurantTextIndex",
- *     weights: {
- *       restaurant_name: 10,
- *       restaurant_name_th: 10,
- *       city: 8,
- *       cuisine: 5,
- *       cuisine_th: 5,
- *       street_address: 3,
- *       "menu.foods.food_name": 2
- *     }
- *   }
- * )
- * 
- * This creates a single compound text index that enables efficient, relevance-ranked searching across all specified fields.
+ * Performs a robust, multi-field, case-insensitive search for restaurants.
+ * This implementation uses regex to ensure correctness and doesn't rely on a text index.
  */
 export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'>[]> {
   noStore();
@@ -69,27 +40,40 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   try {
     const restaurantsCollection = await getRestaurantsCollection();
 
-    // The search string is broken into terms, each wrapped in quotes to ensure all terms must be present in the matched documents.
-    const searchTerms = query.split(' ').filter(Boolean).map(term => `"${term}"`).join(' ');
+    // Create a case-insensitive regex for each word in the query.
+    // This ensures that all words must be present in the document.
+    const searchTerms = query.split(' ').filter(Boolean).map(term => new RegExp(term.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i'));
 
-    const finalQuery = { $text: { $search: searchTerms } };
+    // Build a query that ensures ALL terms are matched across the desired fields.
+    // The `$and` operator makes sure a document matches every term provided.
+    // The `$or` operator checks each term against multiple fields.
+    const finalQuery = {
+      $and: searchTerms.map(termRegex => ({
+        $or: [
+          { restaurant_name: termRegex },
+          { restaurant_name_th: termRegex },
+          { city: termRegex },
+          { street_address: termRegex },
+          { cuisine: termRegex },
+          { cuisine_th: termRegex },
+        ]
+      }))
+    };
 
     const restaurants = await restaurantsCollection.find(
       finalQuery,
       {
-        // Projection to return only the required fields, plus the relevance score.
         projection: {
           id: 1,
           restaurant_name: 1,
           street_address: 1,
           city: 1,
-          _id: 0, // Exclude the default _id field
-          score: { $meta: "textScore" }
+          _id: 0,
         }
       }
     )
-    .sort({ score: { $meta: "textScore" } }) // Sort by relevance score
-    .limit(50) // Limit to 50 results for performance
+    .sort({ restaurant_name: 1 }) // Sort alphabetically as a sensible default
+    .limit(100) // Limit results for performance
     .toArray();
 
     return restaurants.map(r => ({ 
@@ -101,12 +85,6 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
 
   } catch (error) {
     console.error('Failed to search restaurants:', error);
-    // Provide a helpful error message if the text index is missing.
-    if ((error as Error).message.includes('text index required') || (error as any).codeName === 'IndexNotFound') {
-      console.error('---');
-      console.error('TEXT INDEX MISSING: The search failed because the required text index ("RestaurantTextIndex") does not exist on the `restaurants` collection. Please follow the guide to create it.');
-      console.error('---');
-    }
     return []; // Return empty array on any error.
   }
 }
