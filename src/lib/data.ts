@@ -28,6 +28,16 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
   }
 }
 
+// --- Professional, Multi-Field Search ---
+// This function uses MongoDB's native text search capabilities, which is the
+// industry standard for high-performance, relevance-based searching.
+//
+// It searches across the following fields: restaurant_name, city, street_address, and cuisine.
+// Results are automatically ranked by relevance (textScore).
+//
+// IMPORTANT: For this to work, you must create a text index in your MongoDB
+// collection. Connect to your database and run this command:
+// db.restaurants.createIndex({ restaurant_name: "text", city: "text", street_address: "text", cuisine: "text" })
 export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   noStore();
   if (!query || query.trim().length < 2) {
@@ -35,9 +45,6 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   }
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    // NOTE: For this text search to be effective, a text index must exist on the collection.
-    // Example mongo shell command: 
-    // db.restaurants.createIndex({ restaurant_name: "text", city: "text", street_address: "text", cuisine: "text" })
     const restaurants = await restaurantsCollection.find(
       { $text: { $search: query } },
       {
