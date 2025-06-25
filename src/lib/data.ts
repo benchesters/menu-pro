@@ -29,15 +29,9 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
 }
 
 // --- Professional, Multi-Field Search ---
-// This function uses MongoDB's native text search capabilities, which is the
-// industry standard for high-performance, relevance-based searching.
-// It searches across the `restaurant_name`, `city`, `street_address`, and `cuisine` fields.
-// For a multi-word query like "subway bangkok", it finds documents containing ALL terms.
-// Results are automatically ranked by relevance (textScore).
-//
-// IMPORTANT: For this to work, you must create a text index in your MongoDB
-// collection. Connect to your database and run this command:
-// db.restaurants.createIndex({ restaurant_name: "text", city: "text", street_address: "text", cuisine: "text" })
+// This function performs a case-insensitive search for each word in the query across multiple fields.
+// For a multi-word query like "subway bangkok", it finds documents where "subway" AND "bangkok"
+// are present in any of the searched fields (name, city, address, cuisine).
 export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   noStore();
   if (!query || query.trim().length < 2) {
@@ -45,23 +39,35 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   }
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    // For a multi-word query like "subway bangkok", we want to find documents
-    // that contain *both* terms. Wrapping each term in quotes enforces this AND logic.
-    const searchString = query.split(' ').filter(term => term).map(term => `"${term}"`).join(' ');
+
+    // Split the query into individual words and create a case-insensitive regex for each.
+    const terms = query.split(' ').filter(term => term.trim() !== '');
+    const regexes = terms.map(term => new RegExp(term, 'i'));
+
+    // Build the query to find documents where ALL terms match.
+    // Each term can match in any of the specified fields.
+    const queryClause = {
+      $and: regexes.map(regex => ({
+        $or: [
+          { restaurant_name: regex },
+          { city: regex },
+          { street_address: regex },
+          { cuisine: regex }
+        ]
+      }))
+    };
 
     const restaurants = await restaurantsCollection.find(
-      { $text: { $search: searchString } },
+      queryClause,
       {
         projection: {
           id: 1,
           restaurant_name: 1,
           _id: 0,
-          score: { $meta: "textScore" }
         }
       }
     )
-    .sort({ score: { $meta: "textScore" } })
-    .limit(50)
+    .sort({ restaurant_name: 1 }) // Sort alphabetically as a default.
     .toArray();
 
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
@@ -70,6 +76,7 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
     return [];
   }
 }
+
 
 export async function getRestaurantNameById(id: number): Promise<string | null> {
     noStore();
