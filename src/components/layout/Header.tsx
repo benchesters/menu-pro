@@ -9,7 +9,7 @@ import { useLanguage } from '@/hooks/use-language';
 import { useState, useTransition, useEffect, useCallback } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown } from 'lucide-react';
+import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown, LogOut } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +27,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { searchRestaurantsAction, getRestaurantHeaderDataAction } from '@/lib/actions';
+import { searchRestaurantsAction, getRestaurantHeaderDataAction, logoutAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -35,11 +35,12 @@ import _debounce from 'lodash/debounce';
 
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
+    isLoggedIn?: boolean;
 }
 
 type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name'> & Partial<Pick<Restaurant, 'street_address' | 'city'>>;
 
-export function Header({ restaurants: initialRestaurants }: HeaderProps) {
+export function Header({ restaurants: initialRestaurants, isLoggedIn }: HeaderProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -111,7 +112,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
 
     const handleViewChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
-        const path = value === 'translations' ? '/translations' : '/';
+        const path = value === 'translations' ? '/translations' : (value === 'admin' ? '/admin' : '/');
         params.set('view', value);
         router.push(`${path}?${params.toString()}`);
     }
@@ -143,6 +144,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
     }
 
     const pageOptions = [
+        { value: 'admin', label: 'Admin'},
         { value: 'menu', label: t('MENU_MANAGEMENT') },
         { value: 'choices', label: t('CHOICE_GROUPS') },
         { value: 'translations', label: t('TRANSLATIONS') },
@@ -150,7 +152,11 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
         { value: 'settings', label: t('SETTINGS') }
     ];
     
-    const currentPage = pageOptions.find(p => p.value === ((pathname === '/translations' ? 'translations' : searchParams.get('view')) || 'menu')) || pageOptions[0];
+    let currentView = searchParams.get('view') || 'menu';
+    if (pathname === '/translations') currentView = 'translations';
+    if (pathname === '/admin') currentView = 'admin';
+
+    const currentPage = pageOptions.find(p => p.value === currentView) || pageOptions[0];
 
     const restaurantSearchCombobox = (
          <Popover open={open} onOpenChange={setOpen}>
@@ -256,6 +262,14 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                 <Button variant={language === 'th' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('th')} className={language === 'th' ? 'text-primary' : ''}>ไทย</Button>
                 <Button variant={language === 'both' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('both')}>Both</Button>
             </div>
+            {isLoggedIn && (
+                 <form action={logoutAction}>
+                    <Button variant="outline" size="icon">
+                        <LogOut className="h-4 w-4" />
+                        <span className="sr-only">Logout</span>
+                    </Button>
+                </form>
+            )}
         </div>
     </header>
     <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>

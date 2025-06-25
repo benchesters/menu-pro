@@ -22,6 +22,7 @@ import {
   Trash,
   Languages,
   ClipboardList,
+  ShieldCheck,
 } from 'lucide-react';
 import { useTranslations } from '@/hooks/use-translations';
 
@@ -29,20 +30,27 @@ export function AppSidebar() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslations();
-  const currentView = searchParams.get('view') || 'menu';
   const pathname = usePathname();
+  const currentView = searchParams.get('view') || (pathname === '/' ? 'menu' : '');
 
   const handleNavigate = (view: string) => {
     const currentParams = new URLSearchParams(searchParams.toString());
-    const path = view === 'translations' ? '/translations' : '/';
-    currentParams.set('view', view);
+    let path = '/';
+    if (view === 'translations') path = '/translations';
+    if (view === 'admin') path = '/admin';
+
+    if (path === '/') {
+        currentParams.set('view', view);
+    } else {
+        currentParams.delete('view');
+    }
+    
     router.push(`${path}?${currentParams.toString()}`);
   }
   
   const getIsActive = (view: string) => {
-    if (view === 'translations') {
-      return pathname === '/translations';
-    }
+    if (view === 'admin') return pathname === '/admin';
+    if (view === 'translations') return pathname === '/translations';
     return currentView === view && pathname === '/';
   }
 
@@ -55,6 +63,12 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
+           <SidebarMenuItem>
+            <SidebarMenuButton onClick={() => handleNavigate('admin')} tooltip={{children: 'Admin', side:'right'}} isActive={getIsActive('admin')}>
+              <ShieldCheck />
+              {'Admin'}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
            <SidebarMenuItem>
             <SidebarMenuButton tooltip={{children: t('DASHBOARD'), side:'right'}} disabled>
               <LayoutDashboard />

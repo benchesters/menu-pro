@@ -10,6 +10,7 @@ import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
 import { getRestaurantListAction } from '@/lib/actions';
+import { getSession } from '@/lib/session';
 
 export const metadata: Metadata = {
   title: 'Menu Management',
@@ -22,6 +23,17 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const restaurants = await getRestaurantListAction();
+  const session = await getSession();
+
+  if (!session.isLoggedIn) {
+    return (
+      <html lang="en" suppressHydrationWarning>
+        <body className={cn("font-body antialiased")} suppressHydrationWarning>
+          {children}
+        </body>
+      </html>
+    )
+  }
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -36,7 +48,7 @@ export default async function RootLayout({
             <SidebarProvider>
                 <AppSidebar />
                 <SidebarInset>
-                    <Header restaurants={restaurants} />
+                    <Header restaurants={restaurants} isLoggedIn={session.isLoggedIn} />
                     {children}
                 </SidebarInset>
             </SidebarProvider>
