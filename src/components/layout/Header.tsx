@@ -6,7 +6,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
-import { useState, useTransition, useEffect } from 'react';
+import { useState, useTransition, useEffect, useCallback } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown } from 'lucide-react';
@@ -27,10 +27,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { refreshAllFromSheetsAction, searchRestaurantsAction, getRestaurantHeaderDataAction } from '@/lib/actions';
+import { searchRestaurantsAction, getRestaurantHeaderDataAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import _debounce from 'lodash/debounce';
 
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
@@ -50,10 +51,11 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
     const [isRefreshing, startRefreshTransition] = useTransition();
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     
+    // State for the restaurant search combobox
     const [open, setOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [searchResults, setSearchResults] = useState<RestaurantForHeader[]>([]);
-    const [isSearching, startSearchTransition] = useTransition();
+    const [isSearching, setIsSearching] = useState(false);
 
     const [currentRestaurantDetails, setCurrentRestaurantDetails] = useState<RestaurantForHeader | null>(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(true);
@@ -64,13 +66,11 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
             const foundInInitial = initialRestaurants.find(r => String(r.id) === currentRestaurantId);
             if (foundInInitial) {
                 setCurrentRestaurantDetails(foundInInitial);
-                setIsLoadingDetails(false);
-                return;
-            }
-            
-            const details = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
-            if (details) {
-                setCurrentRestaurantDetails(details);
+            } else {
+                const details = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
+                if (details) {
+                    setCurrentRestaurantDetails(details);
+                }
             }
             setIsLoadingDetails(false);
         };
@@ -78,22 +78,26 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
         fetchCurrentRestaurantDetails();
     }, [currentRestaurantId, initialRestaurants]);
 
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            if (searchQuery.trim().length < 2) {
+    const debouncedSearch = useCallback(
+        _debounce(async (query: string) => {
+            if (query.trim().length < 2) {
                 setSearchResults([]);
+                setIsSearching(false);
                 return;
             }
-            startSearchTransition(async () => {
-                const results = await searchRestaurantsAction(searchQuery);
-                setSearchResults(results);
-            });
-        }, 300); // 300ms debounce
+            const results = await searchRestaurantsAction(query);
+            setSearchResults(results);
+            setIsSearching(false);
+        }, 300),
+        []
+    );
 
-        return () => {
-            clearTimeout(handler);
-        };
-    }, [searchQuery]);
+    useEffect(() => {
+        setIsSearching(true);
+        debouncedSearch(searchQuery);
+        // Cleanup function to cancel debounce on unmount
+        return () => debouncedSearch.cancel();
+    }, [searchQuery, debouncedSearch]);
 
     const handleRestaurantChange = (restaurantId: number) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -171,7 +175,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                         onValueChange={setSearchQuery}
                     />
                     <CommandList>
-                        {isSearching && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
+                        {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
                         {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
                         <CommandGroup>
                             {searchResults.map((restaurant) => (
