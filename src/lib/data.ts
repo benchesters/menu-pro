@@ -36,50 +36,24 @@ export async function searchRestaurants(query: string, limit: number = 200): Pro
 
   const restaurantsCollection = await getRestaurantsCollection();
   
-  const searchWords = query.trim().split(' ').filter(w => w.length > 0);
-
-  let findQuery;
-  const sortQuery: any = { score: { $meta: "textScore" } };
-
-  if (searchWords.length > 1) {
-    // Multi-word search: Use the fast text index with AND logic.
-    // This is the "Subway Bangkok" case. It's fast and precise.
-    const searchString = searchWords.map(word => `"${word}"`).join(' ');
-    findQuery = { $text: { $search: searchString } };
-  } else {
-    // Single-word search: Use a hybrid approach for flexibility.
-    // This handles "Starb" -> "Starbucks" or "McD" -> "McDonald's".
-    const singleWord = searchWords[0];
-    const regex = new RegExp(`^${singleWord}`, 'i'); // Case-insensitive prefix regex
-
-    findQuery = {
-      $or: [
-        // Prioritize full text matches. This is still very fast.
-        { $text: { $search: singleWord } },
-        // Fallback to a prefix search on the name fields.
-        { restaurant_name: regex },
-        { restaurant_name_th: regex }
-      ]
-    };
-    // Note: When using a hybrid $or query like this, sorting by textScore is still
-    // beneficial. Documents matching the `$text` clause will get a score and rank higher.
-    // Documents matching only the regex part will have a null score and appear after.
-  }
+  // Force AND search by wrapping each word in quotes
+  const searchString = query.trim().split(' ').map(word => `"${word}"`).join(' ');
 
   try {
     const results = await restaurantsCollection.find(
-      findQuery,
+      { $text: { $search: searchString } },
       { 
         projection: {
           id: 1,
           restaurant_name: 1,
           street_address: 1,
           city: 1,
-          score: { $meta: "textScore" }
+          score: { $meta: "textScore" },
+          _id: 0
         }
       }
     )
-    .sort(sortQuery)
+    .sort({ score: { $meta: "textScore" } })
     .limit(limit)
     .toArray();
     
@@ -371,5 +345,6 @@ export async function getDeletedData(restaurantId: number): Promise<{deletedDish
     
     return { deletedDishes, deletedChoiceGroups };
 }
+
 
     
