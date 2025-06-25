@@ -173,14 +173,14 @@ export function AddClientDialog() {
                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                 </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width] max-h-72 p-0">
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                 <Command filter={() => 1}>
                                     <CommandInput 
                                         placeholder="Search restaurants..."
                                         value={searchQuery}
                                         onValueChange={setSearchQuery}
                                     />
-                                    <CommandList>
+                                    <CommandList className="max-h-64">
                                         {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
                                         {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && (
                                             <CommandEmpty>
