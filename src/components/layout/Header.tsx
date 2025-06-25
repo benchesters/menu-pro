@@ -32,6 +32,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import _debounce from 'lodash/debounce';
+import { LogoutButton } from '../auth/LogoutButton';
 
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
@@ -144,7 +145,7 @@ export function Header({ restaurants: initialRestaurants, isLoggedIn }: HeaderPr
     }
 
     const pageOptions = [
-        { value: 'admin', label: 'Admin'},
+        { value: 'admin', label: 'Dashboard'},
         { value: 'menu', label: t('MENU_MANAGEMENT') },
         { value: 'choices', label: t('CHOICE_GROUPS') },
         { value: 'translations', label: t('TRANSLATIONS') },
@@ -264,10 +265,7 @@ export function Header({ restaurants: initialRestaurants, isLoggedIn }: HeaderPr
             </div>
             {isLoggedIn && (
                  <form action={logoutAction}>
-                    <Button variant="outline" size="icon">
-                        <LogOut className="h-4 w-4" />
-                        <span className="sr-only">Logout</span>
-                    </Button>
+                    <LogoutButton />
                 </form>
             )}
         </div>
