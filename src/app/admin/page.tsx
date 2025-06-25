@@ -1,8 +1,7 @@
 import { getOnboardedClients } from '@/lib/data';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AddClientDialog } from '@/components/admin/AddClientDialog';
 import { ExportClientsDialog } from '@/components/admin/ExportClientsDialog';
-import { AdminClientRow } from '@/components/admin/AdminClientRow';
+import { AdminTable } from '@/components/admin/AdminTable';
 
 // Define a type for the client data for this page
 export type Client = {
@@ -35,31 +34,7 @@ export default async function AdminPage() {
           <AddClientDialog />
         </div>
       </div>
-      <div className="border rounded-lg bg-white">
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead className="w-[120px]">ID</TableHead>
-                    <TableHead>Restaurant</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Subscription</TableHead>
-                    <TableHead className="text-right w-10"> </TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {clients.length > 0 ? clients.map(client => (
-                    <AdminClientRow key={client.id} client={client} />
-                )) : (
-                    <TableRow>
-                        <TableCell colSpan={6} className="h-24 text-center">
-                            No clients onboarded yet. Click "Add New Client" to get started.
-                        </TableCell>
-                    </TableRow>
-                )}
-            </TableBody>
-        </Table>
-      </div>
+      <AdminTable initialClients={clients} />
     </div>
   );
 }

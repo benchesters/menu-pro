@@ -10,12 +10,15 @@ import { EditableField } from '@/components/menu/EditableField';
 import { updateClientDetailsAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { Checkbox } from '@/components/ui/checkbox';
 
 interface AdminClientRowProps {
     client: Client;
+    isSelected: boolean;
+    onSelectionChange: (clientId: number, checked: boolean) => void;
 }
 
-export function AdminClientRow({ client }: AdminClientRowProps) {
+export function AdminClientRow({ client, isSelected, onSelectionChange }: AdminClientRowProps) {
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
     const router = useRouter();
@@ -48,7 +51,14 @@ export function AdminClientRow({ client }: AdminClientRowProps) {
     };
 
     return (
-        <TableRow key={client.id}>
+        <TableRow key={client.id} data-state={isSelected ? 'selected' : 'unselected'}>
+            <TableCell>
+                <Checkbox
+                    checked={isSelected}
+                    onCheckedChange={(checked) => onSelectionChange(client.id, !!checked)}
+                    aria-label={`Select client ${client.restaurant_name}`}
+                />
+            </TableCell>
             <TableCell className="font-mono text-sm">{client.id}</TableCell>
             <TableCell className="font-medium">
                 <a
