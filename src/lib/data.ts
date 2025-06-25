@@ -37,46 +37,27 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
   const restaurantsCollection = await getRestaurantsCollection();
 
   try {
-    const searchTerms = query.split(/\s+/).filter(Boolean);
+    // The query for the text search.
+    const mongoQuery = { $text: { $search: query } };
 
-    // Create an array of $or conditions, one for each search term.
-    const andClauses = searchTerms.map(term => {
-      const escapedTerm = term.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-      const regex = new RegExp(escapedTerm, 'i'); // 'i' for case-insensitive
-
-      // Each term must be found in at least one of these fields.
-      return {
-        $or: [
-          { restaurant_name: regex },
-          { restaurant_name_th: regex },
-          { city: regex },
-          { street_address: regex },
-          { cuisine: regex },
-          { cuisine_th: regex },
-        ]
-      };
-    });
-
-    // Combine all the term conditions with an $and.
-    const mongoQuery = { $and: andClauses };
-
+    // The projection to return only necessary fields AND the search score.
     const projection = {
       id: 1,
       restaurant_name: 1,
       street_address: 1,
       city: 1,
       _id: 0,
+      score: { $meta: "textScore" } // Include the score for sorting.
     };
     
-    // With this manual query, we can't sort by textScore, so we sort by name.
+    // The sort order, by relevance score.
     const sortOrder = {
-        restaurant_name: 1
+        score: { $meta: "textScore" }
     };
 
     const results = await restaurantsCollection.find(mongoQuery, {
-        projection,
-        limit
-    }).sort(sortOrder).toArray();
+        projection
+    }).sort(sortOrder).limit(limit).toArray();
     
     return results.map((r: any) => ({
       id: r.id,
