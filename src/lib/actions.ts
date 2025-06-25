@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -1516,7 +1517,7 @@ export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' 
     if (!trimmedUrl) {
         return updateRestaurantSettingsAction(restaurantId, {
             [`${urlType}ImportUrl`]: '',
-        });
+        } as any);
     }
     
     try {
@@ -1527,7 +1528,7 @@ export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' 
     
     return updateRestaurantSettingsAction(restaurantId, {
         [`${urlType}ImportUrl`]: trimmedUrl,
-    });
+    } as any);
 }
 
 const TranslationImportRowSchema = z.object({
@@ -1595,7 +1596,12 @@ export async function updateRestaurantSettingsAction(restaurantId: number, data:
         const updatePayload: { [key: string]: any } = {};
         for (const [key, value] of Object.entries(validatedFields.data)) {
             if (value !== undefined) {
-                updatePayload[key] = value;
+                 if (key === 'phone_number') {
+                    // Map form field 'phone_number' to db field 'customer_phone'
+                    updatePayload['customer_phone'] = value;
+                } else {
+                    updatePayload[key] = value;
+                }
             }
         }
 

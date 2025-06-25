@@ -1,3 +1,4 @@
+
 import { unstable_noStore as noStore } from 'next/cache';
 import clientPromise from './mongodb';
 import type { Restaurant, MenuCategory, MenuItem, Product, ProductVariation, ToppingGroup, MenuSection } from './types';
@@ -49,6 +50,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         translationsImportUrl: 1,
         contact_email: 1,
         phone_number: 1,
+        customer_phone: 1, // Fetch this field
         street_address: 1,
         city: 1,
         postal_code: 1,
@@ -213,6 +215,15 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
           : undefined,
       }));
 
+    // Handle cuisine data transformation
+    const cuisineData = restaurantDoc.cuisine;
+    let cuisineString = '';
+    if (Array.isArray(cuisineData)) {
+        cuisineString = cuisineData.map(c => (typeof c === 'object' && c !== null && (c as any).name) ? (c as any).name : String(c)).join(', ');
+    } else if (typeof cuisineData === 'string') {
+        cuisineString = cuisineData;
+    }
+
     return {
       _id: restaurantDoc._id.toString(),
       id: restaurantDoc.id,
@@ -231,11 +242,11 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       choiceGroupImportUrl: restaurantDoc.choiceGroupImportUrl,
       translationsImportUrl: restaurantDoc.translationsImportUrl,
       contact_email: restaurantDoc.contact_email,
-      phone_number: restaurantDoc.phone_number,
+      phone_number: restaurantDoc.phone_number || restaurantDoc.customer_phone, // Use customer_phone as fallback
       street_address: restaurantDoc.street_address,
       city: restaurantDoc.city,
       postal_code: restaurantDoc.postal_code,
-      cuisine: restaurantDoc.cuisine,
+      cuisine: cuisineString, // Use transformed string
     };
   } catch (error) {
     console.error(`Failed to fetch data for restaurant ${restaurantId}:`, error);
