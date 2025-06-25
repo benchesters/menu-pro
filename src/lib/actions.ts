@@ -1793,3 +1793,60 @@ export async function onboardClientAction(restaurantId: number, data: Onboarding
         return { error: 'Failed to onboard client.' };
     }
 }
+
+const UpdateClientDetailsSchema = z.object({
+    contactName: z.string(),
+    contactEmail: z.string().email(),
+    isLive: z.boolean(),
+    subscription: z.object({
+        amount: z.coerce.number(),
+        frequency: z.enum(['monthly', 'annual']),
+        lengthInMonths: z.coerce.number().int(),
+    })
+}).deepPartial();
+
+export async function updateClientDetailsAction(restaurantId: number, data: z.infer<typeof UpdateClientDetailsSchema>) {
+    const validatedFields = UpdateClientDetailsSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid data provided.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const updateFields: { [key: string]: any } = {};
+        for (const [key, value] of Object.entries(validatedFields.data)) {
+            if (value !== undefined) {
+                if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                    for (const [subKey, subValue] of Object.entries(value)) {
+                         if (subValue !== undefined) {
+                             updateFields[`clientDetails.${key}.${subKey}`] = subValue;
+                         }
+                    }
+                } else {
+                    updateFields[`clientDetails.${key}`] = value;
+                }
+            }
+        }
+        
+        if (Object.keys(updateFields).length === 0) {
+            return { success: true, message: 'No fields to update.' };
+        }
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId, clientDetails: { $exists: true } },
+            { $set: updateFields }
+        );
+
+        if (result.matchedCount === 0) {
+            return { error: 'Client not found or no changes made.' };
+        }
+
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to update client details.' };
+    }
+}
