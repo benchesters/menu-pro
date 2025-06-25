@@ -30,17 +30,29 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
 
 export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   noStore();
-  if (!query) {
+  if (!query || query.trim().length < 2) {
     return [];
   }
   try {
     const restaurantsCollection = await getRestaurantsCollection();
+    // NOTE: For this text search to be effective, a text index must exist on the collection.
+    // Example mongo shell command: 
+    // db.restaurants.createIndex({ restaurant_name: "text", city: "text", street_address: "text", cuisine: "text" })
     const restaurants = await restaurantsCollection.find(
-      { restaurant_name: { $regex: query, $options: 'i' } },
+      { $text: { $search: query } },
       {
-        projection: { id: 1, restaurant_name: 1, _id: 0 }
+        projection: { 
+          id: 1, 
+          restaurant_name: 1, 
+          _id: 0,
+          score: { $meta: "textScore" } 
+        }
       }
-    ).limit(50).toArray();
+    )
+    .sort({ score: { $meta: "textScore" } })
+    .limit(50)
+    .toArray();
+
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
   } catch (error) {
     console.error('Failed to search restaurants:', error);
