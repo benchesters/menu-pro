@@ -28,6 +28,42 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
   }
 }
 
+export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
+  noStore();
+  if (!query) {
+    return [];
+  }
+  try {
+    const restaurantsCollection = await getRestaurantsCollection();
+    const restaurants = await restaurantsCollection.find(
+      { restaurant_name: { $regex: query, $options: 'i' } },
+      {
+        projection: { id: 1, restaurant_name: 1, _id: 0 },
+        limit: 15
+      }
+    ).toArray();
+    return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
+  } catch (error) {
+    console.error('Failed to search restaurants:', error);
+    return [];
+  }
+}
+
+export async function getRestaurantNameById(id: number): Promise<string | null> {
+    noStore();
+    try {
+        const restaurantsCollection = await getRestaurantsCollection();
+        const restaurant = await restaurantsCollection.findOne({ id: id }, {
+            projection: { restaurant_name: 1, _id: 0 }
+        });
+        return restaurant?.restaurant_name || null;
+    } catch (error) {
+        console.error(`Failed to fetch restaurant name for id ${id}:`, error);
+        return null;
+    }
+}
+
+
 interface RestaurantDataOptions {
     includeDeleted?: boolean;
     includeMenu?: boolean;

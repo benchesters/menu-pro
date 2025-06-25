@@ -1,15 +1,15 @@
+
 'use client';
 
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { RefreshCw, Loader2 } from 'lucide-react';
+import { RefreshCw, Loader2, Check, ChevronsUpDown } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,15 +20,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { refreshAllFromSheetsAction } from '@/lib/actions';
+import { refreshAllFromSheetsAction, searchRestaurantsAction, getRestaurantNameAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
 }
 
-export function Header({ restaurants }: HeaderProps) {
+export function Header({ restaurants: initialRestaurants }: HeaderProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -39,15 +42,71 @@ export function Header({ restaurants }: HeaderProps) {
     const { t } = useTranslations();
     const [isRefreshing, startRefreshTransition] = useTransition();
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+    
+    // State for the restaurant search combobox
+    const [open, setOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [searchResults, setSearchResults] = useState<Pick<Restaurant, 'id' | 'restaurant_name'>[]>(initialRestaurants);
+    const [selectedRestaurant, setSelectedRestaurant] = useState<Pick<Restaurant, 'id' | 'restaurant_name'> | null>(null);
+    const [isSearching, startSearchTransition] = useTransition();
 
-    const handleRestaurantChange = (value: string) => {
+     // Effect to set the currently selected restaurant for display
+    useEffect(() => {
+        const findAndSetCurrent = async () => {
+            const foundInInitial = initialRestaurants.find(r => String(r.id) === currentRestaurantId);
+            const foundInSearch = searchResults.find(r => String(r.id) === currentRestaurantId);
+            
+            if (foundInInitial) {
+                setSelectedRestaurant(foundInInitial);
+            } else if (foundInSearch) {
+                setSelectedRestaurant(foundInSearch);
+            } else {
+                // If not in any current list, fetch its name by ID for display
+                const name = await getRestaurantNameAction(Number(currentRestaurantId));
+                if (name) {
+                    setSelectedRestaurant({ id: Number(currentRestaurantId), restaurant_name: name });
+                } else {
+                    setSelectedRestaurant(null); 
+                }
+            }
+        };
+        findAndSetCurrent();
+    }, [currentRestaurantId, initialRestaurants, searchResults]);
+
+    // Effect to search for restaurants as the user types
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            if (searchQuery.length > 0) {
+                startSearchTransition(async () => {
+                    const results = await searchRestaurantsAction(searchQuery);
+                    // Add the currently selected restaurant to the search results if it's not already there
+                    // This prevents it from disappearing from the list while searching
+                    if (selectedRestaurant && !results.some(r => r.id === selectedRestaurant.id)) {
+                        setSearchResults([selectedRestaurant, ...results]);
+                    } else {
+                        setSearchResults(results);
+                    }
+                });
+            } else {
+                setSearchResults(initialRestaurants);
+            }
+        }, 200); // Debounce search by 200ms
+
+        return () => {
+            clearTimeout(handler);
+        };
+    }, [searchQuery, initialRestaurants, selectedRestaurant]);
+
+    const handleRestaurantChange = (restaurantId: number) => {
         const params = new URLSearchParams(searchParams.toString());
-        params.set('restaurant_id', value);
+        params.set('restaurant_id', String(restaurantId));
         if (params.has('section')) {
             params.delete('section'); 
         }
         router.push(`${pathname}?${params.toString()}`);
-    }
+        setOpen(false);
+    };
+
 
     const handleViewChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -91,6 +150,56 @@ export function Header({ restaurants }: HeaderProps) {
     
     const currentPage = pageOptions.find(p => p.value === currentView) || pageOptions[0];
 
+    const restaurantSearchCombobox = (
+         <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={open}
+                    className="w-[200px] justify-between"
+                >
+                    <span className="truncate">
+                        {selectedRestaurant ? selectedRestaurant.restaurant_name : "Select restaurant..."}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[200px] p-0">
+                <Command>
+                    <CommandInput 
+                        placeholder="Search restaurants..."
+                        value={searchQuery}
+                        onValueChange={setSearchQuery}
+                    />
+                    <CommandList>
+                        {isSearching && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
+                        <CommandEmpty>No restaurant found.</CommandEmpty>
+                        <CommandGroup>
+                            {searchResults.map((restaurant) => (
+                                <CommandItem
+                                    key={restaurant.id}
+                                    value={restaurant.restaurant_name}
+                                    onSelect={() => {
+                                        handleRestaurantChange(restaurant.id);
+                                    }}
+                                >
+                                    <Check
+                                        className={cn(
+                                            "mr-2 h-4 w-4",
+                                            String(selectedRestaurant?.id) === String(restaurant.id) ? "opacity-100" : "opacity-0"
+                                        )}
+                                    />
+                                    {restaurant.restaurant_name}
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+        </Popover>
+    );
+
   return (
     <>
     <header className="sticky top-0 z-10 flex h-20 items-center gap-4 border-b bg-background px-4 wide:px-6">
@@ -100,16 +209,7 @@ export function Header({ restaurants }: HeaderProps) {
 
         {/* Desktop View */}
         <div className="hidden wide:flex items-center gap-4 flex-1">
-            <Select value={currentPage.value} onValueChange={handleViewChange}>
-                <SelectTrigger className="w-[280px] h-12 text-lg font-semibold">
-                    <SelectValue placeholder="Select an area" />
-                </SelectTrigger>
-                <SelectContent>
-                    {pageOptions.map(opt => (
-                        <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
+            <h1 className="font-semibold text-2xl">{currentPage.label}</h1>
         </div>
       
         <div className="flex items-center gap-4 ml-auto">
@@ -127,16 +227,7 @@ export function Header({ restaurants }: HeaderProps) {
                 </TooltipProvider>
 
                 <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>
-                <Select value={currentRestaurantId} onValueChange={handleRestaurantChange}>
-                <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder="Select restaurant" />
-                </SelectTrigger>
-                <SelectContent>
-                    {restaurants.map(r => (
-                        <SelectItem key={r.id} value={String(r.id)}>{r.restaurant_name}</SelectItem>
-                    ))}
-                </SelectContent>
-                </Select>
+                {restaurantSearchCombobox}
             </div>
             <div className="hidden wide:flex items-center gap-2">
                 <Button variant={language === 'en' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('en')}>EN</Button>

@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import clientPromise from './mongodb';
 import { ObjectId } from 'mongodb';
-import { getRestaurants } from './data';
+import { getRestaurants, getRestaurantNameById, searchRestaurants } from './data';
 import fs from 'fs/promises';
 import path from 'path';
 import type { ToppingOption } from './types';
@@ -871,6 +871,17 @@ export async function getRestaurantListAction() {
     return JSON.parse(JSON.stringify(restaurants));
 }
 
+export async function searchRestaurantsAction(query: string) {
+    const restaurants = await searchRestaurants(query);
+    return JSON.parse(JSON.stringify(restaurants));
+}
+
+export async function getRestaurantNameAction(id: number) {
+    const name = await getRestaurantNameById(id);
+    return name;
+}
+
+
 const ScheduleSchema = z.object({
   opening_time: z.string().regex(/^\d{2}:\d{2}$/, "Invalid time format, use HH:MM"),
   closing_time: z.string().regex(/^\d{2}:\d{2}$/, "Invalid time format, use HH:MM"),
@@ -1515,9 +1526,7 @@ export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' 
     const trimmedUrl = url.trim();
 
     if (!trimmedUrl) {
-        return updateRestaurantSettingsAction(restaurantId, {
-            [`${urlType}ImportUrl`]: '',
-        } as any);
+        return { error: 'URL cannot be blank.' };
     }
     
     try {

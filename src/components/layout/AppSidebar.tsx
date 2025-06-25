@@ -1,3 +1,4 @@
+
 'use client';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import {
@@ -29,11 +30,13 @@ export function AppSidebar() {
   const searchParams = useSearchParams();
   const { t } = useTranslations();
   const currentView = searchParams.get('view') || 'menu';
+  const pathname = usePathname();
 
   const handleNavigate = (view: string) => {
     const currentParams = new URLSearchParams(searchParams.toString());
+    const path = view === 'translations' ? '/translations' : '/';
     currentParams.set('view', view);
-    router.push(`/?${currentParams.toString()}`);
+    router.push(`${path}?${currentParams.toString()}`);
   }
   
   const getIsActive = (view: string) => {
@@ -43,30 +46,12 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="p-4">
-        <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-pink-500">
-           <div className="h-4 w-4 rounded-full bg-white"/>
+        <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-primary text-primary-foreground">
+           <span className="font-bold text-lg">M</span>
         </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('DASHBOARD'), side:'right'}}>
-              <LayoutDashboard />
-              {t('DASHBOARD')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('REPORTS'), side:'right'}}>
-              <BarChart />
-              {t('REPORTS')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('ORDERS'), side:'right'}}>
-              <Package />
-              {t('ORDERS')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={() => handleNavigate('menu')} tooltip={{children: t('MENU_MANAGEMENT'), side:'right'}} isActive={getIsActive('menu')}>
               <ClipboardList />
@@ -80,7 +65,7 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
            <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('translations')} tooltip={{children: t('TRANSLATIONS'), side:'right'}} isActive={getIsActive('translations')}>
+            <SidebarMenuButton onClick={() => handleNavigate('translations')} tooltip={{children: t('TRANSLATIONS'), side:'right'}} isActive={getIsActive('translations') || pathname === '/translations'}>
               <Languages />
               {t('TRANSLATIONS')}
             </SidebarMenuButton>
@@ -97,29 +82,9 @@ export function AppSidebar() {
               {t('SETTINGS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('REQUEST_CHANGES'), side:'right'}}>
-              <MessageSquare />
-              {t('REQUEST_CHANGES')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('OPENING_TIMES'), side:'right'}}>
-              <Clock />
-              {t('OPENING_TIMES')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: 'Refresh', side:'right'}}>
-              <RefreshCcw />
-              Refresh
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );
