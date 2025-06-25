@@ -225,7 +225,7 @@ export function AddClientDialog() {
             case 'add':
                 return (
                      <Form {...addRestaurantForm}>
-                        <form onSubmit={addRestaurantForm.handleSubmit(onAddRestaurantSubmit)} className="space-y-4">
+                        <form onSubmit={addRestaurantForm.handleSubmit(onAddRestaurantSubmit)} className="space-y-4" autoComplete="off">
                             <Button variant="ghost" size="sm" className="mb-2 -ml-3" onClick={() => setStep('search')}>
                                 <ArrowLeft className="mr-2 h-4 w-4" /> Back to Search
                             </Button>
@@ -262,7 +262,7 @@ export function AddClientDialog() {
             case 'onboard':
                  return (
                     <Form {...onboardingForm}>
-                        <form onSubmit={onboardingForm.handleSubmit(onOnboardSubmit)} className="space-y-4">
+                        <form onSubmit={onboardingForm.handleSubmit(onOnboardSubmit)} className="space-y-4" autoComplete="off">
                             <div>
                                 <Label>Restaurant</Label>
                                 <div className="font-semibold text-lg">{selectedRestaurant?.restaurant_name}</div>
