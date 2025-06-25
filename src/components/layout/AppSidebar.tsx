@@ -12,12 +12,7 @@ import {
 } from '@/components/ui/sidebar';
 import {
   LayoutDashboard,
-  BarChart,
-  Package,
   Settings,
-  MessageSquare,
-  Clock,
-  RefreshCcw,
   Boxes,
   Trash,
   Languages,
@@ -45,7 +40,12 @@ export function AppSidebar() {
         currentParams.delete('view');
     }
     
-    router.push(`${path}?${currentParams.toString()}`);
+    // For admin, we don't need any other params
+    if (view === 'admin' || view === 'translations') {
+      router.push(path);
+    } else {
+      router.push(`${path}?${currentParams.toString()}`);
+    }
   }
   
   const getIsActive = (view: string) => {
@@ -64,27 +64,9 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarMenu>
            <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('admin')} tooltip={{children: 'Admin', side:'right'}} isActive={getIsActive('admin')}>
+            <SidebarMenuButton onClick={() => handleNavigate('admin')} tooltip={{children: t('DASHBOARD'), side:'right'}} isActive={getIsActive('admin')}>
               <ShieldCheck />
-              {'Admin'}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('DASHBOARD'), side:'right'}} disabled>
-              <LayoutDashboard />
               {t('DASHBOARD')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('REPORTS'), side:'right'}} disabled>
-              <BarChart />
-              {t('REPORTS')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('ORDERS'), side:'right'}} disabled>
-              <Package />
-              {t('ORDERS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -115,18 +97,6 @@ export function AppSidebar() {
             <SidebarMenuButton onClick={() => handleNavigate('settings')} tooltip={{children: t('SETTINGS'), side:'right'}} isActive={getIsActive('settings')}>
               <Settings />
               {t('SETTINGS')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('REQUEST_CHANGES'), side:'right'}} disabled>
-              <MessageSquare />
-              {t('REQUEST_CHANGES')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={{children: t('OPENING_TIMES'), side:'right'}} disabled>
-              <Clock />
-              {t('OPENING_TIMES')}
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
