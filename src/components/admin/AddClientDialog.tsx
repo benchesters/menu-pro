@@ -160,7 +160,6 @@ export function AddClientDialog() {
             if (result.error) {
                  addRestaurantForm.setError('name', { type: 'manual', message: result.error });
             } else if (result.newRestaurant) {
-                toast({ title: 'Restaurant Added', description: `Successfully created ${result.newRestaurant.restaurant_name}.` });
                 handleRestaurantSelect(result.newRestaurant);
             }
         });
@@ -273,7 +272,7 @@ export function AddClientDialog() {
                 );
             case 'onboard':
                  return (
-                    <Form {...onboardingForm}>
+                    <Form {...onboardingForm} key={selectedRestaurant?.id}>
                         <form onSubmit={onboardingForm.handleSubmit(onOnboardSubmit)} className="space-y-4" autoComplete="off">
                             <div>
                                 <Label>Restaurant</Label>
