@@ -1,12 +1,7 @@
 
-import { redirect } from 'next/navigation';
-
-// This page is deprecated and now redirects to the unified dashboard.
-export default function ChoiceGroupsRedirectPage({ searchParams }: { searchParams: { restaurant_id?: string } }) {
-    const restaurantId = searchParams.restaurant_id || '99999';
-    const params = new URLSearchParams({
-        restaurant_id: restaurantId,
-        view: 'choices'
-    });
-    redirect(`/?${params.toString()}`);
+// This file is intentionally left blank. The route is deprecated and handled by middleware.
+// The corresponding redirect logic has been removed as the sidebar now directly constructs the correct URL.
+// We keep the file to prevent Next.js from showing a 404 error if an old link is accessed.
+export default function DeprecatedChoiceGroupsPage() {
+    return null;
 }

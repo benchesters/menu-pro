@@ -31,20 +31,23 @@ export function AppSidebar() {
   const handleNavigate = (view: string) => {
     const currentParams = new URLSearchParams(searchParams.toString());
     let path = '/';
-    if (view === 'translations') path = '/translations';
+    
+    // Determine the base path
     if (view === 'admin') path = '/admin';
+    else if (view === 'translations') path = '/translations';
 
+    // Set or delete the 'view' param
     if (path === '/') {
         currentParams.set('view', view);
     } else {
         currentParams.delete('view');
     }
     
-    // For admin, we don't need any other params
-    if (view === 'admin' || view === 'translations') {
-      router.push(path);
+    // Navigate
+    if (view === 'admin') {
+      router.push('/admin');
     } else {
-      router.push(`${path}?${currentParams.toString()}`);
+       router.push(`${path}?${currentParams.toString()}`);
     }
   }
   

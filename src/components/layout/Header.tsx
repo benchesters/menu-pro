@@ -27,7 +27,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { searchRestaurantsAction, getRestaurantHeaderDataAction, logoutAction } from '@/lib/actions';
+import { searchRestaurantsAction, getRestaurantHeaderDataAction, logoutAction, refreshAllFromSheetsAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -111,11 +111,24 @@ export function Header({ restaurants: initialRestaurants, isLoggedIn }: HeaderPr
         setOpen(false);
     };
 
-    const handleViewChange = (value: string) => {
-        const params = new URLSearchParams(searchParams.toString());
-        const path = value === 'translations' ? '/translations' : (value === 'admin' ? '/admin' : '/');
-        params.set('view', value);
-        router.push(`${path}?${params.toString()}`);
+    const handleViewChange = (view: string) => {
+        const currentParams = new URLSearchParams(searchParams.toString());
+        let path = '/';
+        
+        if (view === 'admin') path = '/admin';
+        else if (view === 'translations') path = '/translations';
+
+        if (path === '/') {
+            currentParams.set('view', view);
+        } else {
+            currentParams.delete('view');
+        }
+
+        if (view === 'admin') {
+            router.push('/admin');
+        } else {
+            router.push(`${path}?${currentParams.toString()}`);
+        }
     }
 
     const handleRefresh = () => {
@@ -153,7 +166,7 @@ export function Header({ restaurants: initialRestaurants, isLoggedIn }: HeaderPr
         { value: 'settings', label: t('SETTINGS') }
     ];
     
-    let currentView = searchParams.get('view') || 'menu';
+    let currentView = searchParams.get('view') || (pathname === '/' ? 'menu' : '');
     if (pathname === '/translations') currentView = 'translations';
     if (pathname === '/admin') currentView = 'admin';
 
