@@ -1583,7 +1583,7 @@ export async function importTranslationsAction(data: z.infer<typeof TranslationI
 }
 
 const RestaurantSettingsSchema = z.object({
-  restaurant_name: z.string().min(1, 'Restaurant name is required.'),
+  restaurant_name: z.string().min(1, 'Restaurant name is required.').optional(),
   restaurant_name_th: z.string().optional(),
   contact_email: z.string().email('Invalid email address.').or(z.literal('')).optional(),
   phone_number: z.string().optional(),

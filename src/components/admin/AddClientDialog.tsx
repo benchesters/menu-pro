@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition, useCallback, useEffect } from 'react';
@@ -5,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import _debounce from 'lodash/debounce';
+import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -53,6 +55,7 @@ export function AddClientDialog() {
     const [isOpen, setIsOpen] = useState(false);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
+    const router = useRouter();
 
     // Step 1: Search state
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -125,6 +128,7 @@ export function AddClientDialog() {
             } else {
                 toast({ title: 'Client Onboarded', description: `Successfully onboarded ${selectedRestaurant.restaurant_name}.` });
                 handleOpenChange(false);
+                router.refresh();
             }
         });
     };
@@ -169,11 +173,7 @@ export function AddClientDialog() {
                                         value={searchQuery}
                                         onValueChange={setSearchQuery}
                                     />
-                                    <CommandList
-                                      onWheel={(e) => {
-                                        e.currentTarget.scrollTop += e.deltaY;
-                                      }}
-                                    >
+                                    <CommandList>
                                         {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
                                         {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
                                         <CommandGroup>
