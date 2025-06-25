@@ -58,9 +58,10 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   }
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    
-    // To perform an AND search with the text index, we wrap each term in double quotes.
-    // "Subway Bangkok" becomes "\"Subway\" \"Bangkok\""
+
+    // This performs a text search using the dedicated text index.
+    // It's the most efficient way to search across multiple fields for multiple words.
+    // The query string `\"word1\" \"word2\"` ensures that all terms must be present in the matched documents.
     const searchTerms = query.split(' ').filter(Boolean).map(term => `"${term}"`).join(' ');
 
     const finalQuery = { $text: { $search: searchTerms } };
@@ -89,7 +90,33 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
       console.error('---');
       return [];
     }
-    return [];
+    // Fallback to a slower, more robust regex search if text search fails for other reasons.
+    console.warn("Text search failed, falling back to slower regex search. Error:", error);
+    try {
+      const restaurantsCollection = await getRestaurantsCollection();
+      const searchTerms = query.split(' ').filter(Boolean);
+      const andClauses = searchTerms.map(term => {
+        const regex = new RegExp(term, 'i');
+        return {
+          $or: [
+            { restaurant_name: regex },
+            { restaurant_name_th: regex },
+            { city: regex },
+            { street_address: regex },
+            { cuisine: regex },
+            { cuisine_th: regex },
+          ]
+        };
+      });
+      const regexQuery = { $and: andClauses };
+      const restaurants = await restaurantsCollection.find(regexQuery, {
+        projection: { id: 1, restaurant_name: 1, _id: 0 }
+      }).limit(50).toArray();
+      return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
+    } catch (regexError) {
+      console.error('Fallback regex search also failed:', regexError);
+      return [];
+    }
   }
 }
 
