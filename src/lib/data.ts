@@ -67,11 +67,9 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   try {
     const restaurantsCollection = await getRestaurantsCollection();
     
-    // To perform an "AND" search with the $text operator, each term must be wrapped in double quotes.
-    // e.g., "Subway Bangkok" becomes "\"Subway\" \"Bangkok\""
-    const searchString = query.split(' ').filter(Boolean).map(term => `"${term}"`).join(' ');
-
-    const finalQuery = { $text: { $search: searchString } };
+    // The $text operator on a text index will perform a logical AND of the terms in the search string.
+    // For example, a search for "subway bangkok" will find documents containing both "subway" AND "bangkok".
+    const finalQuery = { $text: { $search: query } };
     
     const restaurants = await restaurantsCollection.find(
       finalQuery,
@@ -87,8 +85,7 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
       }
     )
     .sort({ score: { $meta: "textScore" } })
-    .limit(100)
-    .toArray();
+    .toArray(); // No limit, to return all matches.
 
     return restaurants.map(r => ({ 
         id: r.id, 
@@ -102,6 +99,7 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
     return [];
   }
 }
+
 
 export async function getRestaurantHeaderData(id: number): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'> | null> {
     noStore();
