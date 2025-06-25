@@ -168,7 +168,9 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
                 </Button>
             </PopoverTrigger>
             <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                <Command>
+                <Command
+                  filter={() => 1}
+                >
                     <CommandInput 
                         placeholder="Search restaurants..."
                         value={searchQuery}
