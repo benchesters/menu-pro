@@ -170,7 +170,7 @@ export function AddClientDialog() {
                                         value={searchQuery}
                                         onValueChange={setSearchQuery}
                                     />
-                                    <CommandList>
+                                    <CommandList className="h-[200px]">
                                         {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
                                         {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
                                         <CommandGroup>
