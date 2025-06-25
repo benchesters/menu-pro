@@ -2022,3 +2022,54 @@ export async function importClientsAction(
         return { error: e.message || 'An unexpected error occurred during client import.' };
     }
 }
+
+const AddRestaurantSchema = z.object({
+    name: z.string().min(2, "Restaurant name is required."),
+    address: z.string().optional(),
+    city: z.string().optional(),
+});
+export async function createRestaurantAction(data: z.infer<typeof AddRestaurantSchema>) {
+    const validatedFields = AddRestaurantSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: "Invalid restaurant data." };
+    }
+    
+    const { name, address, city } = validatedFields.data;
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+        
+        const existing = await restaurantsCollection.findOne({ restaurant_name: name, city: city });
+        if (existing) {
+            return { error: "A restaurant with this name and city already exists." };
+        }
+        
+        const newId = Math.floor(100000 + Math.random() * 900000);
+        
+        const newRestaurant = {
+            id: newId,
+            restaurant_name: name,
+            street_address: address,
+            city: city,
+            // Add other default fields for a new restaurant
+            menu: { foods: [], toppings: {}, menu_sections: [] },
+            schedules: [],
+        };
+        
+        await restaurantsCollection.insertOne(newRestaurant);
+        
+        const result = {
+            id: newRestaurant.id,
+            restaurant_name: newRestaurant.restaurant_name,
+            street_address: newRestaurant.street_address,
+            city: newRestaurant.city,
+        }
+
+        return { success: true, newRestaurant: result };
+    } catch (e: any) {
+        console.error(e);
+        return { error: "Failed to create new restaurant in database." };
+    }
+}

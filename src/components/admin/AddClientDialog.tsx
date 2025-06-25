@@ -25,11 +25,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
-import { PlusCircle, Loader2, ChevronsUpDown } from 'lucide-react';
+import { PlusCircle, Loader2, ChevronsUpDown, Building, ArrowLeft } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
-import { searchRestaurantsAction, onboardClientAction } from '@/lib/actions';
+import { searchRestaurantsAction, onboardClientAction, createRestaurantAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
+import { Separator } from '../ui/separator';
 
 type RestaurantSearchResult = {
     id: number;
@@ -48,8 +49,15 @@ const OnboardingFormSchema = z.object({
         lengthInMonths: z.coerce.number().int().min(1, 'Subscription must be at least 1 month.'),
     })
 });
-
 type OnboardingFormValues = z.infer<typeof OnboardingFormSchema>;
+
+const AddRestaurantSchema = z.object({
+    name: z.string().min(2, "Restaurant name must be at least 2 characters."),
+    address: z.string().optional(),
+    city: z.string().optional(),
+});
+type AddRestaurantValues = z.infer<typeof AddRestaurantSchema>;
+
 
 export function AddClientDialog() {
     const [isOpen, setIsOpen] = useState(false);
@@ -57,25 +65,26 @@ export function AddClientDialog() {
     const { toast } = useToast();
     const router = useRouter();
 
-    // Step 1: Search state
+    const [step, setStep] = useState<'search' | 'add' | 'onboard'>('search');
+
+    // Search state
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [searchResults, setSearchResults] = useState<RestaurantSearchResult[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [selectedRestaurant, setSelectedRestaurant] = useState<RestaurantSearchResult | null>(null);
 
-    const form = useForm<OnboardingFormValues>({
+    const onboardingForm = useForm<OnboardingFormValues>({
         resolver: zodResolver(OnboardingFormSchema),
         defaultValues: {
-            contactName: '',
-            contactEmail: '',
-            isLive: false,
-            subscription: {
-                amount: 0,
-                frequency: 'monthly',
-                lengthInMonths: 12,
-            }
+            contactName: '', contactEmail: '', isLive: false,
+            subscription: { amount: 0, frequency: 'monthly', lengthInMonths: 12 }
         },
+    });
+
+    const addRestaurantForm = useForm<AddRestaurantValues>({
+        resolver: zodResolver(AddRestaurantSchema),
+        defaultValues: { name: '', address: '', city: '' }
     });
 
     const debouncedSearch = useCallback(
@@ -93,13 +102,16 @@ export function AddClientDialog() {
     );
 
     useEffect(() => {
-        setIsSearching(true);
-        debouncedSearch(searchQuery);
-        return () => debouncedSearch.cancel();
-    }, [searchQuery, debouncedSearch]);
+        if (step === 'search') {
+            setIsSearching(true);
+            debouncedSearch(searchQuery);
+            return () => debouncedSearch.cancel();
+        }
+    }, [searchQuery, debouncedSearch, step]);
 
     const handleRestaurantSelect = (restaurant: RestaurantSearchResult) => {
         setSelectedRestaurant(restaurant);
+        setStep('onboard');
         setIsSearchOpen(false);
         setSearchQuery('');
     };
@@ -108,17 +120,17 @@ export function AddClientDialog() {
         setSelectedRestaurant(null);
         setSearchQuery('');
         setSearchResults([]);
-        form.reset();
+        onboardingForm.reset();
+        addRestaurantForm.reset();
+        setStep('search');
     }
 
     const handleOpenChange = (open: boolean) => {
-        if (!open) {
-            resetFlow();
-        }
+        if (!open) resetFlow();
         setIsOpen(open);
     }
 
-    const onSubmit = (data: OnboardingFormValues) => {
+    const onOnboardSubmit = (data: OnboardingFormValues) => {
         if (!selectedRestaurant) return;
 
         startTransition(async () => {
@@ -128,29 +140,27 @@ export function AddClientDialog() {
             } else {
                 toast({ title: 'Client Onboarded', description: `Successfully onboarded ${selectedRestaurant.restaurant_name}.` });
                 handleOpenChange(false);
-                router.refresh();
             }
         });
     };
     
-    return (
-        <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-            <DialogTrigger asChild>
-                <Button>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Add New Client
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Onboard a New Client</DialogTitle>
-                    <DialogDescription>
-                        Search for a restaurant in the database to begin the onboarding process.
-                    </DialogDescription>
-                </DialogHeader>
-                
-                {!selectedRestaurant ? (
-                    <div className="pt-4">
+    const onAddRestaurantSubmit = (data: AddRestaurantValues) => {
+        startTransition(async () => {
+            const result = await createRestaurantAction(data);
+            if (result.error) {
+                 addRestaurantForm.setError('name', { type: 'manual', message: result.error });
+            } else if (result.newRestaurant) {
+                toast({ title: 'Restaurant Added', description: `Successfully created ${result.newRestaurant.restaurant_name}.` });
+                handleRestaurantSelect(result.newRestaurant);
+            }
+        });
+    }
+
+    const renderContent = () => {
+        switch(step) {
+            case 'search':
+                return (
+                    <div className="pt-4 space-y-4">
                         <Label htmlFor="restaurant-search">Search for Restaurant</Label>
                          <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
                             <PopoverTrigger asChild>
@@ -160,9 +170,7 @@ export function AddClientDialog() {
                                     aria-expanded={isSearchOpen}
                                     className="w-full justify-between mt-2"
                                 >
-                                    <span className="truncate">
-                                        {selectedRestaurant ? selectedRestaurant.restaurant_name : "Select restaurant..."}
-                                    </span>
+                                    <span className="truncate">Select restaurant...</span>
                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                 </Button>
                             </PopoverTrigger>
@@ -175,7 +183,16 @@ export function AddClientDialog() {
                                     />
                                     <CommandList>
                                         {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
-                                        {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
+                                        {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && (
+                                            <CommandEmpty>
+                                                <div className="py-4 text-center text-sm">
+                                                    <p className="mb-2">No restaurant found.</p>
+                                                    <Button variant="link" className="p-0 h-auto" onClick={() => setStep('add')}>
+                                                        Add a new restaurant instead?
+                                                    </Button>
+                                                </div>
+                                            </CommandEmpty>
+                                        )}
                                         <CommandGroup>
                                             {searchResults.map((restaurant) => (
                                                 <CommandItem
@@ -198,98 +215,92 @@ export function AddClientDialog() {
                             </PopoverContent>
                         </Popover>
                     </div>
-                ) : (
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                );
+            case 'add':
+                return (
+                     <Form {...addRestaurantForm}>
+                        <form onSubmit={addRestaurantForm.handleSubmit(onAddRestaurantSubmit)} className="space-y-4">
+                            <Button variant="ghost" size="sm" className="mb-2 -ml-3" onClick={() => setStep('search')}>
+                                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Search
+                            </Button>
+                            <FormField control={addRestaurantForm.control} name="name" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Restaurant Name</FormLabel>
+                                    <FormControl><Input {...field} placeholder="e.g. The Golden Spoon" /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )} />
+                             <FormField control={addRestaurantForm.control} name="address" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Street Address</FormLabel>
+                                    <FormControl><Input {...field} placeholder="e.g. 123 Main Street" /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )} />
+                             <FormField control={addRestaurantForm.control} name="city" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>City</FormLabel>
+                                    <FormControl><Input {...field} placeholder="e.g. Bangkok" /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )} />
+                            <DialogFooter>
+                                <Button type="submit" disabled={isPending}>
+                                    {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Create and Continue
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                );
+            case 'onboard':
+                 return (
+                    <Form {...onboardingForm}>
+                        <form onSubmit={onboardingForm.handleSubmit(onOnboardSubmit)} className="space-y-4">
                             <div>
                                 <Label>Restaurant</Label>
-                                <div className="font-semibold text-lg">{selectedRestaurant.restaurant_name}</div>
+                                <div className="font-semibold text-lg">{selectedRestaurant?.restaurant_name}</div>
                                 <Button variant="link" size="sm" className="p-0 h-auto" onClick={resetFlow}>Change restaurant</Button>
                             </div>
+                            <Separator />
 
-                            <FormField
-                                control={form.control}
-                                name="contactName"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Contact Name</FormLabel>
-                                        <FormControl><Input {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="contactEmail"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Contact Email</FormLabel>
-                                        <FormControl><Input type="email" {...field} /></FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                            <FormField control={onboardingForm.control} name="contactName" render={({ field }) => (
+                                <FormItem><FormLabel>Contact Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={onboardingForm.control} name="contactEmail" render={({ field }) => (
+                                <FormItem><FormLabel>Contact Email</FormLabel><FormControl><Input type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
 
                             <fieldset className="border p-4 rounded-md space-y-4">
                                 <legend className="text-sm font-medium px-1 -mx-1">Subscription</legend>
-                                 <FormField
-                                    control={form.control}
-                                    name="subscription.amount"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Amount</FormLabel>
-                                            <FormControl>
-                                                <div className="relative">
-                                                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span>
-                                                    <Input type="number" className="pl-7" {...field} />
-                                                </div>
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="subscription.frequency"
-                                    render={({ field }) => (
-                                        <FormItem className="space-y-3">
-                                            <FormLabel>Frequency</FormLabel>
-                                            <FormControl>
-                                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex gap-4">
-                                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="monthly" id="monthly" /></FormControl><Label htmlFor="monthly" className="font-normal">Monthly</Label></FormItem>
-                                                    <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="annual" id="annual" /></FormControl><Label htmlFor="annual" className="font-normal">Annual</Label></FormItem>
-                                                </RadioGroup>
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="subscription.lengthInMonths"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Length (months)</FormLabel>
-                                            <FormControl><Input type="number" {...field} /></FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
+                                <FormField control={onboardingForm.control} name="subscription.amount" render={({ field }) => (
+                                    <FormItem><FormLabel>Amount</FormLabel>
+                                        <FormControl><div className="relative"><span className="absolute inset-y-0 left-0 flex items-center pl-3 text-muted-foreground">฿</span><Input type="number" className="pl-7" {...field} /></div></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                <FormField control={onboardingForm.control} name="subscription.frequency" render={({ field }) => (
+                                    <FormItem className="space-y-3"><FormLabel>Frequency</FormLabel>
+                                        <FormControl>
+                                            <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex gap-4">
+                                                <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="monthly" id="monthly" /></FormControl><Label htmlFor="monthly" className="font-normal">Monthly</Label></FormItem>
+                                                <FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="annual" id="annual" /></FormControl><Label htmlFor="annual" className="font-normal">Annual</Label></FormItem>
+                                            </RadioGroup>
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                <FormField control={onboardingForm.control} name="subscription.lengthInMonths" render={({ field }) => (
+                                    <FormItem><FormLabel>Length (months)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                )}/>
                             </fieldset>
                             
-                             <FormField
-                                control={form.control}
-                                name="isLive"
-                                render={({ field }) => (
-                                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                                        <div className="space-y-0.5">
-                                            <FormLabel>Set Live</FormLabel>
-                                            <p className="text-xs text-muted-foreground">Make the restaurant's page public.</p>
-                                        </div>
-                                        <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
-                                    </FormItem>
-                                )}
-                            />
+                            <FormField control={onboardingForm.control} name="isLive" render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                                    <div className="space-y-0.5"><FormLabel>Set Live</FormLabel><p className="text-xs text-muted-foreground">Make the restaurant's page public.</p></div>
+                                    <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                                </FormItem>
+                            )}/>
                             
                             <DialogFooter>
                                 <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>Cancel</Button>
@@ -300,7 +311,28 @@ export function AddClientDialog() {
                             </DialogFooter>
                         </form>
                     </Form>
-                )}
+                );
+        }
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+            <DialogTrigger asChild>
+                <Button>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add New Client
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Onboard a New Client</DialogTitle>
+                    <DialogDescription>
+                        {step === 'search' && "Search for an existing restaurant in the database."}
+                        {step === 'add' && "Add a new restaurant that is not yet in the database."}
+                        {step === 'onboard' && "Enter the client's details to complete onboarding."}
+                    </DialogDescription>
+                </DialogHeader>
+                {renderContent()}
             </DialogContent>
         </Dialog>
     );
