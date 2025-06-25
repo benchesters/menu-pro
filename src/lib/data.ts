@@ -28,10 +28,19 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
   }
 }
 
-// --- Professional, Multi-Field Search ---
-// This function performs a case-insensitive search for each word in the query across multiple fields.
-// For a multi-word query like "subway bangkok", it finds documents where "subway" AND "bangkok"
-// are present in any of the searched fields (name, city, address, cuisine).
+// --- Professional, Multi-Field Text Search ---
+// IMPORTANT: This search function requires a one-time setup on your MongoDB database.
+// You must create a "text" index on the `restaurants` collection for this to work.
+//
+// In the MongoDB Atlas UI, go to your collection > Indexes tab and create an index.
+// Choose "text" as the type. In the configuration, add the following fields:
+//
+// - restaurant_name
+// - city
+// - street_address
+// - cuisine
+//
+// This allows for efficient, multi-field, relevance-ranked searching.
 export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   noStore();
   if (!query || query.trim().length < 2) {
@@ -40,22 +49,15 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   try {
     const restaurantsCollection = await getRestaurantsCollection();
 
-    // Split the query into individual words and create a case-insensitive regex for each.
-    const terms = query.split(' ').filter(term => term.trim() !== '');
-    const regexes = terms.map(term => new RegExp(term, 'i'));
+    // For a query like "subway bangkok", this creates a search string '"subway" "bangkok"'
+    // which tells MongoDB to find documents containing BOTH terms.
+    const searchText = query.split(' ').filter(term => term.trim() !== '').map(term => `"${term}"`).join(' ');
 
-    // Build the query to find documents where ALL terms match.
-    // Each term can match in any of the specified fields.
-    const queryClause = {
-      $and: regexes.map(regex => ({
-        $or: [
-          { restaurant_name: regex },
-          { city: regex },
-          { street_address: regex },
-          { cuisine: regex }
-        ]
-      }))
-    };
+    if (!searchText) {
+        return [];
+    }
+
+    const queryClause = { $text: { $search: searchText, $caseSensitive: false } };
 
     const restaurants = await restaurantsCollection.find(
       queryClause,
@@ -64,15 +66,17 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
           id: 1,
           restaurant_name: 1,
           _id: 0,
+          score: { $meta: "textScore" }
         }
       }
     )
-    .sort({ restaurant_name: 1 }) // Sort alphabetically as a default.
+    .sort({ score: { $meta: "textScore" } }) // Sort by relevance
     .toArray();
 
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
   } catch (error) {
-    console.error('Failed to search restaurants:', error);
+    console.error('Failed to search restaurants. Have you created the text index? Error:', error);
+    // Return empty on error to prevent app crash if index is missing.
     return [];
   }
 }
