@@ -13,6 +13,7 @@ export const sessionOptions = {
   cookieOptions: {
     secure: process.env.NODE_ENV === 'production',
   },
+  ttl: 60 * 60 * 24 * 30, // 30 days
 };
 
 export async function getSession() {
