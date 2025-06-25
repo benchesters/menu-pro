@@ -346,5 +346,26 @@ export async function getDeletedData(restaurantId: number): Promise<{deletedDish
     return { deletedDishes, deletedChoiceGroups };
 }
 
-
+export async function getOnboardedClients() {
+  noStore();
+  try {
+    const restaurantsCollection = await getRestaurantsCollection();
+    const clientRestaurants = await restaurantsCollection.find(
+      { clientDetails: { $exists: true, $ne: null } },
+      {
+        projection: {
+          id: 1,
+          restaurant_name: 1,
+          clientDetails: 1,
+          _id: 0,
+        },
+      }
+    ).toArray();
+    
+    return JSON.parse(JSON.stringify(clientRestaurants));
+  } catch (error) {
+    console.error('Failed to fetch onboarded clients:', error);
+    return [];
+  }
+}
     
