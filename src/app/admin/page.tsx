@@ -1,6 +1,7 @@
 import { getOnboardedClients } from '@/lib/data';
 import { AddClientDialog } from '@/components/admin/AddClientDialog';
 import { ExportClientsDialog } from '@/components/admin/ExportClientsDialog';
+import { ImportClientsDialog } from '@/components/admin/ImportClientsDialog';
 import { AdminTable } from '@/components/admin/AdminTable';
 
 // Define a type for the client data for this page
@@ -30,6 +31,7 @@ export default async function AdminPage() {
           <p className="text-muted-foreground">Manage your restaurant clients and platform settings here.</p>
         </div>
         <div className="flex items-center gap-2">
+          <ImportClientsDialog />
           <ExportClientsDialog clients={clients} />
           <AddClientDialog />
         </div>

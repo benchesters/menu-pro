@@ -1741,7 +1741,7 @@ export async function loginAction(formData: FormData) {
     session.isLoggedIn = true;
     session.username = user.name;
     await session.save();
-    revalidatePath('/');
+    revalidatePath('/', 'layout');
     return redirect(redirectTo);
   }
 
@@ -1916,5 +1916,109 @@ export async function bulkRestoreClientsAction(clientsToRestore: { restaurantId:
     } catch (e) {
         console.error(e);
         return { error: 'Failed to restore clients.' };
+    }
+}
+
+
+const ClientImportSchema = z.object({
+    restaurant_id: z.number(),
+    contact_name: z.string(),
+    contact_email: z.string().email(),
+    is_live: z.boolean(),
+    subscription_amount: z.number(),
+    subscription_frequency: z.enum(['monthly', 'annual']),
+    subscription_length_in_months: z.number().int(),
+});
+type ClientImportData = z.infer<typeof ClientImportSchema>;
+
+
+export async function importClientsAction(
+    data: ClientImportData[],
+    options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' } = {}
+) {
+    const validatedData = z.array(ClientImportSchema).safeParse(data);
+    if (!validatedData.success) {
+        console.error(validatedData.error);
+        return { error: 'Invalid data format passed to server action.' };
+    }
+    
+    const { wipeData = false, duplicateHandling = 'overwrite' } = options;
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+        let wipedCount = 0;
+
+        if (wipeData) {
+            const result = await restaurantsCollection.updateMany(
+                { clientDetails: { $exists: true } },
+                { $unset: { clientDetails: "" } }
+            );
+            wipedCount = result.modifiedCount;
+        }
+
+        const existingClientIds = new Set(
+            (await restaurantsCollection.find({ clientDetails: { $exists: true } }, { projection: { id: 1 } }).toArray()).map(r => r.id)
+        );
+
+        const clientsToCreate: any[] = [];
+        const clientsToUpdate: any[] = [];
+        let skippedCount = 0;
+
+        for (const clientData of validatedData.data) {
+            const clientDetailsPayload = {
+                contactName: clientData.contact_name,
+                contactEmail: clientData.contact_email,
+                isLive: clientData.is_live,
+                subscription: {
+                    amount: clientData.subscription_amount,
+                    frequency: clientData.subscription_frequency,
+                    lengthInMonths: clientData.subscription_length_in_months,
+                },
+            };
+
+            if (existingClientIds.has(clientData.restaurant_id)) {
+                if (duplicateHandling === 'skip') {
+                    skippedCount++;
+                    continue;
+                }
+                // overwrite
+                clientsToUpdate.push({
+                    filter: { id: clientData.restaurant_id },
+                    update: { $set: { clientDetails: clientDetailsPayload } }
+                });
+            } else {
+                // new client
+                clientsToCreate.push({
+                    filter: { id: clientData.restaurant_id },
+                    update: { $set: { clientDetails: clientDetailsPayload } }
+                });
+            }
+        }
+        
+        const bulkOps = [
+            ...clientsToCreate.map(c => ({ updateOne: c })),
+            ...clientsToUpdate.map(u => ({ updateOne: u })),
+        ];
+
+        let createdCount = clientsToCreate.length;
+        let updatedCount = clientsToUpdate.length;
+        
+        if (bulkOps.length > 0) {
+            const result = await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
+            if (result.isOk()) {
+                // ok
+            } else {
+                 return { error: 'Bulk write operation failed.' };
+            }
+        }
+        
+        revalidatePath('/admin');
+        return { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wipedCount };
+
+    } catch (e: any) {
+        console.error(e);
+        return { error: e.message || 'An unexpected error occurred during client import.' };
     }
 }
