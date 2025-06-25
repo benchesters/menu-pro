@@ -37,28 +37,38 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
   const restaurantsCollection = await getRestaurantsCollection();
   
   try {
-    // This query uses the text index you created.
-    // The database will use the weights assigned (e.g., city: 8, restaurant_name: 10) 
-    // to calculate a relevance score for each match.
-    const mongoQuery = { $text: { $search: query } };
+    // This robust search method ensures all search terms are found in the document.
+    // It creates a case-insensitive regular expression for each word in the query.
+    const words = query.split(/\s+/).filter(Boolean).map(word =>
+      // Escape special regex characters in the user's input
+      word.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')
+    );
 
-    // We project the score so we can sort by it.
+    // This condition ensures that a document must match ALL words provided in the search query.
+    const regexConditions = words.map(word => ({
+        $or: [
+            { restaurant_name: new RegExp(word, 'i') },
+            { restaurant_name_th: new RegExp(word, 'i') },
+            { city: new RegExp(word, 'i') },
+            { street_address: new RegExp(word, 'i') },
+            { cuisine: new RegExp(word, 'i') },
+            { cuisine_th: new RegExp(word, 'i') },
+        ]
+    }));
+
+    const mongoQuery = regexConditions.length > 0 ? { $and: regexConditions } : {};
+    
     const projection = {
       id: 1,
       restaurant_name: 1,
       street_address: 1,
       city: 1,
       _id: 0,
-      score: { $meta: "textScore" }
     };
-
-    // Sorting by the textScore ensures the most relevant results (with higher weights) appear first.
-    const sortOrder = { score: { $meta: "textScore" } };
-
-    const results = await restaurantsCollection.find(mongoQuery, {
-      projection: projection,
-      sort: sortOrder,
-      limit: limit
+    
+    const results = await restaurantsCollection.find(mongoQuery, { 
+        projection, 
+        limit 
     }).toArray();
     
     return results.map(r => ({
@@ -67,8 +77,9 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
       street_address: r.street_address || 'No address provided',
       city: r.city || 'No city provided'
     }));
+
   } catch (err: any) {
-    console.error('Text search failed. Ensure the "RestaurantTextIndex" text index exists on the `restaurants` collection.', err.message);
+    console.error('Restaurant search failed:', err.message);
     return []; // Return empty on error to prevent crashes.
   }
 }
