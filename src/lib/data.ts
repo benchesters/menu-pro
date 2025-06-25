@@ -37,40 +37,23 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
   const restaurantsCollection = await getRestaurantsCollection();
   
   try {
-    const searchWords = query.trim().split(/\s+/).filter(Boolean);
-    
-    // This creates an $and condition where each word must be present.
-    // For each word, it searches across multiple fields case-insensitively.
-    const andConditions = searchWords.map(word => ({
-      $or: [
-        { restaurant_name: { $regex: word, $options: 'i' } },
-        { restaurant_name_th: { $regex: word, $options: 'i' } },
-        { city: { $regex: word, $options: 'i' } },
-        { street_address: { $regex: word, $options: 'i' } },
-        { cuisine: { $regex: word, $options: 'i' } },
-        { cuisine_th: { $regex: word, $options: 'i' } },
-      ],
-    }));
-
-    const mongoQuery = { $and: andConditions };
-    
-    const projection = {
-        id: 1,
-        restaurant_name: 1,
-        street_address: 1,
-        city: 1,
-        _id: 0,
-    };
-    
-    // A simple sort by name as a fallback, since we aren't using text score.
-    const sort = {
-        restaurant_name: 1
-    };
-
-    const results = await restaurantsCollection.find(mongoQuery, {
-        projection,
-        sort,
-    }).limit(limit).toArray();
+    // Use the text index you created!
+    const results = await restaurantsCollection.find(
+      { $text: { $search: query } },
+      { 
+        projection: {
+          id: 1,
+          restaurant_name: 1,
+          street_address: 1,
+          city: 1,
+          score: { $meta: "textScore" },
+          _id: 0
+        }
+      }
+    )
+    .sort({ score: { $meta: "textScore" } })
+    .limit(limit)
+    .toArray();
     
     return results.map((r: any) => ({
       id: r.id,
