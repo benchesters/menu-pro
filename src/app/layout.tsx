@@ -36,19 +36,17 @@ export default async function RootLayout({
       <body className={cn("font-body antialiased", isLoggedIn ? "bg-muted/40" : "")} suppressHydrationWarning>
         <UndoProvider>
           <LanguageProvider>
-            <SidebarProvider>
-                {isLoggedIn ? (
-                  <>
-                    <AppSidebar />
-                    <SidebarInset>
-                        <Header restaurants={restaurants} isLoggedIn={isLoggedIn} />
-                        {children}
-                    </SidebarInset>
-                  </>
-                ) : (
-                  children
-                )}
-            </SidebarProvider>
+            {isLoggedIn ? (
+              <SidebarProvider>
+                <AppSidebar />
+                <SidebarInset>
+                    <Header restaurants={restaurants} isLoggedIn={isLoggedIn} />
+                    {children}
+                </SidebarInset>
+              </SidebarProvider>
+            ) : (
+              children
+            )}
             <Toaster />
             <UndoToast />
           </LanguageProvider>
