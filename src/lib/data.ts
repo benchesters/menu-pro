@@ -28,11 +28,29 @@ export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaur
   }
 }
 
-// --- Professional, Multi-Field Text Search ---
-// This search function uses case-insensitive regular expressions to find restaurants.
-// It searches across the restaurant name, city, address, and cuisine fields.
-// For the search to match, all words in your query must be found somewhere in those fields.
-// For example, "subway bangkok" will find restaurants with "subway" in the name and "bangkok" in the city/address.
+/**
+ * Performs a professional-grade, multi-field text search for restaurants.
+ * 
+ * --- IMPORTANT DATABASE REQUIREMENT ---
+ * For this search to function correctly, a text index MUST be created on the `restaurants` collection.
+ * This is a one-time setup. Run the following command in your MongoDB shell:
+ * 
+ * db.restaurants.createIndex(
+ *   {
+ *     restaurant_name: "text",
+ *     restaurant_name_th: "text",
+ *     city: "text",
+ *     street_address: "text",
+ *     cuisine: "text",
+ *     cuisine_th: "text"
+ *   },
+ *   {
+ *     name: "RestaurantTextIndex"
+ *   }
+ * )
+ * 
+ * This creates a single compound text index that enables efficient, relevance-ranked searching across all specified fields.
+ */
 export async function searchRestaurants(query: string): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   noStore();
   if (!query || query.trim().length < 2) {
@@ -40,30 +58,9 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
   }
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    
-    // Split the search query into individual words.
-    const searchTerms = query.split(' ').filter(term => term.trim() !== '');
 
-    if (searchTerms.length === 0) {
-      return [];
-    }
-
-    // For each search term, create a case-insensitive regex.
-    const andClauses = searchTerms.map(term => {
-        const regex = new RegExp(term, 'i');
-        return {
-            $or: [
-                { restaurant_name: regex },
-                { restaurant_name_th: regex },
-                { city: regex },
-                { street_address: regex },
-                { cuisine: regex },
-                { cuisine_th: regex },
-            ]
-        };
-    });
-
-    const finalQuery = { $and: andClauses };
+    // Use MongoDB's native text search operator ($text) for powerful, multi-field searching.
+    const finalQuery = { $text: { $search: query } };
 
     const restaurants = await restaurantsCollection.find(
       finalQuery,
@@ -72,15 +69,24 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
           id: 1,
           restaurant_name: 1,
           _id: 0,
+          score: { $meta: "textScore" } // Project the relevance score
         }
       }
     )
-    .sort({ restaurant_name: 1 })
+    .sort({ score: { $meta: "textScore" } }) // Sort by relevance
+    .limit(50) // Limit to top 50 results for performance
     .toArray();
 
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
   } catch (error) {
     console.error('Failed to search restaurants:', error);
+    // Add a check for a common error when the text index is missing.
+    if ((error as Error).message.includes('text index required')) {
+      console.error('---');
+      console.error('TEXT INDEX MISSING: The search failed because the required text index does not exist on the `restaurants` collection. Please see the instructions in the `searchRestaurants` function in `src/lib/data.ts`.');
+      console.error('---');
+      return []; // Return empty so the app doesn't crash.
+    }
     return [];
   }
 }
