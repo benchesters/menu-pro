@@ -35,13 +35,24 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
   }
 
   const restaurantsCollection = await getRestaurantsCollection();
-
+  
   try {
-    // Correctly format the search query to ensure an AND search for all terms.
-    // "Subway Bangkok" becomes "\"Subway\" \"Bangkok\""
-    const formattedQuery = query.trim().split(/\s+/).map(word => `"${word}"`).join(' ');
+    const searchWords = query.trim().split(/\s+/).filter(Boolean);
+    
+    // This creates an $and condition where each word must be present.
+    // For each word, it searches across multiple fields case-insensitively.
+    const andConditions = searchWords.map(word => ({
+      $or: [
+        { restaurant_name: { $regex: word, $options: 'i' } },
+        { restaurant_name_th: { $regex: word, $options: 'i' } },
+        { city: { $regex: word, $options: 'i' } },
+        { street_address: { $regex: word, $options: 'i' } },
+        { cuisine: { $regex: word, $options: 'i' } },
+        { cuisine_th: { $regex: word, $options: 'i' } },
+      ],
+    }));
 
-    const mongoQuery = { $text: { $search: formattedQuery } };
+    const mongoQuery = { $and: andConditions };
     
     const projection = {
         id: 1,
@@ -49,11 +60,11 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
         street_address: 1,
         city: 1,
         _id: 0,
-        score: { $meta: "textScore" }
     };
     
+    // A simple sort by name as a fallback, since we aren't using text score.
     const sort = {
-        score: { $meta: "textScore" }
+        restaurant_name: 1
     };
 
     const results = await restaurantsCollection.find(mongoQuery, {
@@ -70,10 +81,6 @@ export async function searchRestaurants(query: string, limit: number = 50): Prom
 
   } catch (err: any) {
     console.error('Restaurant search failed:', err.message);
-    // This can happen if the text index doesn't exist yet.
-    if (err.codeName === 'IndexNotFound') {
-      console.error("The 'RestaurantTextIndex' text index does not exist on the 'restaurants' collection. Please create it as per the guide.");
-    }
     return [];
   }
 }
