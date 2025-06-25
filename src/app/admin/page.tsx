@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AddClientDialog } from '@/components/admin/AddClientDialog';
 import { ExternalLink } from 'lucide-react';
+import { ExportClientsDialog } from '@/components/admin/ExportClientsDialog';
 
 // Define a type for the client data for this page
 type Client = {
@@ -31,7 +32,10 @@ export default async function AdminPage() {
           <h1 className="text-2xl font-bold">Admin Dashboard</h1>
           <p className="text-muted-foreground">Manage your restaurant clients and platform settings here.</p>
         </div>
-        <AddClientDialog />
+        <div className="flex items-center gap-2">
+          <ExportClientsDialog clients={clients} />
+          <AddClientDialog />
+        </div>
       </div>
       <div className="border rounded-lg bg-white">
         <Table>
