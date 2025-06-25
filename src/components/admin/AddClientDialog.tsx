@@ -182,34 +182,36 @@ export function AddClientDialog() {
                                         onValueChange={setSearchQuery}
                                     />
                                     <CommandList>
-                                        {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
-                                        {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && (
-                                            <CommandEmpty>
-                                                <div className="py-4 text-center text-sm">
-                                                    <p className="mb-2">No restaurant found.</p>
-                                                    <Button variant="link" className="p-0 h-auto" onClick={() => setStep('add')}>
-                                                        Add a new restaurant instead?
-                                                    </Button>
-                                                </div>
-                                            </CommandEmpty>
-                                        )}
-                                        <CommandGroup>
-                                            {searchResults.map((restaurant) => (
-                                                <CommandItem
-                                                    key={restaurant.id}
-                                                    value={restaurant.restaurant_name}
-                                                    onSelect={() => handleRestaurantSelect(restaurant)}
-                                                    className="flex flex-col items-start px-2 py-1.5 cursor-pointer"
-                                                >
-                                                    <div className="font-medium">{restaurant.restaurant_name}</div>
-                                                    {(restaurant.street_address && restaurant.street_address !== 'No address provided') && (
-                                                        <div className="text-xs text-muted-foreground mt-1">
-                                                            {restaurant.street_address}{restaurant.city && restaurant.city !== 'No city provided' ? `, ${restaurant.city}` : ''}
-                                                        </div>
-                                                    )}
-                                                </CommandItem>
-                                            ))}
-                                        </CommandGroup>
+                                        <ScrollArea className="max-h-[250px]">
+                                            {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
+                                            {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && (
+                                                <CommandEmpty>
+                                                    <div className="py-4 text-center text-sm">
+                                                        <p className="mb-2">No restaurant found.</p>
+                                                        <Button variant="link" className="p-0 h-auto" onClick={() => setStep('add')}>
+                                                            Add a new restaurant instead?
+                                                        </Button>
+                                                    </div>
+                                                </CommandEmpty>
+                                            )}
+                                            <CommandGroup>
+                                                {searchResults.map((restaurant) => (
+                                                    <CommandItem
+                                                        key={restaurant.id}
+                                                        value={restaurant.restaurant_name}
+                                                        onSelect={() => handleRestaurantSelect(restaurant)}
+                                                        className="flex flex-col items-start px-2 py-1.5 cursor-pointer"
+                                                    >
+                                                        <div className="font-medium">{restaurant.restaurant_name}</div>
+                                                        {(restaurant.street_address && restaurant.street_address !== 'No address provided') && (
+                                                            <div className="text-xs text-muted-foreground mt-1">
+                                                                {restaurant.street_address}{restaurant.city && restaurant.city !== 'No city provided' ? `, ${restaurant.city}` : ''}
+                                                            </div>
+                                                        )}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                        </ScrollArea>
                                     </CommandList>
                                 </Command>
                             </PopoverContent>
