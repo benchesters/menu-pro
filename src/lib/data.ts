@@ -40,7 +40,7 @@ export async function searchRestaurants(query: string): Promise<Pick<Restaurant,
       {
         projection: { id: 1, restaurant_name: 1, _id: 0 }
       }
-    ).toArray();
+    ).limit(50).toArray();
     return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
   } catch (error) {
     console.error('Failed to search restaurants:', error);

@@ -6,7 +6,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
-import { useState, useTransition, useEffect } from 'react';
+import { useState, useTransition, useEffect, useRef } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { RefreshCw, Loader2, Check, ChevronsUpDown, ChevronDown } from 'lucide-react';
@@ -50,6 +50,9 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
     const [selectedRestaurant, setSelectedRestaurant] = useState<Pick<Restaurant, 'id' | 'restaurant_name'> | null>(null);
     const [isSearching, startSearchTransition] = useTransition();
 
+    const selectedRestaurantRef = useRef(selectedRestaurant);
+    selectedRestaurantRef.current = selectedRestaurant;
+
     const currentView = (pathname === '/translations' ? 'translations' : searchParams.get('view')) || 'menu';
 
     useEffect(() => {
@@ -78,8 +81,9 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
             if (searchQuery.length > 0) {
                 startSearchTransition(async () => {
                     const results = await searchRestaurantsAction(searchQuery);
-                    if (selectedRestaurant && !results.some(r => r.id === selectedRestaurant.id)) {
-                        setSearchResults([selectedRestaurant, ...results]);
+                    const currentSelected = selectedRestaurantRef.current;
+                    if (currentSelected && !results.some(r => r.id === currentSelected.id)) {
+                        setSearchResults([currentSelected, ...results]);
                     } else {
                         setSearchResults(results);
                     }
@@ -92,7 +96,7 @@ export function Header({ restaurants: initialRestaurants }: HeaderProps) {
         return () => {
             clearTimeout(handler);
         };
-    }, [searchQuery, initialRestaurants, selectedRestaurant]);
+    }, [searchQuery, initialRestaurants]);
 
     const handleRestaurantChange = (restaurantId: number) => {
         const params = new URLSearchParams(searchParams.toString());
