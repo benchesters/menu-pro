@@ -1,4 +1,3 @@
-
 import { unstable_noStore as noStore } from 'next/cache';
 import clientPromise from './mongodb';
 import type { Restaurant, MenuCategory, MenuItem, Product, ProductVariation, ToppingGroup, MenuSection } from './types';
@@ -48,6 +47,8 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         menuImportUrl: 1,
         choiceGroupImportUrl: 1,
         translationsImportUrl: 1,
+        contact_email: 1,
+        phone_number: 1,
     };
     if (options.includeMenu || options.includeDeleted) {
         projection["menu.foods"] = 1;
@@ -110,18 +111,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             const allToppingIds = variations.flatMap(v => v.topping_ids || []);
             const uniqueToppingIds = [...new Set(allToppingIds)];
 
-            let imageUrl = item.food_image_url || '';
-            if (imageUrl) {
-                const extensions = ['.jpg', '.jpeg', '.png', '.gif'];
-                for (const ext of extensions) {
-                    const index = imageUrl.toLowerCase().indexOf(ext);
-                    if (index !== -1) {
-                        imageUrl = imageUrl.substring(0, index + ext.length);
-                        break;
-                    }
-                }
-            }
-
             const menuItem: MenuItem = {
               id: String(item.id),
               name: item.food_name || '',
@@ -130,7 +119,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
               description_th: item.description_th || '',
               price: variations[0]?.price ?? 0,
               variations: variations,
-              imageUrl: imageUrl,
+              imageUrl: item.food_image_url || '',
               restaurantId: restaurantDoc.id,
               sectionId: sectionName,
               topping_ids: uniqueToppingIds,
@@ -237,6 +226,8 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       menuImportUrl: restaurantDoc.menuImportUrl,
       choiceGroupImportUrl: restaurantDoc.choiceGroupImportUrl,
       translationsImportUrl: restaurantDoc.translationsImportUrl,
+      contact_email: restaurantDoc.contact_email,
+      phone_number: restaurantDoc.phone_number,
     };
   } catch (error) {
     console.error(`Failed to fetch data for restaurant ${restaurantId}:`, error);
@@ -253,7 +244,7 @@ export async function getRestaurantChoiceGroups(restaurantId: number): Promise<R
 }
 
 export async function getDeletedData(restaurantId: number): Promise<{deletedDishes: MenuItem[], deletedChoiceGroups: ToppingGroup[]} | null> {
-    const data = await getRestaurantDataInternal(restaurantId, { includeDeleted: true });
+    const data = await getRestaurantDataInternal(restaurantId, { includeDeleted: true, includeChoiceGroups: true, includeMenu: true });
     if (!data) return null;
     
     const deletedDishes = data.menu.menu_categories.flatMap(cat => cat.products);

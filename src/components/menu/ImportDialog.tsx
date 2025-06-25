@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useTransition, useRef, useEffect } from 'react';
@@ -40,7 +39,7 @@ const MenuItemImportSchema = z.object({
   item_description: z.string().optional(),
   item_description_th: z.string().optional(),
   section: z.string().min(1),
-  image_url: z.string().optional(),
+  image_url: z.string().url().or(z.literal('')).optional(),
   variations: z.array(z.object({
     name: z.string().min(1),
     price: z.number().min(0),
@@ -57,7 +56,6 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
   const [isFetching, setIsFetching] = useState(false);
   const [isSavingUrl, startSavingUrl] = useTransition();
   const [url, setUrl] = useState(menuImportUrl || '');
-  const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsedData, setParsedData] = useState<MenuItemImportData[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -70,14 +68,13 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
   const { t } = useTranslations();
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
         setUrl(menuImportUrl || '');
+        resetState();
     }
   }, [menuImportUrl, isOpen]);
 
   const resetState = () => {
-    // Keep the URL
-    setFile(null);
     if (fileInputRef.current) {
         fileInputRef.current.value = '';
     }
@@ -92,7 +89,6 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     const selectedFile = event.target.files?.[0];
     if (selectedFile) {
         resetState();
-        setFile(selectedFile);
         setIsFetching(true);
         parse(selectedFile, {
             header: true,
@@ -119,7 +115,6 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     setIsFetching(true);
     setError(null);
     try {
-      // Use a proxy to bypass CORS issues if necessary.
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error(`Could not fetch the URL. Status: ${response.status} ${response.statusText}`);
@@ -266,7 +261,6 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
           description,
         });
         setIsOpen(false);
-        router.refresh();
       }
     });
   };
@@ -279,18 +273,15 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     }
   }
 
-  const isReadyToImport = parsedData.length > 0 || (wipeData && (url || file));
+  const isReadyToImport = parsedData.length > 0 || (wipeData && url);
 
   return (
     <>
-    <Dialog open={isOpen} onOpenChange={(open) => {
-        if(!open) resetState();
-        setIsOpen(open);
-    }}>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-green-600 hover:bg-green-700 text-white h-12 w-full sm:w-auto">
-            <Upload className="mr-2 h-4 w-4" />
-            {t('IMPORT_CSV')}
+        <Button variant="outline" size="icon" className="h-12 w-12">
+            <Upload className="h-5 w-5" />
+            <span className="sr-only">{t('IMPORT_CSV')}</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -369,7 +360,9 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         {!error && isReadyToImport && (
             <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
                 <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                {wipeData ? (
+                {isPending ? (
+                    <span>Importing... this may take a moment.</span>
+                ) : wipeData ? (
                 <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong>.</span>
                 ) : (
                 <span>Data processed successfully. Found <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong> to import.</span>
@@ -381,7 +374,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
           <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
           <Button onClick={handleImport} disabled={isPending || isFetching || !isReadyToImport || !!error}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isPending ? `Processing ${counts.items} items...` : (wipeData ? 'Wipe & Import' : 'Import Menu')}
+            {isPending ? 'Processing...' : (wipeData ? 'Wipe & Import' : 'Import Menu')}
           </Button>
         </DialogFooter>
       </DialogContent>

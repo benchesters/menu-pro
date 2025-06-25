@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useSearchParams } from 'next/navigation';
@@ -7,6 +6,7 @@ import { MenuDashboard } from '@/components/menu/MenuDashboard';
 import { ChoiceGroupsDashboard } from '@/components/choice-groups/ChoiceGroupsDashboard';
 import { TrashDashboard } from '@/components/trash/TrashDashboard';
 import { TranslationsDashboard } from '@/components/translations/TranslationsDashboard';
+import { SettingsDashboard } from '@/components/settings/SettingsDashboard';
 import { translations } from '@/lib/i18n';
 
 interface DeletedData {
@@ -44,6 +44,8 @@ export function MasterDashboard({ initialView, restaurantData, deletedData }: Ma
             isLoading={false}
           />
         );
+      case 'settings':
+        return <SettingsDashboard restaurantData={restaurantData} />;
       default:
         return <MenuDashboard restaurantData={restaurantData} />;
     }

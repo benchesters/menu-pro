@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -220,9 +219,9 @@ export function ExportDialog({ sections, allChoiceGroups, restaurantName }: Expo
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="h-12">
-          <Download className="mr-2 h-4 w-4" />
-          {t('EXPORT_MENU')}
+        <Button variant="outline" size="icon" className="h-12 w-12">
+            <Download className="h-5 w-5" />
+            <span className="sr-only">{t('EXPORT_MENU')}</span>
         </Button>
       </DialogTrigger>
       <DialogContent>

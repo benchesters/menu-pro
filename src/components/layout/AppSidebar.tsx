@@ -1,4 +1,3 @@
-
 'use client';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import {
@@ -21,6 +20,7 @@ import {
   Boxes,
   Trash,
   Languages,
+  ClipboardList,
 } from 'lucide-react';
 import { useTranslations } from '@/hooks/use-translations';
 
@@ -69,7 +69,7 @@ export function AppSidebar() {
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={() => handleNavigate('menu')} tooltip={{children: t('MENU_MANAGEMENT'), side:'right'}} isActive={getIsActive('menu')}>
-              <Settings />
+              <ClipboardList />
               {t('MENU_MANAGEMENT')}
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -89,6 +89,12 @@ export function AppSidebar() {
             <SidebarMenuButton onClick={() => handleNavigate('trash')} tooltip={{children: t('TRASH'), side:'right'}} isActive={getIsActive('trash')}>
               <Trash />
               {t('TRASH')}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <SidebarMenuButton onClick={() => handleNavigate('settings')} tooltip={{children: t('SETTINGS'), side:'right'}} isActive={getIsActive('settings')}>
+              <Settings />
+              {t('SETTINGS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useTransition, memo, useEffect } from 'react';
@@ -217,7 +216,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     )}
                 </div>
                 <div className="flex flex-col sm:flex-row items-center gap-2 justify-end">
-                     <ImportDialog
+                    <ImportDialog
                         restaurantId={restaurantId}
                         allSections={allSections.map(s => s.name)}
                         menuImportUrl={restaurantData.menuImportUrl}

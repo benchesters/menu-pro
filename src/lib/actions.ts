@@ -1,4 +1,3 @@
-
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -9,6 +8,7 @@ import { getRestaurants } from './data';
 import fs from 'fs/promises';
 import path from 'path';
 import type { ToppingOption } from './types';
+import { parse } from 'papaparse';
 
 // --- IMAGE HANDLING HELPERS ---
 
@@ -62,7 +62,7 @@ const ItemSchema = z.object({
   description_th: z.string().optional(),
   variations: z.array(VariationSchema).min(1, 'At least one variation is required.'),
   sectionId: z.string().min(1, 'Section is required.'),
-  imageUrl: z.string().optional().or(z.literal('')),
+  imageUrl: z.string().url().or(z.literal('')).optional(),
   topping_ids: z.array(z.number()).optional(),
 });
 
@@ -83,11 +83,6 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
     const { name, name_th, description, description_th, variations, sectionId, imageUrl, topping_ids } = validatedFields.data;
     
     const newProductId = existingId ?? Math.floor(Math.random() * 1000000000);
-
-    let finalImageUrl = imageUrl || '';
-    if (imageUrl && imageUrl.startsWith('data:image')) {
-        finalImageUrl = await saveImageFromDataUri(restaurantId, String(newProductId), imageUrl) || '';
-    }
 
     const newVariations = variations.map(v => ({
         id: Math.floor(Math.random() * 1000000000),
@@ -111,9 +106,9 @@ export async function createItemAction(restaurantId: number, data: z.infer<typeo
         food_name: name,
         description: description,
         food_image_filename: '',
-        food_image_url: finalImageUrl,
+        food_image_url: imageUrl || '',
         variations: newVariations,
-        section_th: sectionId, // Assuming this is correct
+        section_th: sectionId,
         food_name_th: name_th || '',
         description_th: description_th || '',
     };
@@ -925,6 +920,11 @@ const ChoiceGroupImportSchema = z.object({
     })),
 });
 
+const normalizeName = (name: string | undefined): string => {
+  if (!name) return '';
+  return name.replace(/\s+/g, ' ').trim().toLowerCase();
+};
+
 export async function importChoiceGroupsAction(
     restaurantId: number, 
     data: z.infer<typeof ChoiceGroupImportSchema>[], 
@@ -943,15 +943,15 @@ export async function importChoiceGroupsAction(
         let restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
         if (!restaurant) return { error: 'Restaurant not found.' };
 
-        const importedGroupNames = new Set(validatedFields.data.map(g => g.group_name));
+        const importedGroupNames = new Set(validatedFields.data.map(g => normalizeName(g.group_name)));
         
         if (!wipeData) {
             const allExistingGroups = Object.values(restaurant.menu.toppings || {});
-            const activeConflicts = allExistingGroups.filter((g: any) => !g.deletedAt && importedGroupNames.has(g.name)).map((g: any) => g.name);
+            const activeConflicts = allExistingGroups.filter((g: any) => !g.deletedAt && importedGroupNames.has(normalizeName(g.name))).map((g: any) => g.name);
             if (activeConflicts.length > 0) {
                 return { error: `Cannot import. The following active groups already exist: ${activeConflicts.join(', ')}. Please rename them in your CSV or use the Wipe & Replace option.` };
             }
-            const trashedConflicts = allExistingGroups.filter((g: any) => g.deletedAt && importedGroupNames.has(g.name)).map((g: any) => g.name);
+            const trashedConflicts = allExistingGroups.filter((g: any) => g.deletedAt && importedGroupNames.has(normalizeName(g.name))).map((g: any) => g.name);
             const unhandledTrashedConflicts = trashedConflicts.filter(name => !overwriteTrashed.includes(name));
 
             if (unhandledTrashedConflicts.length > 0) {
@@ -963,7 +963,7 @@ export async function importChoiceGroupsAction(
             const unsetPayload: { [key: string]: string } = {};
             const restaurantToppings = restaurant.menu.toppings || {};
             for (const groupName of overwriteTrashed) {
-                const groupId = Object.keys(restaurantToppings).find(key => restaurantToppings[key].name === groupName && restaurantToppings[key].deletedAt);
+                const groupId = Object.keys(restaurantToppings).find(key => normalizeName(restaurantToppings[key].name) === normalizeName(groupName) && restaurantToppings[key].deletedAt);
                 if (groupId) unsetPayload[`menu.toppings.${groupId}`] = "";
             }
             if (Object.keys(unsetPayload).length > 0) {
@@ -986,8 +986,8 @@ export async function importChoiceGroupsAction(
             }
         }
         
-        const finalExistingGroupNames = new Set(Object.values(restaurant.menu.toppings || {}).filter((g: any) => !g.deletedAt).map((g: any) => g.name));
-        const groupsToImport = validatedFields.data.filter(g => !finalExistingGroupNames.has(g.group_name));
+        const finalExistingGroupNames = new Set(Object.values(restaurant.menu.toppings || {}).filter((g: any) => !g.deletedAt).map((g: any) => normalizeName(g.name)));
+        const groupsToImport = validatedFields.data.filter(g => !finalExistingGroupNames.has(normalizeName(g.group_name)));
 
         for (const group of groupsToImport) {
              const groupId = Math.floor(100000 + Math.random() * 900000);
@@ -1016,28 +1016,23 @@ export async function importChoiceGroupsAction(
 }
 
 const MenuItemImportSchema = z.object({
-    item_name: z.string().min(1),
-    item_name_th: z.string().optional(),
-    item_description: z.string().optional(),
-    item_description_th: z.string().optional(),
-    section: z.string().min(1),
-    image_url: z.string().optional(),
-    variations: z.array(z.object({
-        name: z.string().min(1),
-        price: z.number().min(0),
-    })).min(1),
-    choice_groups: z.string().optional(),
+  item_name: z.string().min(1),
+  item_name_th: z.string().optional(),
+  item_description: z.string().optional(),
+  item_description_th: z.string().optional(),
+  section: z.string().min(1),
+  image_url: z.string().url().or(z.literal('')).optional(),
+  variations: z.array(z.object({
+    name: z.string().min(1),
+    price: z.number().min(0),
+  })).min(1),
+  choice_groups: z.string().optional(),
 });
-
-const normalizeName = (name: string) => {
-    if (!name) return '';
-    return name.replace(/\s+/g, ' ').trim().toLowerCase();
-};
-
+type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 
 export async function importMenuItemsAction(
     restaurantId: number,
-    data: z.infer<typeof MenuItemImportSchema>[],
+    data: MenuItemImportData[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' } = {}
 ) {
     const validatedData = z.array(MenuItemImportSchema).safeParse(data);
@@ -1120,9 +1115,9 @@ export async function importMenuItemsAction(
             createdCount = foodsFromCsv.length;
         } else {
             const newFoodMap = new Map(foodsFromCsv.map(f => [normalizeName(f.food_name), f]));
-            const existingFoods = (restaurant.menu.foods || []).filter(food => !food.deletedAt && food.food_name);
+            const existingFoods = (restaurant.menu.foods || []).filter((food: any) => !food.deletedAt && food.food_name);
             
-            finalFoodList = existingFoods.map(existingFood => {
+            finalFoodList = existingFoods.map((existingFood: any) => {
                 const normalizedName = normalizeName(existingFood.food_name);
                 if (newFoodMap.has(normalizedName)) {
                     if (duplicateHandling === 'overwrite') {
@@ -1512,32 +1507,16 @@ export async function saveTranslationsAction(updatedTranslations: Record<string,
 }
 
 export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' | 'choiceGroup' | 'translation', url: string) {
-    if (!restaurantId || !urlType || url === undefined) {
+    if (!restaurantId || !urlType) {
         return { error: 'Invalid data provided.' };
     }
     
     const trimmedUrl = url.trim();
 
     if (!trimmedUrl) {
-        const fieldToUpdate = urlType === 'menu' 
-            ? 'menuImportUrl' 
-            : urlType === 'choiceGroup' 
-            ? 'choiceGroupImportUrl' 
-            : 'translationsImportUrl';
-
-        try {
-            const mongo = await clientPromise;
-            const db = mongo.db('Deegwa');
-            await db.collection('restaurants').updateOne(
-                { id: restaurantId },
-                { $set: { [fieldToUpdate]: '' } }
-            );
-            revalidatePath('/');
-            return { success: true };
-        } catch (e) {
-            console.error(e);
-            return { error: 'Failed to clear URL.' };
-        }
+        return updateRestaurantSettingsAction(restaurantId, {
+            [`${urlType}ImportUrl`]: '',
+        });
     }
     
     try {
@@ -1545,32 +1524,10 @@ export async function saveImportUrlAction(restaurantId: number, urlType: 'menu' 
     } catch (_) {
         return { error: 'Invalid URL format. Please provide a full URL including http/https.' };
     }
-
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-
-        const fieldToUpdate = urlType === 'menu' 
-            ? 'menuImportUrl' 
-            : urlType === 'choiceGroup' 
-            ? 'choiceGroupImportUrl' 
-            : 'translationsImportUrl';
-
-        const result = await db.collection('restaurants').updateOne(
-            { id: restaurantId },
-            { $set: { [fieldToUpdate]: trimmedUrl } }
-        );
-
-        if (result.matchedCount === 0) {
-            return { error: 'Restaurant not found.' };
-        }
-
-        revalidatePath('/');
-        return { success: true };
-    } catch (e) {
-        console.error(e);
-        return { error: 'Failed to save URL.' };
-    }
+    
+    return updateRestaurantSettingsAction(restaurantId, {
+        [`${urlType}ImportUrl`]: trimmedUrl,
+    });
 }
 
 const TranslationImportRowSchema = z.object({
@@ -1608,5 +1565,119 @@ export async function importTranslationsAction(data: z.infer<typeof TranslationI
     } catch (e) {
         console.error('Failed to import translations:', e);
         return { error: 'Failed to write to translations file during import.' };
+    }
+}
+
+const RestaurantSettingsSchema = z.object({
+  restaurant_name: z.string().min(1, 'Restaurant name is required.'),
+  restaurant_name_th: z.string().optional(),
+  contact_email: z.string().email('Invalid email address.').or(z.literal('')).optional(),
+  phone_number: z.string().optional(),
+  menuImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
+  choiceGroupImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
+  translationsImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
+});
+
+export async function updateRestaurantSettingsAction(restaurantId: number, data: z.infer<typeof RestaurantSettingsSchema>) {
+    const validatedFields = RestaurantSettingsSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid data provided.', details: validatedFields.error.flatten() };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const updatePayload: { [key: string]: any } = {};
+        for (const [key, value] of Object.entries(validatedFields.data)) {
+            if (value !== undefined) {
+                updatePayload[key] = value;
+            }
+        }
+
+        if (Object.keys(updatePayload).length === 0) {
+            return { success: true, message: "No settings to update." };
+        }
+        
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: updatePayload }
+        );
+
+        if (result.matchedCount === 0) {
+            return { error: 'Restaurant not found.' };
+        }
+
+        revalidatePath('/');
+        return { success: true };
+    } catch (e) {
+        console.error('Failed to update settings:', e);
+        return { error: 'Database operation failed.' };
+    }
+}
+
+async function parseCsvFromUrl(url: string): Promise<any[]> {
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`Failed to fetch CSV from ${url}. Status: ${response.statusText}`);
+    }
+    const csvText = await response.text();
+    return new Promise((resolve, reject) => {
+        parse(csvText, {
+            header: true,
+            skipEmptyLines: true,
+            complete: (results) => resolve(results.data),
+            error: (err) => reject(new Error(`Error parsing CSV from ${url}: ${err.message}`)),
+        });
+    });
+}
+
+export async function refreshAllFromSheetsAction(restaurantId: number) {
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
+
+        if (!restaurant) {
+            return { error: 'Restaurant not found.' };
+        }
+        
+        const { menuImportUrl, choiceGroupImportUrl } = restaurant;
+
+        if (!menuImportUrl && !choiceGroupImportUrl) {
+            return { error: 'No import URLs are configured in Settings.' };
+        }
+        
+        let menuData: any[] = [];
+        let choiceData: any[] = [];
+        
+        if (menuImportUrl) {
+            menuData = await parseCsvFromUrl(menuImportUrl);
+        }
+        
+        if (choiceGroupImportUrl) {
+            choiceData = await parseCsvFromUrl(choiceGroupImportUrl);
+        }
+
+        const menuResult = await importMenuItemsAction(restaurantId, menuData, { wipeData: true });
+        if(menuResult.error) {
+            return { error: `Menu Import Failed: ${menuResult.error}` };
+        }
+
+        const choiceResult = await importChoiceGroupsAction(restaurantId, choiceData, { wipeData: true });
+        if (choiceResult.error) {
+            return { error: `Choice Group Import Failed: ${choiceResult.error}` };
+        }
+        
+        revalidatePath('/');
+        return { 
+            success: true, 
+            menuCount: menuResult.created || 0,
+            choiceCount: choiceResult.count || 0
+        };
+
+    } catch (e: any) {
+        console.error('Refresh from sheets failed:', e);
+        return { error: e.message || 'An unexpected error occurred during refresh.' };
     }
 }

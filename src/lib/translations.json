@@ -88,6 +88,10 @@
     "en": "Choice Groups",
     "th": "กลุ่มตัวเลือก"
   },
+  "CHOICE_GROUPS_CSV_URL": {
+    "en": "Choice Groups CSV URL",
+    "th": "URL ของ CSV กลุ่มตัวเลือก"
+  },
   "CHOICE_GROUPS_MANAGEMENT": {
     "en": "Choice Groups Management",
     "th": "จัดการกลุ่มตัวเลือก"
@@ -119,6 +123,14 @@
   "CONFIRM_DELETE_ITEM_DESC": {
     "en": "This will move \"{name}\" to the trash. You can restore it later.",
     "th": "การดำเนินการนี้จะย้าย \"{name}\" ไปที่ถังขยะ คุณสามารถกู้คืนได้ในภายหลัง"
+  },
+  "CONTACT_INFORMATION": {
+    "en": "Contact Information",
+    "th": "ข้อมูลการติดต่อ"
+  },
+  "CONTACT_INFORMATION_DESC": {
+    "en": "Manage the contact details for this restaurant.",
+    "th": "จัดการรายละเอียดการติดต่อสำหรับร้านอาหารนี้"
   },
   "CREATE_GROUP": {
     "en": "Create Group",
@@ -184,6 +196,10 @@
     "en": "Edit Prices",
     "th": "แก้ไขราคา"
   },
+  "EMAIL": {
+    "en": "Email",
+    "th": "อีเมล"
+  },
   "EXPORT_GROUPS": {
     "en": "Export Groups",
     "th": "ส่งออกกลุ่ม"
@@ -220,6 +236,14 @@
     "en": "Import Groups",
     "th": "นำเข้ากลุ่ม"
   },
+  "IMPORT_URLS": {
+    "en": "Import URLs",
+    "th": "URL สำหรับนำเข้า"
+  },
+  "IMPORT_URLS_DESC": {
+    "en": "Set the published Google Sheet CSV URLs for one-click refreshing.",
+    "th": "ตั้งค่า URL ของ Google Sheet CSV ที่เผยแพร่แล้วสำหรับการรีเฟรชด้วยคลิกเดียว"
+  },
   "INCREASE": {
     "en": "Increase",
     "th": "เพิ่ม"
@@ -231,6 +255,10 @@
   "MAX_CHOICES": {
     "en": "Maximum Choices",
     "th": "จำนวนตัวเลือกสูงสุด"
+  },
+  "MENU_CSV_URL": {
+    "en": "Menu CSV URL",
+    "th": "URL ของ CSV เมนู"
   },
   "MENU_MANAGEMENT": {
     "en": "Menu Management",
@@ -296,9 +324,41 @@
     "en": "Percentage (%)",
     "th": "เปอร์เซ็นต์ (%)"
   },
+  "PHONE_NUMBER": {
+    "en": "Phone Number",
+    "th": "เบอร์โทรศัพท์"
+  },
   "PRICE": {
     "en": "Price",
     "th": "ราคา"
+  },
+  "REFRESH_CONFIRM_DESC": {
+    "en": "This will replace your current menu and choice groups with the data from the Google Sheets URLs defined in Settings. This action cannot be undone.",
+    "th": "การดำเนินการนี้จะแทนที่เมนูและกลุ่มตัวเลือกปัจจุบันของคุณด้วยข้อมูลจาก URL ของ Google Sheets ที่กำหนดไว้ในการตั้งค่า การกระทำนี้ไม่สามารถยกเลิกได้"
+  },
+  "REFRESH_CONFIRM_TITLE": {
+    "en": "Are you sure you want to refresh?",
+    "th": "คุณแน่ใจหรือไม่ว่าต้องการรีเฟรช"
+  },
+  "REFRESH_ERROR": {
+    "en": "Refresh Failed",
+    "th": "การรีเฟรชล้มเหลว"
+  },
+  "REFRESH_IN_PROGRESS": {
+    "en": "Refresh in progress...",
+    "th": "กำลังรีเฟรช..."
+  },
+  "REFRESH_MENU_FROM_SHEETS": {
+    "en": "Refresh Menu from Sheets",
+    "th": "รีเฟรชเมนูจากชีต"
+  },
+  "REFRESH_SUCCESS": {
+    "en": "Refresh Complete",
+    "th": "รีเฟรชเสร็จสมบูรณ์"
+  },
+  "REFRESH_SUCCESS_DESC": {
+    "en": "Successfully imported {menu} menu items and {choices} choice groups.",
+    "th": "นำเข้ารายการเมนู {menu} รายการและกลุ่มตัวเลือก {choices} กลุ่มสำเร็จ"
   },
   "REPORTS": {
     "en": "Reports",
@@ -312,6 +372,14 @@
     "en": "Restaurant",
     "th": "ร้านอาหาร"
   },
+  "RESTAURANT_DETAILS": {
+    "en": "Restaurant Details",
+    "th": "รายละเอียดร้านอาหาร"
+  },
+  "RESTAURANT_DETAILS_DESC": {
+    "en": "Update the name and basic information for this restaurant.",
+    "th": "อัปเดตชื่อและข้อมูลพื้นฐานสำหรับร้านอาหารนี้"
+  },
   "RESTORE": {
     "en": "Restore",
     "th": "กู้คืน"
@@ -319,6 +387,10 @@
   "SAVE_CHANGES": {
     "en": "Save Changes",
     "th": "บันทึกการเปลี่ยนแปลง"
+  },
+  "SAVE_SETTINGS": {
+    "en": "Save Settings",
+    "th": "บันทึกการตั้งค่า"
   },
   "SEARCH_GROUPS_PLACEHOLDER": {
     "en": "Search groups...",
@@ -348,6 +420,14 @@
     "en": "Settings",
     "th": "การตั้งค่า"
   },
+  "SETTINGS_DESC": {
+    "en": "Manage general restaurant settings and import configurations.",
+    "th": "จัดการการตั้งค่าร้านอาหารทั่วไปและการกำหนดค่าการนำเข้า"
+  },
+  "SETTINGS_SAVED": {
+    "en": "Settings Saved",
+    "th": "บันทึกการตั้งค่าแล้ว"
+  },
   "TRASH": {
     "en": "Trash",
     "th": "ถังขยะ"
@@ -363,6 +443,10 @@
   "TRANSLATIONS": {
     "en": "Translations",
     "th": "การแปล"
+  },
+  "TRANSLATIONS_CSV_URL": {
+    "en": "Translations CSV URL",
+    "th": "URL ของ CSV การแปล"
   },
   "UNDO": {
     "en": "Undo",
