@@ -6,34 +6,26 @@ import { sessionOptions, type SessionData } from './lib/session';
 
 export async function middleware(request: NextRequest) {
   const session = await getIronSession<SessionData>(request.cookies, sessionOptions);
-  const { isLoggedIn, username } = session;
+  const { isLoggedIn } = session;
   const { pathname, search } = request.nextUrl;
 
   // Auth logic: redirect if not logged in or if trying to access login page when already logged in.
   if (isLoggedIn && pathname.startsWith('/login')) {
     return NextResponse.redirect(new URL('/admin', request.url));
   }
+
   if (!isLoggedIn && !pathname.startsWith('/login')) {
     const loginUrl = new URL('/login', request.url);
     const redirectTo = pathname + search;
-    if (redirectTo !== '/') {
+    // Avoid setting a redirect to the root, as it's the default.
+    if (redirectTo && redirectTo !== '/') {
         loginUrl.searchParams.set('redirect_to', redirectTo);
     }
     return NextResponse.redirect(loginUrl);
   }
 
-  // Pass session state to Server Components via request headers
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set('x-is-logged-in', String(isLoggedIn || 'false'));
-  if (isLoggedIn) {
-      requestHeaders.set('x-username', username);
-  }
-  
-  return NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  });
+  // No need to set headers anymore, as the layout will get the session directly.
+  return NextResponse.next();
 }
 
 export const config = {
