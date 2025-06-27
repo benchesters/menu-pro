@@ -5,18 +5,21 @@ import { getIronSession } from 'iron-session';
 import { sessionOptions, type SessionData } from './lib/session';
 
 export async function middleware(request: NextRequest) {
+  // IMPORTANT: In middleware, getIronSession requires the request.cookies object, NOT the cookies() function.
   const session = await getIronSession<SessionData>(request.cookies, sessionOptions);
   const { isLoggedIn } = session;
   const { pathname, search } = request.nextUrl;
 
-  // Auth logic: redirect if not logged in or if trying to access login page when already logged in.
+  // If user is logged in and tries to access login page, redirect to admin.
   if (isLoggedIn && pathname.startsWith('/login')) {
     return NextResponse.redirect(new URL('/admin', request.url));
   }
 
+  // If user is not logged in and tries to access a protected page, redirect to login.
   if (!isLoggedIn && !pathname.startsWith('/login')) {
     const loginUrl = new URL('/login', request.url);
     const redirectTo = pathname + search;
+    
     // Avoid setting a redirect to the root, as it's the default.
     if (redirectTo && redirectTo !== '/') {
         loginUrl.searchParams.set('redirect_to', redirectTo);
@@ -24,7 +27,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // No need to set headers anymore, as the layout will get the session directly.
+  // Allow the request to proceed. The layout will handle its own session checks.
   return NextResponse.next();
 }
 
