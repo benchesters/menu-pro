@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { ClipboardList } from 'lucide-react';
 import { LoginButton } from '@/components/auth/LoginButton';
 
-export default function LoginPage({ searchParams }: { searchParams: { redirect_to?: string } }) {
+export default async function LoginPage({ searchParams }: { searchParams: { redirect_to?: string } }) {
   const redirectTo = searchParams.redirect_to || '/admin';
 
   return (
