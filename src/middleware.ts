@@ -5,7 +5,7 @@ import { getIronSession } from 'iron-session';
 import { sessionOptions, type SessionData } from './lib/session';
 
 export async function middleware(request: NextRequest) {
-  // In middleware, getIronSession requires the request.cookies object.
+  // In middleware, getIronSession requires the request.cookies object and must be awaited.
   const session = await getIronSession<SessionData>(request.cookies, sessionOptions);
   const { isLoggedIn } = session;
   const { pathname, search } = request.nextUrl;
