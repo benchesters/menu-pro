@@ -10,7 +10,9 @@ import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
 import { getRestaurantListAction } from '@/lib/actions';
-import { getSession } from '@/lib/session';
+import { getIronSession } from 'iron-session';
+import { sessionOptions, type SessionData } from '@/lib/session';
+import { cookies } from 'next/headers';
 
 export const metadata: Metadata = {
   title: 'Menu Management',
@@ -22,7 +24,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await getSession();
+  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
   const isLoggedIn = !!session.isLoggedIn;
   const restaurants = await getRestaurantListAction();
 

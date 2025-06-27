@@ -10,7 +10,9 @@ import fs from 'fs/promises';
 import path from 'path';
 import type { ToppingOption } from './types';
 import { parse } from 'papaparse';
-import { getSession } from './session';
+import { getIronSession } from 'iron-session';
+import { cookies } from 'next/headers';
+import { sessionOptions, type SessionData } from './session';
 import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
 
@@ -1737,7 +1739,7 @@ export async function loginAction(formData: FormData) {
   }
 
   if (user && (await bcrypt.compare(password, user.password))) {
-    const session = await getSession();
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
     session.isLoggedIn = true;
     session.username = user.name;
     await session.save();
@@ -1750,7 +1752,7 @@ export async function loginAction(formData: FormData) {
 }
 
 export async function logoutAction() {
-  const session = await getSession();
+  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
   session.destroy();
   redirect('/login');
 }

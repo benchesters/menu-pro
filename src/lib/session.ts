@@ -1,6 +1,5 @@
 
-import { getIronSession, IronSessionData } from 'iron-session';
-import { cookies } from 'next/headers';
+import { IronSessionData } from 'iron-session';
 
 export interface SessionData {
   isLoggedIn: boolean;
@@ -16,8 +15,3 @@ export const sessionOptions = {
   },
   ttl: 60 * 60 * 24 * 30, // 30 days
 };
-
-export async function getSession() {
-  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-  return session;
-}
