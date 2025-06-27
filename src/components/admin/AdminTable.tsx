@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { deonboardClientsAction, bulkRestoreClientsAction } from '@/lib/actions';
 import _merge from 'lodash/merge';
+import { BulkEditClientsDialog } from './BulkEditClientsDialog';
 
 
 type SortableKeys = 'id' | 'restaurant_name' | 'clientDetails.contactName';
@@ -36,6 +37,7 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
     const [sortConfig, setSortConfig] = useState<{ key: SortableKeys; direction: 'ascending' | 'descending' } | null>({ key: 'id', direction: 'ascending' });
     const [selectedClients, setSelectedClients] = useState<number[]>([]);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+    const [isBulkEditDialogOpen, setIsBulkEditDialogOpen] = useState(false);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
@@ -227,6 +229,7 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
                 selectedCount={selectedClients.length}
                 onDelete={() => setIsConfirmingDelete(true)}
                 onClear={() => setSelectedClients([])}
+                onEdit={() => setIsBulkEditDialogOpen(true)}
             />
             <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
                 <AlertDialogContent>
@@ -249,6 +252,11 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            <BulkEditClientsDialog
+                isOpen={isBulkEditDialogOpen}
+                onOpenChange={setIsBulkEditDialogOpen}
+                selectedClientIds={selectedClients}
+            />
         </>
     );
 }

@@ -44,9 +44,25 @@
     "en": "All Items",
     "th": "รายการทั้งหมด"
   },
+  "APPLY_CHANGES": {
+    "en": "Apply Changes",
+    "th": "ใช้การเปลี่ยนแปลง"
+  },
   "ARE_YOU_SURE": {
     "en": "Are you sure?",
     "th": "คุณแน่ใจหรือไม่?"
+  },
+  "BULK_EDIT": {
+    "en": "Bulk Edit",
+    "th": "แก้ไขหลายรายการ"
+  },
+  "BULK_EDIT_CLIENTS_DESC": {
+    "en": "Apply changes to {count} selected clients.",
+    "th": "ใช้การเปลี่ยนแปลงกับลูกค้าที่เลือก {count} ราย"
+  },
+  "BULK_EDIT_CLIENTS_TITLE": {
+    "en": "Bulk Edit Clients",
+    "th": "แก้ไขข้อมูลลูกค้าหลายรายการ"
   },
   "BULK_EDIT_ITEMS_DESC": {
     "en": "Quickly edit details for the {count} selected items.",
@@ -228,6 +244,10 @@
     "en": "Export Menu",
     "th": "ส่งออกเมนู"
   },
+  "FIELD_TO_EDIT": {
+    "en": "Field to Edit",
+    "th": "ฟิลด์ที่จะแก้ไข"
+  },
   "FIXED_AMOUNT": {
     "en": "Fixed Amount (฿)",
     "th": "จำนวนคงที่ (฿)"
@@ -307,6 +327,10 @@
   "NAME_TH": {
     "en": "Name (TH)",
     "th": "ชื่อ (ไทย)"
+  },
+  "NEW_VALUE": {
+    "en": "New Value",
+    "th": "ค่าใหม่"
   },
   "NO_CHANGES_TO_SAVE": {
     "en": "No changes to save.",
@@ -452,9 +476,25 @@
     "en": "Settings Saved",
     "th": "บันทึกการตั้งค่าแล้ว"
   },
+  "SET_AMOUNT_TO": {
+    "en": "Set amount to",
+    "th": "ตั้งค่าจำนวนเป็น"
+  },
+  "SET_STATUS_TO": {
+    "en": "Set status to",
+    "th": "ตั้งค่าสถานะเป็น"
+  },
+  "STATUS": {
+    "en": "Status",
+    "th": "สถานะ"
+  },
   "STREET_ADDRESS": {
     "en": "Street Address",
     "th": "ที่อยู่"
+  },
+  "SUBSCRIPTION_AMOUNT": {
+    "en": "Subscription Amount",
+    "th": "จำนวนเงินที่สมัครสมาชิก"
   },
   "TRASH": {
     "en": "Trash",

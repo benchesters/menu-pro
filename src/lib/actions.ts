@@ -2073,3 +2073,66 @@ export async function createRestaurantAction(data: z.infer<typeof AddRestaurantS
         return { error: "Failed to create new restaurant in database." };
     }
 }
+
+export async function bulkUpdateClientsAction(
+    clientIds: number[],
+    update: { field: 'isLive' | 'subscription.amount', value: boolean | number }
+) {
+    if (!clientIds || clientIds.length === 0) {
+        return { error: 'No clients selected.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+
+        const originalClients = await restaurantsCollection.find(
+            { id: { $in: clientIds } },
+            { projection: { id: 1, clientDetails: 1 } }
+        ).toArray();
+
+        if (originalClients.length === 0) {
+            return { error: 'No matching clients found to update.' };
+        }
+
+        const fieldPath = `clientDetails.${update.field}`;
+
+        const result = await restaurantsCollection.updateMany(
+            { id: { $in: clientIds } },
+            { $set: { [fieldPath]: update.value } }
+        );
+
+        revalidatePath('/admin');
+        return { success: true, count: result.modifiedCount, originalClients: JSON.parse(JSON.stringify(originalClients)) };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk update clients.' };
+    }
+}
+
+export async function bulkRestoreClientDetailsAction(originalClients: any[]) {
+    if (!originalClients || originalClients.length === 0) {
+        return { error: 'No client details to restore.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+
+        const bulkOps = originalClients.map(client => ({
+            updateOne: {
+                filter: { id: client.id },
+                update: { $set: { clientDetails: client.clientDetails } },
+            }
+        }));
+
+        const result = await restaurantsCollection.bulkWrite(bulkOps);
+
+        revalidatePath('/admin');
+        return { success: true, count: result.modifiedCount };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore client details.' };
+    }
+}

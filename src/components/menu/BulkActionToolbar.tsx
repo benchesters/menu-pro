@@ -11,12 +11,13 @@ interface BulkActionToolbarProps {
   selectedCount: number;
   onDelete: () => void;
   onClear: () => void;
+  onEdit?: () => void;
   onEditPrices?: () => void;
   onEditInTable?: () => void;
   onMove?: () => void;
 }
 
-export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEditPrices, onEditInTable, onMove }: BulkActionToolbarProps) {
+export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEdit, onEditPrices, onEditInTable, onMove }: BulkActionToolbarProps) {
   const { t } = useTranslations();
   if (selectedCount === 0) {
     return null;
@@ -34,6 +35,17 @@ export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEditPric
           <Separator orientation="vertical" className="h-6" />
 
           <div className="flex items-center gap-0">
+              {onEdit && (
+                  <Tooltip>
+                      <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit}>
+                              <Pencil className="h-4 w-4" />
+                              <span className="sr-only">{t('BULK_EDIT')}</span>
+                          </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('BULK_EDIT')}</TooltipContent>
+                  </Tooltip>
+              )}
               {onEditInTable && (
                   <Tooltip>
                       <TooltipTrigger asChild>
