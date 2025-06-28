@@ -2033,10 +2033,15 @@ export async function bulkRestoreClientDetailsAction(originalClients: any[]) {
     }
 }
 
-const ProspectSchema = z.object({
+const passwordSchema = z.string().min(8, { message: 'Password must be at least 8 characters long.' })
+  .regex(/[a-z]/, { message: 'Password must contain at least one lowercase letter.' })
+  .regex(/[A-Z]/, { message: 'Password must contain at least one uppercase letter.' })
+  .regex(/[0-9]/, { message: 'Password must contain at least one number.' });
+
+const SignUpSchema = z.object({
   name: z.string(),
   email: z.string().email(),
-  phone: z.string().optional(),
+  password: passwordSchema,
   restaurantId: z.number().optional(),
   newRestaurantData: z.object({
     name: z.string(),
@@ -2044,45 +2049,85 @@ const ProspectSchema = z.object({
     city: z.string().optional(),
   }).optional(),
 }).refine(data => data.restaurantId || data.newRestaurantData, {
-  message: "Either an existing restaurant must be selected or new restaurant data must be provided.",
+  message: "Restaurant information is required.",
 });
 
-export async function createProspectAction(data: z.infer<typeof ProspectSchema>) {
-    const validatedFields = ProspectSchema.safeParse(data);
+export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSchema>) {
+    const validatedFields = SignUpSchema.safeParse(data);
     if (!validatedFields.success) {
-        return { error: 'Invalid prospect data.' };
+        return { error: 'Invalid sign-up data.' };
     }
 
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        const prospectsCollection = db.collection('prospects');
-
-        const { name, email, phone, restaurantId, newRestaurantData } = validatedFields.data;
+        const usersCollection = db.collection('users');
+        const restaurantsCollection = db.collection('restaurants');
+        const { name, email, password, restaurantId, newRestaurantData } = validatedFields.data;
         
-        // Check for existing prospect by email
-        const existingProspect = await prospectsCollection.findOne({ email });
-        if (existingProspect) {
-            return { error: 'An application with this email address has already been submitted.' };
+        // 1. Check for existing user
+        const existingUser = await usersCollection.findOne({ email });
+        if (existingUser) {
+            return { error: 'A user with this email address already exists.' };
         }
         
-        const prospectDoc = {
-            name,
+        // 2. Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
+        
+        // 3. Create user
+        const newUserResult = await usersCollection.insertOne({
             email,
-            phone,
-            restaurantId,
-            newRestaurantData,
-            status: 'pending',
+            password: hashedPassword,
+            name,
+            role: 'client', // Assign a default role
             createdAt: new Date(),
+        });
+        
+        // 4. Determine restaurant ID
+        let finalRestaurantId = restaurantId;
+        if (newRestaurantData) {
+            const result = await createRestaurantAction(newRestaurantData);
+            if (result.error || !result.newRestaurant) {
+                // Rollback user creation? For now, we'll just error out.
+                // A more robust solution might use transactions.
+                await usersCollection.deleteOne({ _id: newUserResult.insertedId });
+                return { error: result.error || 'Failed to create new restaurant during sign-up.' };
+            }
+            finalRestaurantId = result.newRestaurant.id;
+        }
+
+        if (!finalRestaurantId) {
+             await usersCollection.deleteOne({ _id: newUserResult.insertedId });
+             return { error: 'Could not determine the restaurant for this sign-up.' };
+        }
+        
+        // 5. Onboard client
+        const clientDetailsPayload = {
+            contactName: name,
+            contactEmail: email,
+            isLive: false, // Default to not live
+            subscription: { // Default subscription
+                amount: 0,
+                frequency: 'monthly' as 'monthly' | 'annual',
+                lengthInMonths: 1,
+            },
         };
 
-        await prospectsCollection.insertOne(prospectDoc);
+        await restaurantsCollection.updateOne(
+            { id: finalRestaurantId },
+            { $set: { clientDetails: clientDetailsPayload } }
+        );
 
-        // Optionally, send an email notification here to the admin
+        // 6. Log the user in
+        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+        session.isLoggedIn = true;
+        session.username = name;
+        await session.save();
 
-        return { success: true };
+        return { success: true, redirectTo: '/admin' };
+
     } catch (e: any) {
         console.error(e);
-        return { error: 'Failed to submit your request. Please try again later.' };
+        return { error: 'Failed to process your sign-up. Please try again later.' };
     }
 }

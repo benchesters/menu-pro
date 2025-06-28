@@ -15,16 +15,28 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Loader2, ChevronsUpDown, ArrowLeft, PartyPopper } from 'lucide-react';
 
-import { searchRestaurantsAction, createProspectAction } from '@/lib/actions';
+import { searchRestaurantsAction, signUpAndOnboardClientAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
+import { Progress } from '../ui/progress';
+import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
-// Schemas
-const ProspectDetailsSchema = z.object({
+// Schemas & Types
+const passwordSchema = z.string().min(8, { message: 'Password must be at least 8 characters long.' })
+  .regex(/[a-z]/, { message: 'Password must contain at least one lowercase letter.' })
+  .regex(/[A-Z]/, { message: 'Password must contain at least one uppercase letter.' })
+  .regex(/[0-9]/, { message: 'Password must contain at least one number.' });
+
+const SignUpDetailsSchema = z.object({
     name: z.string().min(1, 'Your name is required.'),
     email: z.string().email('Please enter a valid email.'),
-    phone: z.string().optional(),
+    password: passwordSchema,
+    passwordConfirmation: z.string(),
+}).refine(data => data.password === data.passwordConfirmation, {
+    message: 'Passwords do not match.',
+    path: ['passwordConfirmation'],
 });
-type ProspectDetailsValues = z.infer<typeof ProspectDetailsSchema>;
+type SignUpDetailsValues = z.infer<typeof SignUpDetailsSchema>;
 
 const AddRestaurantSchema = z.object({
     name: z.string().min(2, "Restaurant name must be at least 2 characters."),
@@ -40,17 +52,54 @@ type RestaurantSearchResult = {
     city?: string;
 };
 
-// Component
+// Password Strength Utility
+const checkPasswordStrength = (password: string) => {
+    let score = 0;
+    if (password.length >= 8) score++;
+    if (/[a-z]/.test(password)) score++;
+    if (/[A-Z]/.test(password)) score++;
+    if (/[0-9]/.test(password)) score++;
+    if (/[^a-zA-Z0-9]/.test(password)) score++;
+    return score;
+}
+
+const PasswordStrengthMeter = ({ password }: { password?: string }) => {
+    if (!password) return null;
+
+    const score = checkPasswordStrength(password);
+    const progressValue = score * 20;
+
+    const strength = {
+        0: { label: '', color: '' },
+        1: { label: 'Weak', color: 'bg-destructive' },
+        2: { label: 'Weak', color: 'bg-destructive' },
+        3: { label: 'Medium', color: 'bg-yellow-500' },
+        4: { label: 'Strong', color: 'bg-green-500' },
+        5: { label: 'Very Strong', color: 'bg-green-500' },
+    }[score];
+
+    return (
+        <div className="space-y-2">
+            <Progress value={progressValue} className={cn("h-2", strength.color)} />
+            <p className="text-sm text-muted-foreground">{strength.label}</p>
+        </div>
+    );
+}
+
+// Main Component
 export function SignUpForm() {
     const [step, setStep] = useState<'details' | 'restaurant' | 'add_restaurant' | 'success'>('details');
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
+    const router = useRouter();
     
     // Form for user details
-    const prospectForm = useForm<ProspectDetailsValues>({
-        resolver: zodResolver(ProspectDetailsSchema),
-        defaultValues: { name: '', email: '', phone: '' },
+    const signUpForm = useForm<SignUpDetailsValues>({
+        resolver: zodResolver(SignUpDetailsSchema),
+        defaultValues: { name: '', email: '', password: '', passwordConfirmation: '' },
+        mode: 'onChange'
     });
+    const password = signUpForm.watch('password');
 
     // State for restaurant selection
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -87,37 +136,33 @@ export function SignUpForm() {
         }
     }, [searchQuery, debouncedSearch, step]);
 
-
     // Handlers
-    const onProspectDetailsSubmit = (data: ProspectDetailsValues) => {
+    const onDetailsSubmit = () => {
         setStep('restaurant');
     };
+    
+    const handleFinalSubmit = (restaurantData: { restaurantId: number } | { newRestaurantData: AddRestaurantValues }) => {
+        startTransition(async () => {
+            const userDetails = signUpForm.getValues();
+            const result = await signUpAndOnboardClientAction({ ...userDetails, ...restaurantData });
+            
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
+            } else {
+                toast({ title: 'Welcome!', description: "Your account has been created."});
+                router.push(result.redirectTo || '/'); // Redirect on success
+            }
+        });
+    }
 
     const handleRestaurantSelect = (restaurant: RestaurantSearchResult) => {
         setIsSearchOpen(false);
         setSearchQuery('');
-        
-        startTransition(async () => {
-            const prospectData = prospectForm.getValues();
-            const result = await createProspectAction({ ...prospectData, restaurantId: restaurant.id });
-            if (result.error) {
-                toast({ variant: 'destructive', title: 'Error', description: result.error });
-            } else {
-                setStep('success');
-            }
-        });
+        handleFinalSubmit({ restaurantId: restaurant.id });
     };
 
     const onAddRestaurantSubmit = (data: AddRestaurantValues) => {
-        startTransition(async () => {
-            const prospectData = prospectForm.getValues();
-            const result = await createProspectAction({ ...prospectData, newRestaurantData: data });
-            if (result.error) {
-                addRestaurantForm.setError('name', { type: 'manual', message: result.error });
-            } else {
-                setStep('success');
-            }
-        });
+        handleFinalSubmit({ newRestaurantData: data });
     }
 
     // Render logic
@@ -125,16 +170,20 @@ export function SignUpForm() {
         switch(step) {
             case 'details':
                 return (
-                    <Form {...prospectForm}>
-                        <form onSubmit={prospectForm.handleSubmit(onProspectDetailsSubmit)} className="space-y-4" autoComplete="off">
-                            <FormField control={prospectForm.control} name="name" render={({ field }) => (
+                    <Form {...signUpForm}>
+                        <form onSubmit={signUpForm.handleSubmit(onDetailsSubmit)} className="space-y-4" autoComplete="off">
+                            <FormField control={signUpForm.control} name="name" render={({ field }) => (
                                 <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} placeholder="e.g. John Doe" /></FormControl><FormMessage /></FormItem>
                             )} />
-                            <FormField control={prospectForm.control} name="email" render={({ field }) => (
+                            <FormField control={signUpForm.control} name="email" render={({ field }) => (
                                 <FormItem><FormLabel>Email Address</FormLabel><FormControl><Input type="email" {...field} placeholder="e.g. you@example.com" /></FormControl><FormMessage /></FormItem>
                             )} />
-                            <FormField control={prospectForm.control} name="phone" render={({ field }) => (
-                                <FormItem><FormLabel>Phone Number (Optional)</FormLabel><FormControl><Input type="tel" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormField control={signUpForm.control} name="password" render={({ field }) => (
+                                <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <PasswordStrengthMeter password={password} />
+                            <FormField control={signUpForm.control} name="passwordConfirmation" render={({ field }) => (
+                                <FormItem><FormLabel>Confirm Password</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                             <Button type="submit" className="w-full">
                                 Next: Find Your Restaurant
@@ -190,7 +239,7 @@ export function SignUpForm() {
                                 </PopoverContent>
                             </Popover>
                         </div>
-                        {isPending && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Submitting your request...</div>}
+                        {isPending && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Creating your account...</div>}
                     </div>
                 );
             case 'add_restaurant':
@@ -215,14 +264,7 @@ export function SignUpForm() {
                        </form>
                    </Form>
                 );
-            case 'success':
-                return (
-                    <div className="text-center py-8">
-                        <PartyPopper className="mx-auto h-12 w-12 text-green-500" />
-                        <h3 className="mt-4 text-xl font-semibold">Thank You!</h3>
-                        <p className="mt-2 text-muted-foreground">Your request has been submitted. We will review your information and get back to you shortly.</p>
-                    </div>
-                )
+            // 'success' case is no longer needed as we redirect on success
         }
     }
 
