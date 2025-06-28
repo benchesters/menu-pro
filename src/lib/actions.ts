@@ -2059,13 +2059,12 @@ const SignUpSchema = z.object({
   message: "Restaurant information is required.",
 });
 
-export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSchema>) {
+export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSchema>): Promise<{ success?: boolean; error?: string }> {
     const validatedFields = SignUpSchema.safeParse(data);
     if (!validatedFields.success) {
         return { error: 'Invalid sign-up data.' };
     }
     
-    let result;
     try {
         const { name, email, password, restaurantId, newRestaurantData } = validatedFields.data;
         const mongo = await clientPromise;
@@ -2123,5 +2122,5 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
         return { error: 'Failed to process your sign-up. Please try again later.' };
     }
     
-    redirect('/login?status=signup_success');
+    return { success: true };
 }

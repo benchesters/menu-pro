@@ -144,11 +144,12 @@ export function SignUpForm() {
     const handleFinalSubmit = (restaurantData: { restaurantId: number } | { newRestaurantData: AddRestaurantValues }) => {
         startTransition(async () => {
             const userDetails = signUpForm.getValues();
-            // This now returns a redirect, which the form action handles automatically
             const result = await signUpAndOnboardClientAction({ ...userDetails, ...restaurantData });
             
             if (result?.error) {
                 toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
+            } else if (result?.success) {
+                router.push('/login?status=signup_success');
             }
         });
     }
