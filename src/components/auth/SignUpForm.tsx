@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import _debounce from 'lodash/debounce';
+import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +20,6 @@ import { searchRestaurantsAction, signUpAndOnboardClientAction } from '@/lib/act
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '../ui/progress';
 import { cn } from '@/lib/utils';
-import { useRouter } from 'next/navigation';
 
 // Schemas & Types
 const passwordSchema = z.string().min(8, { message: 'Password must be at least 8 characters long.' })
@@ -91,6 +91,7 @@ export function SignUpForm() {
     const [step, setStep] = useState<'details' | 'restaurant' | 'add_restaurant'>('details');
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
+    const router = useRouter();
     
     // Form for user details
     const signUpForm = useForm<SignUpDetailsValues>({
@@ -147,8 +148,9 @@ export function SignUpForm() {
             
             if (result?.error) {
                 toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
+            } else if (result?.success) {
+                router.push('/login?status=signup_success');
             }
-            // On success, the server action will redirect automatically.
         });
     }
 
