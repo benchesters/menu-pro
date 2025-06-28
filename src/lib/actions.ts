@@ -2064,13 +2064,14 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
     if (!validatedFields.success) {
         return { error: 'Invalid sign-up data.' };
     }
+    
+    const { name, email, password, restaurantId, newRestaurantData } = validatedFields.data;
 
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const usersCollection = db.collection('users');
         const restaurantsCollection = db.collection('restaurants');
-        const { name, email, password, restaurantId, newRestaurantData } = validatedFields.data;
         
         // 1. Check for existing user
         const existingUser = await usersCollection.findOne({ email });
@@ -2122,11 +2123,11 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
             { $set: { clientDetails: clientDetailsPayload } }
         );
 
-        // 6. DO NOT LOG IN. Redirect to login page with a success message.
-        redirect('/login?status=signup_success');
-
     } catch (e: any) {
         console.error(e);
         return { error: 'Failed to process your sign-up. Please try again later.' };
     }
+    
+    // 6. If we get here, everything was successful. Now redirect.
+    redirect('/login?status=signup_success');
 }
