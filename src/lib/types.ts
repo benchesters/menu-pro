@@ -86,6 +86,17 @@ export interface ToppingGroup {
   deletedAt?: string;
 }
 
+export interface ClientDetails {
+    isLive: boolean;
+    contactName: string;
+    contactEmail: string;
+    subscription: {
+        amount: number;
+        frequency: 'monthly' | 'annual';
+        lengthInMonths: number;
+    };
+}
+
 export interface Restaurant {
     _id: string;
     id: number;
@@ -107,4 +118,5 @@ export interface Restaurant {
     postal_code?: string;
     cuisine?: string;
     cuisine_th?: string;
+    clientDetails?: ClientDetails;
 }

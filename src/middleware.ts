@@ -1,27 +1,36 @@
 
 import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/request';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, type SessionData } from './lib/session';
 
 export async function middleware(request: NextRequest) {
   const session = await getIronSession<SessionData>(request.cookies, sessionOptions);
   const { isLoggedIn } = session;
-  const { pathname, search } = request.nextUrl;
+  const { pathname } = request.nextUrl;
 
-  const isProtectedRoute = !pathname.startsWith('/login');
+  // Regex to check if the path is a root-level number, e.g., /12345
+  const isPublicMenuPath = /^\/\d+$/.test(pathname);
 
-  if (!isLoggedIn && isProtectedRoute) {
+  // Paths that are always public
+  const alwaysPublicPaths = ['/login'];
+
+  const isPublicPath = alwaysPublicPaths.includes(pathname) || isPublicMenuPath;
+
+  // If trying to access a protected route without being logged in, redirect to login
+  if (!isLoggedIn && !isPublicPath) {
     const loginUrl = new URL('/login', request.url);
-    const redirectTo = pathname + search;
+    const redirectTo = pathname + request.nextUrl.search;
     
+    // Avoid redirecting to the root if it's the default path
     if (redirectTo && redirectTo !== '/') {
         loginUrl.searchParams.set('redirect_to', redirectTo);
     }
     return NextResponse.redirect(loginUrl);
   }
 
-  if (isLoggedIn && !isProtectedRoute) {
+  // If logged in and trying to access the login page, redirect to admin
+  if (isLoggedIn && pathname.startsWith('/login')) {
     return NextResponse.redirect(new URL('/admin', request.url));
   }
   

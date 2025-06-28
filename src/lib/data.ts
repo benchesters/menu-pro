@@ -120,6 +120,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         postal_code: 1,
         cuisine: 1,
         cuisine_th: 1,
+        clientDetails: 1,
     };
     if (options.includeMenu || options.includeDeleted) {
         projection["menu.foods"] = 1;
@@ -321,6 +322,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       postal_code: restaurantDoc.postal_code,
       cuisine: cuisineString, // Use transformed string
       cuisine_th: cuisineThString,
+      clientDetails: restaurantDoc.clientDetails,
     };
   } catch (error) {
     console.error(`Failed to fetch data for restaurant ${restaurantId}:`, error);
