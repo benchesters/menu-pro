@@ -35,7 +35,7 @@ export default async function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet" />
       </head>
-      <body className={cn("font-body antialiased", isLoggedIn ? "bg-muted/40" : "")} suppressHydrationWarning>
+      <body className={cn("font-body antialiased", isLoggedIn ? "bg-muted/40" : "bg-background")} suppressHydrationWarning>
         <UndoProvider>
           <LanguageProvider>
             {isLoggedIn ? (

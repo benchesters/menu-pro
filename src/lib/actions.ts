@@ -1324,105 +1324,6 @@ export async function bulkRestoreItemPricesAction(restaurantId: number, original
     }
 }
 
-export async function bulkUpdateChoiceGroupOptionPricesAction(
-    restaurantId: number,
-    groupId: number,
-    optionIds: number[],
-    adjustment: { type: 'increase' | 'decrease'; valueType: 'fixed' | 'percentage'; amount: number }
-) {
-    if (!optionIds || optionIds.length === 0) {
-        return { error: 'No options selected.' };
-    }
-
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        
-        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
-        if (!restaurant) {
-          return { error: 'Restaurant not found.' };
-        }
-
-        const group = restaurant.menu.toppings?.[groupId];
-        if (!group) {
-            return { error: 'Choice group not found.' };
-        }
-
-        const originalOptions: any[] = [];
-        
-        const newOptions = group.options.map((option: any) => {
-            if (optionIds.includes(option.id)) {
-                originalOptions.push(JSON.parse(JSON.stringify(option)));
-
-                let newPrice = option.price;
-                if (adjustment.valueType === 'fixed') {
-                    newPrice = adjustment.type === 'increase' ? newPrice + adjustment.amount : newPrice - adjustment.amount;
-                } else { // percentage
-                    const multiplier = 1 + (adjustment.type === 'increase' ? adjustment.amount / 100 : -adjustment.amount / 100);
-                    newPrice *= multiplier;
-                }
-                
-                newPrice = Math.max(0, Math.round(newPrice * 100) / 100);
-
-                return { ...option, price: newPrice };
-            }
-            return option;
-        });
-
-        await db.collection('restaurants').updateOne(
-          { id: restaurantId },
-          { $set: { [`menu.toppings.${groupId}.options`]: newOptions } }
-        );
-
-        revalidatePath('/choice-groups');
-        return { success: true, originalOptions };
-    } catch (e) {
-        console.error(e);
-        return { error: 'Failed to bulk update option prices.' };
-    }
-}
-
-export async function bulkRestoreChoiceGroupOptionPricesAction(
-    restaurantId: number,
-    groupId: number,
-    originalOptions: any[]
-) {
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        
-        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
-        if (!restaurant) {
-          return { error: 'Restaurant not found for undo.' };
-        }
-
-        const group = restaurant.menu.toppings?.[groupId];
-        if (!group) {
-            return { error: 'Choice group not found for undo.' };
-        }
-
-        const originalOptionsMap = new Map(originalOptions.map(opt => [opt.id, opt]));
-
-        const optionsToRestore = group.options.map((option: any) => {
-            if (originalOptionsMap.has(option.id)) {
-                return originalOptionsMap.get(option.id);
-            }
-            return option;
-        });
-
-        await db.collection('restaurants').updateOne(
-          { id: restaurantId },
-          { $set: { [`menu.toppings.${groupId}.options`]: optionsToRestore } }
-        );
-        
-        revalidatePath('/choice-groups');
-        return { success: true };
-    } catch (e) {
-        console.error(e);
-        return { error: 'Failed to restore option prices.' };
-    }
-}
-
 export async function bulkMoveItemsAction(
     restaurantId: number,
     itemIds: string[],
@@ -1713,10 +1614,7 @@ export async function loginAction(formData: FormData) {
   const password = formData.get('password') as string;
   const redirectToPath = formData.get('redirect_to') as string;
 
-  // Redirect to the intended path, or default to /admin if none was provided.
-  // Avoid redirecting to the login page itself.
   const redirectTo = (redirectToPath && !redirectToPath.startsWith('/login')) ? redirectToPath : '/admin';
-
 
   const mongo = await clientPromise;
   const db = mongo.db('Deegwa');
@@ -1724,7 +1622,6 @@ export async function loginAction(formData: FormData) {
 
   let user = await usersCollection.findOne({ email });
 
-  // One-time seed for the first admin user
   if (!user && email === 'admin@menuaid.com' && password === 'password123') {
     const hashedPassword = await bcrypt.hash(password, 10);
     const result = await usersCollection.insertOne({
@@ -1734,7 +1631,6 @@ export async function loginAction(formData: FormData) {
       role: 'admin',
       createdAt: new Date(),
     });
-    // Re-fetch the user after creation
     user = await usersCollection.findOne({ _id: result.insertedId });
   }
 
@@ -1747,13 +1643,13 @@ export async function loginAction(formData: FormData) {
     return redirect(redirectTo);
   }
 
-  // On failure, redirect back to login. A real app would show an error message.
   return redirect('/login');
 }
 
 export async function logoutAction() {
   const session = await getIronSession<SessionData>(cookies(), sessionOptions);
   session.destroy();
+  revalidatePath('/', 'layout');
   redirect('/login');
 }
 
