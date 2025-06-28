@@ -7,7 +7,7 @@ import Link from 'next/link';
 export default function SignUpPage() {
   return (
     <div className="flex items-center justify-center min-h-screen bg-muted/40 py-12">
-      <Card className="w-full max-w-2xl">
+      <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
             <div className="flex items-center justify-center mb-4">
                 <div className="flex items-center justify-center h-12 w-12 rounded-lg bg-primary text-primary-foreground">
