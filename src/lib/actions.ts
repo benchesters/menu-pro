@@ -2065,38 +2065,34 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
         return { error: 'Invalid sign-up data.' };
     }
     
-    const { name, email, password, restaurantId, newRestaurantData } = validatedFields.data;
-
+    let result;
     try {
+        const { name, email, password, restaurantId, newRestaurantData } = validatedFields.data;
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const usersCollection = db.collection('users');
         const restaurantsCollection = db.collection('restaurants');
         
-        // 1. Check for existing user
         const existingUser = await usersCollection.findOne({ email });
         if (existingUser) {
             return { error: 'A user with this email address already exists.' };
         }
         
-        // 2. Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
         
-        // 3. Determine restaurant ID
         let finalRestaurantId = restaurantId;
         if (newRestaurantData) {
-            const result = await createRestaurantAction(newRestaurantData);
-            if (result.error || !result.newRestaurant) {
-                return { error: result.error || 'Failed to create new restaurant during sign-up.' };
+            const creationResult = await createRestaurantAction(newRestaurantData);
+            if (creationResult.error || !creationResult.newRestaurant) {
+                return { error: creationResult.error || 'Failed to create new restaurant during sign-up.' };
             }
-            finalRestaurantId = result.newRestaurant.id;
+            finalRestaurantId = creationResult.newRestaurant.id;
         }
 
         if (!finalRestaurantId) {
              return { error: 'Could not determine the restaurant for this sign-up.' };
         }
 
-        // 4. Create user
         await usersCollection.insertOne({
             email,
             password: hashedPassword,
@@ -2106,7 +2102,6 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
             restaurantId: finalRestaurantId,
         });
         
-        // 5. Onboard client
         const clientDetailsPayload = {
             contactName: name,
             contactEmail: email,
@@ -2128,6 +2123,5 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
         return { error: 'Failed to process your sign-up. Please try again later.' };
     }
     
-    // 6. If we get here, everything was successful. Now redirect.
     redirect('/login?status=signup_success');
 }
