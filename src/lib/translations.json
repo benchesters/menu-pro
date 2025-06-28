@@ -1,12 +1,11 @@
-
 {
-  "ACTION_PERFORMED": {
-    "en": "Action Performed",
-    "th": "ดำเนินการแล้ว"
-  },
   "ACTIONS": {
     "en": "Actions",
     "th": "การกระทำ"
+  },
+  "ACTION_PERFORMED": {
+    "en": "Action Performed",
+    "th": "ดำเนินการแล้ว"
   },
   "ADDRESS_INFORMATION": {
     "en": "Address Information",
@@ -456,13 +455,13 @@
     "en": "Sections",
     "th": "หมวดหมู่"
   },
-  "SELECT_ALL": {
-    "en": "Select All",
-    "th": "เลือกทั้งหมด"
-  },
   "SELECTED": {
     "en": "selected",
     "th": "ที่เลือก"
+  },
+  "SELECT_ALL": {
+    "en": "Select All",
+    "th": "เลือกทั้งหมด"
   },
   "SETTINGS": {
     "en": "Settings",
@@ -496,6 +495,14 @@
     "en": "Subscription Amount",
     "th": "จำนวนเงินที่สมัครสมาชิก"
   },
+  "TRANSLATIONS": {
+    "en": "Translations",
+    "th": "การแปล"
+  },
+  "TRANSLATIONS_CSV_URL": {
+    "en": "Translations CSV URL",
+    "th": "URL ของ CSV การแปล"
+  },
   "TRASH": {
     "en": "Trash",
     "th": "ถังขยะ"
@@ -507,14 +514,6 @@
   "TRASH_TITLE": {
     "en": "Trash",
     "th": "ถังขยะ"
-  },
-  "TRANSLATIONS": {
-    "en": "Translations",
-    "th": "การแปล"
-  },
-  "TRANSLATIONS_CSV_URL": {
-    "en": "Translations CSV URL",
-    "th": "URL ของ CSV การแปล"
   },
   "UNDO": {
     "en": "Undo",
