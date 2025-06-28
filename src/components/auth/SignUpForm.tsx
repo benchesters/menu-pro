@@ -91,7 +91,6 @@ export function SignUpForm() {
     const [step, setStep] = useState<'details' | 'restaurant' | 'add_restaurant'>('details');
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
-    const router = useRouter();
     
     // Form for user details
     const signUpForm = useForm<SignUpDetailsValues>({
@@ -148,9 +147,8 @@ export function SignUpForm() {
             
             if (result?.error) {
                 toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
-            } else if (result?.success) {
-                router.push('/login?status=signup_success');
             }
+            // On success, the server action will redirect automatically.
         });
     }
 
