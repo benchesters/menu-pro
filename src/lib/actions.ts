@@ -1614,8 +1614,6 @@ export async function loginAction(formData: FormData) {
   const password = formData.get('password') as string;
   const redirectToPath = formData.get('redirect_to') as string;
 
-  const redirectTo = (redirectToPath && !redirectToPath.startsWith('/login')) ? redirectToPath : '/admin';
-
   const mongo = await clientPromise;
   const db = mongo.db('Deegwa');
   const usersCollection = db.collection('users');
@@ -1638,8 +1636,16 @@ export async function loginAction(formData: FormData) {
     const session = await getIronSession<SessionData>(cookies(), sessionOptions);
     session.isLoggedIn = true;
     session.username = user.name;
+    session.role = user.role as 'admin' | 'client';
+    session.restaurantId = user.restaurantId;
     await session.save();
-    return redirect(redirectTo);
+    
+    let finalRedirectTo = redirectToPath && !redirectToPath.startsWith('/login') ? redirectToPath : '/admin';
+    if (user.role === 'client' && user.restaurantId) {
+        finalRedirectTo = `/?restaurant_id=${user.restaurantId}`;
+    }
+
+    return redirect(finalRedirectTo);
   }
 
   return redirect('/login');
@@ -2074,39 +2080,36 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
         // 2. Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
         
-        // 3. Create user
-        const newUserResult = await usersCollection.insertOne({
-            email,
-            password: hashedPassword,
-            name,
-            role: 'client', // Assign a default role
-            createdAt: new Date(),
-        });
-        
-        // 4. Determine restaurant ID
+        // 3. Determine restaurant ID
         let finalRestaurantId = restaurantId;
         if (newRestaurantData) {
             const result = await createRestaurantAction(newRestaurantData);
             if (result.error || !result.newRestaurant) {
-                // Rollback user creation? For now, we'll just error out.
-                // A more robust solution might use transactions.
-                await usersCollection.deleteOne({ _id: newUserResult.insertedId });
                 return { error: result.error || 'Failed to create new restaurant during sign-up.' };
             }
             finalRestaurantId = result.newRestaurant.id;
         }
 
         if (!finalRestaurantId) {
-             await usersCollection.deleteOne({ _id: newUserResult.insertedId });
              return { error: 'Could not determine the restaurant for this sign-up.' };
         }
+
+        // 4. Create user
+        const newUserResult = await usersCollection.insertOne({
+            email,
+            password: hashedPassword,
+            name,
+            role: 'client',
+            createdAt: new Date(),
+            restaurantId: finalRestaurantId,
+        });
         
         // 5. Onboard client
         const clientDetailsPayload = {
             contactName: name,
             contactEmail: email,
-            isLive: false, // Default to not live
-            subscription: { // Default subscription
+            isLive: false,
+            subscription: {
                 amount: 0,
                 frequency: 'monthly' as 'monthly' | 'annual',
                 lengthInMonths: 1,
@@ -2122,9 +2125,11 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
         const session = await getIronSession<SessionData>(cookies(), sessionOptions);
         session.isLoggedIn = true;
         session.username = name;
+        session.role = 'client';
+        session.restaurantId = finalRestaurantId;
         await session.save();
 
-        return { success: true, redirectTo: '/admin' };
+        return { success: true, redirectTo: `/?restaurant_id=${finalRestaurantId}` };
 
     } catch (e: any) {
         console.error(e);

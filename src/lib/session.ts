@@ -4,6 +4,8 @@ import { IronSessionData } from 'iron-session';
 export interface SessionData {
   isLoggedIn: boolean;
   username: string;
+  role?: 'admin' | 'client';
+  restaurantId?: number;
 }
 
 export const sessionOptions = {

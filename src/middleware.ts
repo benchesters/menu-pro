@@ -1,12 +1,12 @@
 
 import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/request';
+import type { NextRequest } from 'next/server';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, type SessionData } from './lib/session';
 
 export async function middleware(request: NextRequest) {
   const session = await getIronSession<SessionData>(request.cookies, sessionOptions);
-  const { isLoggedIn } = session;
+  const { isLoggedIn, role, restaurantId } = session;
   const { pathname } = request.nextUrl;
 
   // Regex to check if the path is a root-level number, e.g., /12345
@@ -29,11 +29,20 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // If logged in and trying to access the login page, redirect to admin
+  // If logged in and trying to access a public-only page
   if (isLoggedIn && (pathname.startsWith('/login') || pathname.startsWith('/signup'))) {
-    return NextResponse.redirect(new URL('/admin', request.url));
+    const dashboardUrl = role === 'client' && restaurantId 
+        ? `/?restaurant_id=${restaurantId}`
+        : '/admin';
+    return NextResponse.redirect(new URL(dashboardUrl, request.url));
   }
   
+  // If a client tries to access the admin dashboard, redirect them
+  if (isLoggedIn && role === 'client' && pathname.startsWith('/admin')) {
+      const clientDashboardUrl = `/?restaurant_id=${restaurantId || 99999}`; // Fallback ID
+      return NextResponse.redirect(new URL(clientDashboardUrl, request.url));
+  }
+
   return NextResponse.next();
 }
 
