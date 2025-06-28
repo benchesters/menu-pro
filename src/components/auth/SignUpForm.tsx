@@ -144,50 +144,52 @@ export function SignUpForm() {
                 );
             case 'restaurant':
                 return (
-                    <div className="space-y-4">
+                     <div className="space-y-4">
                         <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setStep('details')}>
                             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Details
                         </Button>
-                        <Label htmlFor="restaurant-search">Search for your Restaurant</Label>
-                        <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
-                            <PopoverTrigger asChild>
-                                <Button variant="outline" role="combobox" className="w-full justify-between mt-2">
-                                    <span className="truncate">Select restaurant...</span>
-                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                <Command filter={() => 1}>
-                                    <CommandInput placeholder="Search restaurants..." value={searchQuery} onValueChange={setSearchQuery} />
-                                    <CommandList>
-                                        <CommandEmpty>
-                                            {isSearching && searchQuery.length >= 2 ? (
-                                                <div className="p-2 flex justify-center items-center"><Loader2 className="h-4 w-4 animate-spin"/></div>
-                                            ) : (searchQuery.length >= 2 && !isSearching && searchResults.length === 0) ? (
-                                                <div className="py-4 text-center text-sm">
-                                                    <p className="mb-2">No restaurant found.</p>
-                                                    <Button variant="link" className="p-0 h-auto" onClick={() => setStep('add_restaurant')}>
-                                                        Add your restaurant manually?
-                                                    </Button>
-                                                </div>
-                                            ) : null}
-                                        </CommandEmpty>
-                                        <CommandGroup>
-                                            {searchResults.map((r) => (
-                                                <CommandItem key={r.id} value={r.restaurant_name} onSelect={() => handleRestaurantSelect(r)} className="flex flex-col items-start px-2 py-1.5 cursor-pointer">
-                                                    <div className="font-medium">{r.restaurant_name}</div>
-                                                    {(r.street_address && r.street_address !== 'No address provided') && (
-                                                        <div className="text-xs text-muted-foreground mt-1">
-                                                            {r.street_address}{r.city && r.city !== 'No city provided' ? `, ${r.city}` : ''}
-                                                        </div>
-                                                    )}
-                                                </CommandItem>
-                                            ))}
-                                        </CommandGroup>
-                                    </CommandList>
-                                </Command>
-                            </PopoverContent>
-                        </Popover>
+                        <div className="space-y-2">
+                            <Label htmlFor="restaurant-search">Search for your Restaurant</Label>
+                            <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" role="combobox" className="w-full justify-between">
+                                        <span className="truncate">Select restaurant...</span>
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                    <Command filter={() => 1}>
+                                        <CommandInput placeholder="Search restaurants..." value={searchQuery} onValueChange={setSearchQuery} />
+                                        <CommandList>
+                                            <CommandEmpty>
+                                                {isSearching && searchQuery.length >= 2 ? (
+                                                    <div className="p-2 flex justify-center items-center"><Loader2 className="h-4 w-4 animate-spin"/></div>
+                                                ) : (searchQuery.length >= 2 && !isSearching && searchResults.length === 0) ? (
+                                                    <div className="py-4 text-center text-sm">
+                                                        <p className="mb-2">No restaurant found.</p>
+                                                        <Button variant="link" className="p-0 h-auto" onClick={() => setStep('add_restaurant')}>
+                                                            Add your restaurant manually?
+                                                        </Button>
+                                                    </div>
+                                                ) : null}
+                                            </CommandEmpty>
+                                            <CommandGroup>
+                                                {searchResults.map((r) => (
+                                                    <CommandItem key={r.id} value={r.restaurant_name} onSelect={() => handleRestaurantSelect(r)} className="flex flex-col items-start px-2 py-1.5 cursor-pointer">
+                                                        <div className="font-medium">{r.restaurant_name}</div>
+                                                        {(r.street_address && r.street_address !== 'No address provided') && (
+                                                            <div className="text-xs text-muted-foreground mt-1">
+                                                                {r.street_address}{r.city && r.city !== 'No city provided' ? `, ${r.city}` : ''}
+                                                            </div>
+                                                        )}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
+                        </div>
                         {isPending && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Submitting your request...</div>}
                     </div>
                 );
