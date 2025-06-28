@@ -1639,7 +1639,6 @@ export async function loginAction(formData: FormData) {
     session.isLoggedIn = true;
     session.username = user.name;
     await session.save();
-    revalidatePath('/', 'layout');
     return redirect(redirectTo);
   }
 
@@ -1649,7 +1648,6 @@ export async function loginAction(formData: FormData) {
 export async function logoutAction() {
   const session = await getIronSession<SessionData>(cookies(), sessionOptions);
   session.destroy();
-  revalidatePath('/', 'layout');
   redirect('/login');
 }
 

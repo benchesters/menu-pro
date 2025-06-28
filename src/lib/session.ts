@@ -10,7 +10,9 @@ export const sessionOptions = {
   cookieName: 'menupro_session',
   password: process.env.SESSION_SECRET as string,
   cookieOptions: {
-    secure: process.env.NODE_ENV === 'production',
+    // A secure cookie is required for 'sameSite: "none"' to work.
+    // This is essential for cross-site contexts like iframes.
+    secure: true,
     sameSite: 'none' as const,
   },
   ttl: 60 * 60 * 24 * 30, // 30 days
