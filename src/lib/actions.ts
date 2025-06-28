@@ -1654,6 +1654,7 @@ export async function loginAction(formData: FormData) {
 export async function logoutAction() {
   const session = await getIronSession<SessionData>(cookies(), sessionOptions);
   session.destroy();
+  revalidatePath('/', 'layout');
   redirect('/login');
 }
 
@@ -2095,7 +2096,7 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
         }
 
         // 4. Create user
-        const newUserResult = await usersCollection.insertOne({
+        await usersCollection.insertOne({
             email,
             password: hashedPassword,
             name,
@@ -2121,15 +2122,8 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
             { $set: { clientDetails: clientDetailsPayload } }
         );
 
-        // 6. Log the user in
-        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-        session.isLoggedIn = true;
-        session.username = name;
-        session.role = 'client';
-        session.restaurantId = finalRestaurantId;
-        await session.save();
-
-        return { success: true, redirectTo: `/?restaurant_id=${finalRestaurantId}` };
+        // 6. DO NOT LOG IN. Redirect to login page with a success message.
+        redirect('/login?status=signup_success');
 
     } catch (e: any) {
         console.error(e);

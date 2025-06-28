@@ -3,15 +3,25 @@ import { loginAction } from '@/lib/actions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ClipboardList } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ClipboardList, PartyPopper } from 'lucide-react';
 import { LoginButton } from '@/components/auth/LoginButton';
 import Link from 'next/link';
 
-export default async function LoginPage({ searchParams }: { searchParams: { redirect_to?: string } }) {
+export default async function LoginPage({ searchParams }: { searchParams: { redirect_to?: string, status?: string } }) {
   const redirectTo = searchParams.redirect_to || '/admin';
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-muted/40">
+    <div className="flex flex-col items-center justify-center min-h-screen bg-muted/40 p-4">
+       {searchParams.status === 'signup_success' && (
+        <Alert className="max-w-sm mb-4 border-green-500/50 text-green-700 bg-green-500/10 [&>svg]:text-green-700">
+            <PartyPopper className="h-4 w-4" />
+            <AlertTitle className="font-semibold">Sign-up Successful!</AlertTitle>
+            <AlertDescription>
+                Your account is pending review. We will notify you once it has been approved.
+            </AlertDescription>
+        </Alert>
+      )}
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
             <div className="flex items-center justify-center mb-4">

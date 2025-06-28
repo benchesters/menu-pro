@@ -42,7 +42,7 @@ export default async function RootLayout({
               <SidebarProvider>
                 <AppSidebar />
                 <SidebarInset>
-                    <Header restaurants={restaurants} isLoggedIn={isLoggedIn} />
+                    <Header restaurants={restaurants} isLoggedIn={isLoggedIn} username={session.username} />
                     {children}
                 </SidebarInset>
               </SidebarProvider>

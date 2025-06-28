@@ -88,7 +88,7 @@ const PasswordStrengthMeter = ({ password }: { password?: string }) => {
 
 // Main Component
 export function SignUpForm() {
-    const [step, setStep] = useState<'details' | 'restaurant' | 'add_restaurant' | 'success'>('details');
+    const [step, setStep] = useState<'details' | 'restaurant' | 'add_restaurant'>('details');
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
     const router = useRouter();
@@ -144,13 +144,11 @@ export function SignUpForm() {
     const handleFinalSubmit = (restaurantData: { restaurantId: number } | { newRestaurantData: AddRestaurantValues }) => {
         startTransition(async () => {
             const userDetails = signUpForm.getValues();
+            // This now returns a redirect, which the form action handles automatically
             const result = await signUpAndOnboardClientAction({ ...userDetails, ...restaurantData });
             
-            if (result.error) {
+            if (result?.error) {
                 toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
-            } else {
-                toast({ title: 'Welcome!', description: "Your account has been created."});
-                router.push(result.redirectTo || '/'); // Redirect on success
             }
         });
     }
@@ -264,7 +262,6 @@ export function SignUpForm() {
                        </form>
                    </Form>
                 );
-            // 'success' case is no longer needed as we redirect on success
         }
     }
 

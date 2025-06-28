@@ -9,7 +9,7 @@ import { useLanguage } from '@/hooks/use-language';
 import { useState, useTransition, useEffect, useCallback } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown, LogOut } from 'lucide-react';
+import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown, LogOut, CircleUserRound } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,11 +37,12 @@ import { LogoutButton } from '../auth/LogoutButton';
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
     isLoggedIn?: boolean;
+    username?: string;
 }
 
 type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name'> & Partial<Pick<Restaurant, 'street_address' | 'city'>>;
 
-export function Header({ restaurants: initialRestaurants, isLoggedIn }: HeaderProps) {
+export function Header({ restaurants: initialRestaurants, isLoggedIn, username }: HeaderProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -271,6 +272,12 @@ export function Header({ restaurants: initialRestaurants, isLoggedIn }: HeaderPr
                 <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>
                 {restaurantSearchCombobox}
             </div>
+            {isLoggedIn && username && (
+                 <div className="hidden wide:flex items-center gap-2 border-l pl-4">
+                    <CircleUserRound className="h-5 w-5 text-muted-foreground" />
+                    <span className="text-sm font-medium">{username}</span>
+                </div>
+            )}
             <div className="hidden wide:flex items-center gap-2">
                 <Button variant={language === 'en' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('en')}>EN</Button>
                 <Button variant={language === 'th' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('th')} className={language === 'th' ? 'text-primary' : ''}>ไทย</Button>
