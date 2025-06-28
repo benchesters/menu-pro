@@ -13,7 +13,7 @@ export async function middleware(request: NextRequest) {
   const isPublicMenuPath = /^\/\d+$/.test(pathname);
 
   // Paths that are always public
-  const alwaysPublicPaths = ['/login'];
+  const alwaysPublicPaths = ['/login', '/signup'];
 
   const isPublicPath = alwaysPublicPaths.includes(pathname) || isPublicMenuPath;
 
@@ -30,7 +30,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // If logged in and trying to access the login page, redirect to admin
-  if (isLoggedIn && pathname.startsWith('/login')) {
+  if (isLoggedIn && (pathname.startsWith('/login') || pathname.startsWith('/signup'))) {
     return NextResponse.redirect(new URL('/admin', request.url));
   }
   

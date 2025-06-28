@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ClipboardList } from 'lucide-react';
 import { LoginButton } from '@/components/auth/LoginButton';
+import Link from 'next/link';
 
 export default async function LoginPage({ searchParams }: { searchParams: { redirect_to?: string } }) {
   const redirectTo = searchParams.redirect_to || '/admin';
@@ -34,6 +35,12 @@ export default async function LoginPage({ searchParams }: { searchParams: { redi
             </div>
             <LoginButton />
           </form>
+           <div className="mt-4 text-center text-sm">
+              Don&apos;t have an account?{' '}
+              <Link href="/signup" className="underline">
+                Sign up
+              </Link>
+            </div>
         </CardContent>
       </Card>
     </div>

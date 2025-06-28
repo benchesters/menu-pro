@@ -2032,3 +2032,57 @@ export async function bulkRestoreClientDetailsAction(originalClients: any[]) {
         return { error: 'Failed to restore client details.' };
     }
 }
+
+const ProspectSchema = z.object({
+  name: z.string(),
+  email: z.string().email(),
+  phone: z.string().optional(),
+  restaurantId: z.number().optional(),
+  newRestaurantData: z.object({
+    name: z.string(),
+    address: z.string().optional(),
+    city: z.string().optional(),
+  }).optional(),
+}).refine(data => data.restaurantId || data.newRestaurantData, {
+  message: "Either an existing restaurant must be selected or new restaurant data must be provided.",
+});
+
+export async function createProspectAction(data: z.infer<typeof ProspectSchema>) {
+    const validatedFields = ProspectSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid prospect data.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const prospectsCollection = db.collection('prospects');
+
+        const { name, email, phone, restaurantId, newRestaurantData } = validatedFields.data;
+        
+        // Check for existing prospect by email
+        const existingProspect = await prospectsCollection.findOne({ email });
+        if (existingProspect) {
+            return { error: 'An application with this email address has already been submitted.' };
+        }
+        
+        const prospectDoc = {
+            name,
+            email,
+            phone,
+            restaurantId,
+            newRestaurantData,
+            status: 'pending',
+            createdAt: new Date(),
+        };
+
+        await prospectsCollection.insertOne(prospectDoc);
+
+        // Optionally, send an email notification here to the admin
+
+        return { success: true };
+    } catch (e: any) {
+        console.error(e);
+        return { error: 'Failed to submit your request. Please try again later.' };
+    }
+}
