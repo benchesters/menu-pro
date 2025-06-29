@@ -19,6 +19,24 @@ export const metadata: Metadata = {
   description: 'Edit your offerings by easily changing anything about your menu below',
 };
 
+// This component contains the authenticated layout and all its data fetching.
+// It will only be rendered on protected routes, avoiding dynamic API conflicts on public routes.
+async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
+  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  const restaurants = await getRestaurantListAction();
+  
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <Header restaurants={restaurants} isLoggedIn={session.isLoggedIn ?? false} username={session.username} />
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -26,13 +44,13 @@ export default async function RootLayout({
 }>) {
   const heads = headers();
   const pathname = heads.get('next-url') || '';
-  const isPublicPage = pathname === '/login' || pathname === '/signup';
 
-  // Only fetch session for protected pages to avoid rendering conflicts on public pages.
-  const session = isPublicPage ? ({} as SessionData) : await getIronSession<SessionData>(cookies(), sessionOptions);
-  const isLoggedIn = session.isLoggedIn ?? false;
-  // Only fetch restaurants if the user is logged in and will see the dashboard.
-  const restaurants = isLoggedIn ? await getRestaurantListAction() : [];
+  const isPublicMenuPath = /^\/\d+$/.test(pathname);
+  const isAuthPage = pathname === '/login' || pathname === '/signup';
+  
+  // A page is considered "public" if it's an auth page or the public restaurant menu.
+  // Otherwise, it's a protected "app" page that needs the sidebar and header.
+  const isAppPage = !isPublicMenuPath && !isAuthPage;
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -41,17 +59,18 @@ export default async function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet" />
       </head>
-      <body className={cn("font-body antialiased", isLoggedIn ? "bg-muted/40" : "bg-background")} suppressHydrationWarning>
+      <body 
+        className={cn(
+            "font-body antialiased", 
+            isAppPage ? "bg-muted/40" : "bg-background",
+            isPublicMenuPath && "bg-gray-50"
+        )} 
+        suppressHydrationWarning
+      >
         <UndoProvider>
           <LanguageProvider>
-            {isLoggedIn ? (
-              <SidebarProvider>
-                <AppSidebar />
-                <SidebarInset>
-                    <Header restaurants={restaurants} isLoggedIn={isLoggedIn} username={session.username} />
-                    {children}
-                </SidebarInset>
-              </SidebarProvider>
+            {isAppPage ? (
+              <AuthenticatedLayout>{children}</AuthenticatedLayout>
             ) : (
               children
             )}
