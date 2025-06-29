@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { MenuItem, ProductVariation, ToppingGroup } from '@/lib/types';
 import { Plus, Minus } from 'lucide-react';
 import Image from 'next/image';
+import { cn } from '@/lib/utils';
 
 interface StorefrontItemModalProps {
   item: MenuItem;
@@ -107,7 +108,7 @@ export function StorefrontItemModal({
                     const isSelectionMissing = isRequired && groupSelections.length < group.quantity_minimum;
 
                     return (
-                        <div key={group.id} className={`p-4 rounded-md border ${isSelectionMissing ? 'border-destructive' : ''}`}>
+                        <div key={group.id} className={cn("p-4 rounded-md border", isSelectionMissing ? 'border-destructive bg-destructive/10' : '')}>
                             <div className="flex justify-between items-center">
                                 <h3 className="font-semibold">{group.name} {isRequired && <span className="text-destructive">*</span>}</h3>
                                 <span className="text-sm text-muted-foreground">Select up to {group.quantity_maximum}</span>
