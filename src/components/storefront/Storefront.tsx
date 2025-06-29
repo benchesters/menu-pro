@@ -251,11 +251,11 @@ export function Storefront({ restaurant }: StorefrontProps) {
           </div>
         </div>
 
-        <div className="max-w-screen-xl mx-auto flex flex-col lg:flex-row gap-8 mt-8 px-4 sm:px-6 lg:px-0">
+        <div className="max-w-screen-xl mx-auto flex flex-col lg:flex-row gap-8 mt-8">
             <main className="flex-1">
                 {searchQuery ? (
                     <div className="space-y-8">
-                        <h2 className="section-header mb-4 px-4 sm:px-6 lg:px-0">Found {searchResults.length} results for "{searchQuery}"</h2>
+                        <h2 className="section-header mb-4">Found {searchResults.length} results for "{searchQuery}"</h2>
                           <div className="grid md:grid-cols-2 gap-4">
                             {searchResults.map(item => (
                                 <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} quantity={itemQuantities.get(item.id) || 0} />
@@ -266,7 +266,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     <div className="space-y-8">
                     {categorizedFoods.map(([category, items]) => (
                         <section key={category} id={category}>
-                        <h2 className="section-header mb-4 px-4 sm:px-6 lg:px-0">{category}</h2>
+                        <h2 className="section-header mb-4">{category}</h2>
                         <div className="grid md:grid-cols-2 gap-4">
                             {items.map(item => (
                             <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} quantity={itemQuantities.get(item.id) || 0} />

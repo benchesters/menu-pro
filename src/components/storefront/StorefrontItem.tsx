@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -48,7 +49,7 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, quantity 
         <Button 
           size="icon" 
           className={cn(
-            "absolute bottom-2 right-2 h-9 w-9 rounded-full shadow-lg",
+            "absolute bottom-[0.4rem] right-[0.4rem] h-8 w-8 rounded-full shadow-lg",
             quantity > 0 
               ? "bg-primary text-primary-foreground hover:bg-primary/90" 
               : "bg-card text-card-foreground border border-input hover:bg-muted"

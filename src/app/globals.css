@@ -176,21 +176,22 @@
     @apply flex-1 pr-2;
   }
   .product-info h2 {
-    font-size: 20px;
+    font-size: 16px;
     font-weight: 700;
     color: #2E3138;
   }
   .product-info p {
-    font-size: 18px;
+    font-size: 14px;
     font-weight: 400;
     margin-top: 0.25rem;
     transition: color 0.2s ease-in-out;
   }
    .product-info .price {
-    @apply text-base font-price font-semibold;
+    font-size: 14px;
+    font-weight: 600;
     color: #2E3138;
   }
-  .product-tile:hover .product-info p {
+  .product-tile:hover .product-info p, .product-tile:hover .product-info h2 {
     color: #2E3138;
   }
   .food-image {
