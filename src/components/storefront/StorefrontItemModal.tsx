@@ -91,7 +91,7 @@ export function StorefrontItemModal({
                     const isNextSatisfied = (newSelections[nextGroup.id] || []).length >= nextGroup.quantity_minimum;
                     if (!isNextSatisfied) {
                         setTimeout(() => {
-                            groupRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            groupRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }, 100);
                         break;
                     }
@@ -162,20 +162,20 @@ export function StorefrontItemModal({
             <div className="px-6 pb-6 space-y-4">
                 {item.variations.length > 1 && (
                      <div className="p-4 rounded-lg border bg-card">
-                        <div className="flex justify-between items-center">
+                        <div className="flex justify-between items-start mb-4">
                             <div>
-                                <h3 className="font-semibold text-lg">Variation</h3>
-                                <p className="text-sm text-muted-foreground">Select 1</p>
+                                <h3 className="font-semibold text-lg leading-tight">Variation</h3>
+                                <div className="text-sm text-muted-foreground">Select 1</div>
                             </div>
                             <Badge variant="default">Required</Badge>
                         </div>
                         <RadioGroup value={selectedVariation?.id.toString()} onValueChange={(val) => {
                             const variation = item.variations.find(v => v.id.toString() === val);
                             if (variation) setSelectedVariation(variation);
-                        }} className="space-y-0 mt-4">
+                        }} className="space-y-0">
                              {item.variations.map((variation, vIndex) => (
                                 <Label key={variation.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
-                                     vIndex < item.variations.length -1 && "border-b border-dashed border-primary/20"
+                                     vIndex < item.variations.length -1 && "border-b border-dotted border-primary/20"
                                 )}>
                                     <div className="flex items-center gap-3">
                                         <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
@@ -201,14 +201,14 @@ export function StorefrontItemModal({
                         <div 
                             key={group.id} 
                             ref={el => groupRefs.current[index] = el}
-                            className={cn("p-4 rounded-lg border transition-colors duration-300", 
+                            className={cn("p-4 rounded-lg transition-colors duration-300", 
                                 isRequired ? (isSatisfied ? 'bg-muted/50' : 'bg-accent') : 'bg-card'
                             )}
                         >
-                            <div className="flex justify-between items-center">
+                            <div className="flex justify-between items-start mb-4">
                                 <div>
-                                    <h3 className="font-semibold text-lg">{group.name}</h3>
-                                    <p className="text-sm text-muted-foreground">{subtitle}</p>
+                                    <h3 className="font-semibold text-lg leading-tight">{group.name}</h3>
+                                    <div className="text-sm text-muted-foreground">{subtitle}</div>
                                 </div>
                                 {isRequired && <Badge variant="default">Required</Badge>}
                             </div>
@@ -217,12 +217,11 @@ export function StorefrontItemModal({
                                 <RadioGroup
                                     value={groupSelections[0]}
                                     onValueChange={(val) => handleSelection(group.id, val, 1, index)}
-                                    className="space-y-0 mt-4"
+                                    className="space-y-0"
                                 >
                                     {group.options.map((option, optIndex) => (
                                         <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
-                                            groupSelections[0] === option.name && 'bg-black/5',
-                                            optIndex < group.options.length - 1 && "border-b border-dashed border-primary/20"
+                                            optIndex < group.options.length - 1 && "border-b border-dotted border-primary/20"
                                         )}>
                                             <div className="flex items-center gap-3">
                                                 <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
@@ -233,11 +232,10 @@ export function StorefrontItemModal({
                                     ))}
                                 </RadioGroup>
                             ) : (
-                                <div className="space-y-0 mt-4">
+                                <div className="space-y-0">
                                     {group.options.map((option, optIndex) => (
                                         <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
-                                            groupSelections.includes(option.name) && 'bg-black/5',
-                                            optIndex < group.options.length - 1 && "border-b border-dashed border-primary/20"
+                                            optIndex < group.options.length - 1 && "border-b border-dotted border-primary/20"
                                         )}>
                                             <div className="flex items-center gap-3">
                                                 <Checkbox
