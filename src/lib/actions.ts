@@ -1764,39 +1764,27 @@ export async function deonboardClientsAction(restaurantIds: number[]) {
         const db = mongo.db('Deegwa');
         const restaurantsCollection = db.collection('restaurants');
 
-        const clientsToDeonboard = await restaurantsCollection.find(
-            { id: { $in: restaurantIds }, clientDetails: { $exists: true } },
-            { projection: { id: 1, clientDetails: 1 } }
-        ).toArray();
-
-        if (clientsToDeonboard.length === 0) {
-            return { error: 'No matching clients found to de-onboard.' };
-        }
-        
-        const originalClients = clientsToDeonboard.map((doc: any) => ({
-            restaurantId: doc.id,
-            clientDetails: doc.clientDetails,
-        }));
-
         const result = await restaurantsCollection.updateMany(
-            { id: { $in: restaurantIds } },
-            { $unset: { clientDetails: "" } }
+            { id: { $in: restaurantIds }, "clientDetails.deletedAt": { $exists: false } },
+            { $set: { "clientDetails.deletedAt": new Date().toISOString() } }
         );
 
-        if (result.modifiedCount !== originalClients.length) {
-            console.warn(`Mismatch in de-onboarding count. Expected: ${originalClients.length}, Actual: ${result.modifiedCount}`);
+        if (result.modifiedCount === 0) {
+            console.warn(`No clients were marked as deleted. They might have already been deleted.`);
         }
 
         revalidatePath('/admin');
-        return { success: true, count: result.modifiedCount, deonboardedClients: originalClients };
+        const deonboardedClientIds = restaurantIds.slice(0, result.modifiedCount);
+
+        return { success: true, count: result.modifiedCount, deonboardedClients: deonboardedClientIds };
     } catch (e) {
         console.error(e);
         return { error: 'Failed to de-onboard clients.' };
     }
 }
 
-export async function bulkRestoreClientsAction(clientsToRestore: { restaurantId: number; clientDetails: any }[]) {
-     if (!clientsToRestore || clientsToRestore.length === 0) {
+export async function bulkRestoreClientsAction(clientIds: number[]) {
+     if (!clientIds || clientIds.length === 0) {
         return { error: 'No clients to restore.' };
     }
     try {
@@ -1804,14 +1792,10 @@ export async function bulkRestoreClientsAction(clientsToRestore: { restaurantId:
         const db = mongo.db('Deegwa');
         const restaurantsCollection = db.collection('restaurants');
 
-        const bulkOps = clientsToRestore.map(client => ({
-            updateOne: {
-                filter: { id: client.restaurantId },
-                update: { $set: { clientDetails: client.clientDetails } },
-            }
-        }));
-
-        const result = await restaurantsCollection.bulkWrite(bulkOps);
+        const result = await restaurantsCollection.updateMany(
+            { id: { $in: clientIds } },
+            { $unset: { "clientDetails.deletedAt": "" } }
+        );
         
         revalidatePath('/admin');
         return { success: true, count: result.modifiedCount };
@@ -2122,6 +2106,3 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
         return { error: 'An unexpected error occurred. Please try again later.' };
     }
 }
-
-
-

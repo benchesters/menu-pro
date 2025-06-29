@@ -353,7 +353,10 @@ export async function getOnboardedClients() {
   try {
     const restaurantsCollection = await getRestaurantsCollection();
     const clientRestaurants = await restaurantsCollection.find(
-      { clientDetails: { $exists: true, $ne: null } },
+      { 
+        clientDetails: { $exists: true, $ne: null },
+        "clientDetails.deletedAt": { $exists: false }
+      },
       {
         projection: {
           id: 1,
