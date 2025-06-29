@@ -162,18 +162,19 @@ export function StorefrontItemModal({
             <div className="px-6 pb-6 space-y-4">
                 {item.variations.length > 1 && (
                      <div className="p-4 rounded-lg border bg-card">
-                        <div className="flex justify-between items-center mb-1">
-                            <h3 className="font-semibold text-lg">Variation</h3>
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <h3 className="font-semibold text-lg">Variation</h3>
+                                <p className="text-sm text-muted-foreground">Select 1</p>
+                            </div>
                             <Badge variant="default">Required</Badge>
                         </div>
-                         <p className="text-sm text-muted-foreground mb-4">Select 1</p>
                         <RadioGroup value={selectedVariation?.id.toString()} onValueChange={(val) => {
                             const variation = item.variations.find(v => v.id.toString() === val);
                             if (variation) setSelectedVariation(variation);
-                        }} className="space-y-2">
+                        }} className="space-y-0 mt-4">
                              {item.variations.map((variation, vIndex) => (
                                 <Label key={variation.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
-                                    selectedVariation?.id === variation.id ? 'bg-primary/20' : 'hover:bg-primary/5',
                                      vIndex < item.variations.length -1 && "border-b border-dashed border-primary/20"
                                 )}>
                                     <div className="flex items-center gap-3">
@@ -204,21 +205,23 @@ export function StorefrontItemModal({
                                 isRequired ? (isSatisfied ? 'bg-muted/50' : 'bg-accent') : 'bg-card'
                             )}
                         >
-                            <div className="flex justify-between items-center mb-1">
-                                <h3 className="font-semibold text-lg">{group.name}</h3>
+                            <div className="flex justify-between items-center">
+                                <div>
+                                    <h3 className="font-semibold text-lg">{group.name}</h3>
+                                    <p className="text-sm text-muted-foreground">{subtitle}</p>
+                                </div>
                                 {isRequired && <Badge variant="default">Required</Badge>}
                             </div>
-                            <p className="text-sm text-muted-foreground mb-4">{subtitle}</p>
 
                             {isRadio ? (
                                 <RadioGroup
                                     value={groupSelections[0]}
                                     onValueChange={(val) => handleSelection(group.id, val, 1, index)}
-                                    className="space-y-0"
+                                    className="space-y-0 mt-4"
                                 >
                                     {group.options.map((option, optIndex) => (
-                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors", 
-                                            groupSelections[0] === option.name ? 'bg-black/10' : 'hover:bg-black/5',
+                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
+                                            groupSelections[0] === option.name && 'bg-black/5',
                                             optIndex < group.options.length - 1 && "border-b border-dashed border-primary/20"
                                         )}>
                                             <div className="flex items-center gap-3">
@@ -230,10 +233,10 @@ export function StorefrontItemModal({
                                     ))}
                                 </RadioGroup>
                             ) : (
-                                <div className="space-y-0">
+                                <div className="space-y-0 mt-4">
                                     {group.options.map((option, optIndex) => (
-                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors", 
-                                            groupSelections.includes(option.name) ? 'bg-black/10' : 'hover:bg-black/5',
+                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
+                                            groupSelections.includes(option.name) && 'bg-black/5',
                                             optIndex < group.options.length - 1 && "border-b border-dashed border-primary/20"
                                         )}>
                                             <div className="flex items-center gap-3">
