@@ -8,12 +8,13 @@ import { ClipboardList, PartyPopper } from 'lucide-react';
 import { LoginButton } from '@/components/auth/LoginButton';
 import Link from 'next/link';
 
-export default async function LoginPage({ searchParams }: { searchParams: { redirect_to?: string, status?: string } }) {
-  const redirectTo = searchParams.redirect_to || '/admin';
+export default async function LoginPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
+  const redirectTo = (searchParams?.redirect_to as string) || '/admin';
+  const status = searchParams?.status;
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-muted/40 p-4">
-       {searchParams.status === 'signup_success' && (
+       {status === 'signup_success' && (
         <Alert className="max-w-sm mb-4 border-green-500/50 text-green-700 bg-green-500/10 [&>svg]:text-green-700">
             <PartyPopper className="h-4 w-4" />
             <AlertTitle className="font-semibold">Sign-up Successful!</AlertTitle>

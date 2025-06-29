@@ -89,7 +89,7 @@ const PasswordStrengthMeter = ({ password }: { password?: string }) => {
 // Main Component
 export function SignUpForm() {
     const [step, setStep] = useState<'details' | 'restaurant' | 'add_restaurant'>('details');
-    const [isPending, startTransition] = useTransition();
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
     
     // Form for user details
@@ -140,17 +140,17 @@ export function SignUpForm() {
         setStep('restaurant');
     };
     
-    const handleFinalSubmit = (restaurantData: { restaurantId: number } | { newRestaurantData: AddRestaurantValues }) => {
-        startTransition(async () => {
-            const userDetails = signUpForm.getValues();
-            const result = await signUpAndOnboardClientAction({ ...userDetails, ...restaurantData });
-            
-            // This code will only run if an error object was returned.
-            // On success, the server action will redirect and this code will not be reached.
-            if (result?.error) {
-                toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
-            }
-        });
+    const handleFinalSubmit = async (restaurantData: { restaurantId: number } | { newRestaurantData: AddRestaurantValues }) => {
+        setIsSubmitting(true);
+        const userDetails = signUpForm.getValues();
+        const result = await signUpAndOnboardClientAction({ ...userDetails, ...restaurantData });
+        
+        // This code will only run if an error object was returned.
+        // On success, the server action will redirect and this code will not be reached.
+        if (result?.error) {
+            toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
+        }
+        setIsSubmitting(false);
     }
 
     const handleRestaurantSelect = (restaurant: RestaurantSearchResult) => {
@@ -159,8 +159,8 @@ export function SignUpForm() {
         handleFinalSubmit({ restaurantId: restaurant.id });
     };
 
-    const onAddRestaurantSubmit = (data: AddRestaurantValues) => {
-        handleFinalSubmit({ newRestaurantData: data });
+    const onAddRestaurantSubmit = async (data: AddRestaurantValues) => {
+        await handleFinalSubmit({ newRestaurantData: data });
     }
 
     // Render logic
@@ -237,7 +237,7 @@ export function SignUpForm() {
                                 </PopoverContent>
                             </Popover>
                         </div>
-                        {isPending && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Creating your account...</div>}
+                        {isSubmitting && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Creating your account...</div>}
                     </div>
                 );
             case 'add_restaurant':
@@ -256,8 +256,8 @@ export function SignUpForm() {
                             <FormField control={addRestaurantForm.control} name="city" render={({ field }) => (
                                <FormItem><FormLabel>City (Optional)</FormLabel><FormControl><Input {...field} placeholder="e.g. Bangkok" /></FormControl><FormMessage /></FormItem>
                            )} />
-                           <Button type="submit" disabled={isPending} className="w-full">
-                               {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Complete Sign Up'}
+                           <Button type="submit" disabled={isSubmitting} className="w-full">
+                               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Complete Sign Up'}
                            </Button>
                        </form>
                    </Form>
