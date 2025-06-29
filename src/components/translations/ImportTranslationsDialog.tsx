@@ -191,13 +191,14 @@ export function ImportTranslationsDialog({ restaurantId, translationsImportUrl }
                         <label htmlFor="csv-url" className="text-sm font-medium">Translations - Published CSV URL</label>
                         <div className="flex gap-2">
                             <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
-                            <Button onClick={handleSaveUrl} variant="outline" disabled={isSavingUrl || isFetching || isPending || !url.trim() || url === (translationsImportUrl || '')}>
+                            <Button onClick={handleSaveUrl} variant="outline" size="icon" disabled={isSavingUrl || isFetching || isPending || !url.trim() || url === (translationsImportUrl || '')}>
                                 {isSavingUrl ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4" />}
-                            </Button>
-                            <Button onClick={handleUrlFetch} disabled={isFetching || isPending || isSavingUrl}>
-                                {isFetching ? <Loader2 className="animate-spin"/> : 'Load Data'}
+                                <span className="sr-only">Save URL</span>
                             </Button>
                         </div>
+                        <Button onClick={handleUrlFetch} disabled={isFetching || isPending || isSavingUrl} className="w-full">
+                            {isFetching ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Load Data'}
+                        </Button>
                     </div>
                 </TabsContent>
                 <TabsContent value="file" className="pt-4">
