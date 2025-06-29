@@ -25,7 +25,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-  const isLoggedIn = !!session.isLoggedIn;
+  const isLoggedIn = session.isLoggedIn ?? false;
   const restaurants = await getRestaurantListAction();
 
   return (

@@ -9,8 +9,8 @@ import { LoginButton } from '@/components/auth/LoginButton';
 import Link from 'next/link';
 
 export default async function LoginPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
-  const redirectTo = (searchParams?.redirect_to as string) || '/admin';
-  const status = searchParams?.status;
+  const redirectTo = searchParams?.redirect_to ?? '/admin';
+  const status = searchParams?.status ?? '';
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-muted/40 p-4">
