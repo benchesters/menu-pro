@@ -45,8 +45,7 @@ export function StorefrontItemModal({
   const scrollRef = useRef<HTMLDivElement>(null);
   const groupRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [scrolledFromGroups, setScrolledFromGroups] = useState<Set<number>>(new Set());
-
+  
   const relevantToppingGroups = useMemo(() => {
     if (!selectedVariation) return [];
     return selectedVariation.topping_ids
@@ -58,11 +57,6 @@ export function StorefrontItemModal({
       groupRefs.current = groupRefs.current.slice(0, relevantToppingGroups.length);
   }, [relevantToppingGroups]);
 
-  useEffect(() => {
-    if (isOpen) {
-      setScrolledFromGroups(new Set());
-    }
-  }, [isOpen]);
 
   const handleScroll = () => {
     if (scrollRef.current) {
@@ -71,12 +65,13 @@ export function StorefrontItemModal({
     }
   };
 
-  const handleSelection = (groupId: number, optionName: string, maxChoices: number, minChoices: number, currentIndex: number) => {
+ const handleSelection = (groupId: number, optionName: string, maxChoices: number, minChoices: number, currentIndex: number) => {
     setSelections(prev => {
         const newSelections = { ...prev };
         let currentGroupSelections = newSelections[groupId] ? [...newSelections[groupId]] : [];
         const isSelected = currentGroupSelections.includes(optionName);
-        
+        const wasSatisfied = currentGroupSelections.length >= minChoices;
+
         if (maxChoices === 1) {
             newSelections[groupId] = [optionName];
         } else {
@@ -89,10 +84,9 @@ export function StorefrontItemModal({
         }
 
         const updatedSelectionsCount = newSelections[groupId]?.length || 0;
-        
-        const justSatisfiedMinimum = updatedSelectionsCount === minChoices;
+        const isNowSatisfied = updatedSelectionsCount >= minChoices;
 
-        if (justSatisfiedMinimum && !scrolledFromGroups.has(groupId)) {
+        if (isNowSatisfied && !wasSatisfied) {
             for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
                 const nextGroup = relevantToppingGroups[i];
                 if (nextGroup.quantity_minimum > 0) {
@@ -105,7 +99,6 @@ export function StorefrontItemModal({
                     }
                 }
             }
-             setScrolledFromGroups(prevScrolled => new Set(prevScrolled).add(groupId));
         }
         
         return newSelections;
@@ -128,10 +121,8 @@ export function StorefrontItemModal({
   }, [selectedVariation, selections, toppingGroups, item.variations]);
   
   const optionPriceDisplay = (price: number) => {
-    if (price > 0) {
-        return `+ ฿${price.toFixed(2)}`;
-    }
-    return "";
+    if (price > 0) return `+ ฿${price.toFixed(2)}`;
+    return "Free";
   }
 
   if (!isOpen) return null;
@@ -164,25 +155,25 @@ export function StorefrontItemModal({
             </div>
             
             <div className="p-4 sm:p-6 bg-background">
-                <h1 className="text-2xl font-bold">{item.name}</h1>
-                <p className="mt-1 text-muted-foreground">{item.description}</p>
+                <h1 className="text-3xl font-bold font-headline">{item.name}</h1>
+                <p className="mt-2 text-muted-foreground text-base">{item.description}</p>
             </div>
 
             <div className="p-4 sm:p-6 space-y-4">
-                {item.variations.length > 0 && (
-                     <Card className="p-4 bg-accent">
-                        <div className="flex justify-between items-center mb-1">
-                            <h3 className="font-bold text-lg leading-tight">Variation</h3>
+                {item.variations.length > 1 && (
+                     <Card className="p-4 bg-background border-0">
+                        <div className="flex justify-between items-center mb-2">
+                            <h3 className="font-bold text-xl leading-tight">Size</h3>
                             <Badge variant="default">Required</Badge>
                         </div>
-                        <p className="text-sm text-muted-foreground mb-2">Select 1</p>
+                        <p className="text-sm text-muted-foreground mb-3">Select 1</p>
                         <RadioGroup value={selectedVariation?.id.toString()} onValueChange={(val) => {
                             const variation = item.variations.find(v => v.id.toString() === val);
                             if (variation) setSelectedVariation(variation);
                         }} className="space-y-2">
                              {item.variations.map((variation) => (
-                                <Label key={variation.id} className={cn("flex items-center p-3 cursor-pointer rounded-lg transition-colors border",
-                                     selectedVariation?.id === variation.id ? "border-primary bg-primary/5" : "border-border"
+                                <Label key={variation.id} className={cn("flex items-center p-3 cursor-pointer rounded-lg transition-colors",
+                                     selectedVariation?.id === variation.id ? "bg-muted" : "bg-card"
                                 )}>
                                     <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
                                     <span className="text-base font-medium ml-3 flex-1">{variation.name}</span>
@@ -201,18 +192,18 @@ export function StorefrontItemModal({
 
                     const subtitle = isRadio
                         ? 'Select 1'
-                        : `Select up to ${group.quantity_maximum || 'any'}`;
+                        : `Select up to ${group.quantity_maximum || 'any'}${group.quantity_minimum > 1 ? ` (min ${group.quantity_minimum})` : ''}`;
 
                     return (
                         <Card 
                             key={group.id} 
                             ref={el => groupRefs.current[index] = el}
-                            className={cn("p-4 transition-colors duration-300", 
+                            className={cn("p-4 transition-colors duration-300 rounded-lg border-0", 
                                 isRequired && !isSatisfied ? 'bg-accent' : (isSatisfied ? 'bg-muted' : 'bg-card')
                             )}
                         >
-                            <div className="flex justify-between items-center mb-1">
-                                <h3 className="font-bold text-lg leading-tight">{group.name}</h3>
+                            <div className="flex justify-between items-center mb-2">
+                                <h3 className="font-bold text-xl leading-tight">{group.name}</h3>
                                 {isRequired ? (
                                     <Badge variant={isSatisfied ? "secondary" : "default"}>
                                         {isSatisfied ? 'Completed' : 'Required'}
@@ -221,7 +212,7 @@ export function StorefrontItemModal({
                                     <Badge variant="outline">Optional</Badge>
                                 )}
                             </div>
-                            <p className="text-sm text-muted-foreground mb-2">{subtitle}</p>
+                            <p className="text-sm text-muted-foreground mb-3">{subtitle}</p>
 
                             {isRadio ? (
                                 <RadioGroup
@@ -230,20 +221,20 @@ export function StorefrontItemModal({
                                     className="space-y-2"
                                 >
                                     {group.options.map((option) => (
-                                        <Label key={option.id} className={cn("flex items-center p-3 cursor-pointer rounded-lg transition-colors border",
-                                            groupSelections[0] === option.name ? "border-primary bg-primary/5" : "border-border"
+                                        <Label key={option.id} className={cn("flex items-center p-3 cursor-pointer rounded-lg transition-colors",
+                                            groupSelections[0] === option.name ? "bg-white" : ""
                                         )}>
                                             <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
                                             <span className="text-base font-medium ml-3 flex-1">{option.name}</span>
-                                            <span className="text-base font-semibold font-price">{optionPriceDisplay(option.price)}</span>
+                                            <span className="font-semibold font-price text-base">{optionPriceDisplay(option.price)}</span>
                                         </Label>
                                     ))}
                                 </RadioGroup>
                             ) : (
                                 <div className="space-y-2">
                                     {group.options.map((option) => (
-                                        <Label key={option.id} className={cn("flex items-center p-3 cursor-pointer rounded-lg transition-colors border",
-                                            groupSelections.includes(option.name) ? "border-primary bg-primary/5" : "border-border"
+                                        <Label key={option.id} className={cn("flex items-center p-3 cursor-pointer rounded-lg transition-colors",
+                                            groupSelections.includes(option.name) ? "bg-white" : ""
                                         )}>
                                             <Checkbox
                                                 id={`opt-${option.id}`}
@@ -260,9 +251,9 @@ export function StorefrontItemModal({
                         </Card>
                     );
                 })}
-                 <Card className="p-4 space-y-2">
+                 <Card className="p-4 space-y-2 border-0">
                     <Label htmlFor="special-instructions" className="font-semibold text-lg">Special Instructions</Label>
-                    <Textarea id="special-instructions" placeholder="e.g. No peanuts, extra spicy..."/>
+                    <Textarea id="special-instructions" placeholder="e.g. No peanuts, extra spicy..." className="border-0 bg-muted"/>
                 </Card>
             </div>
         </div>
