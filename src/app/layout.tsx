@@ -10,7 +10,7 @@ import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
 import { getRestaurantListAction } from '@/lib/actions';
-import { getIronSession } from 'iron-session';
+import { getIronSession, IronSession } from 'iron-session';
 import { sessionOptions, type SessionData } from '@/lib/session';
 import { cookies, headers } from 'next/headers';
 
@@ -18,23 +18,6 @@ export const metadata: Metadata = {
   title: 'Menu Management',
   description: 'Edit your offerings by easily changing anything about your menu below',
 };
-
-// This component contains the authenticated layout and all its data fetching.
-// It will only be rendered on protected routes, avoiding dynamic API conflicts on public routes.
-async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
-  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-  const restaurants = await getRestaurantListAction();
-  
-  return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <Header restaurants={restaurants} isLoggedIn={session.isLoggedIn ?? false} username={session.username} />
-        {children}
-      </SidebarInset>
-    </SidebarProvider>
-  );
-}
 
 
 export default async function RootLayout({
@@ -51,6 +34,14 @@ export default async function RootLayout({
   // A page is considered "public" if it's an auth page or the public restaurant menu.
   // Otherwise, it's a protected "app" page that needs the sidebar and header.
   const isAppPage = !isPublicMenuPath && !isAuthPage;
+  
+  // Conditionally fetch data only for app pages to avoid dynamic render conflicts on public pages.
+  let session: IronSession<SessionData> | null = null;
+  let restaurants: Awaited<ReturnType<typeof getRestaurantListAction>> = [];
+  if (isAppPage) {
+    session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    restaurants = await getRestaurantListAction();
+  }
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -70,7 +61,13 @@ export default async function RootLayout({
         <UndoProvider>
           <LanguageProvider>
             {isAppPage ? (
-              <AuthenticatedLayout>{children}</AuthenticatedLayout>
+              <SidebarProvider>
+                <AppSidebar />
+                <SidebarInset>
+                  <Header restaurants={restaurants} isLoggedIn={session?.isLoggedIn ?? false} username={session?.username} />
+                  {children}
+                </SidebarInset>
+              </SidebarProvider>
             ) : (
               children
             )}
