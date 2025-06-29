@@ -13,6 +13,7 @@ import { categorizeFoods, foodHasOptions, hasMissingMandatoryOptions } from '@/l
 import { Input } from '@/components/ui/input';
 import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
 interface StorefrontProps {
   restaurant: Restaurant;
@@ -134,18 +135,15 @@ export function Storefront({ restaurant }: StorefrontProps) {
     if (!item.variations || item.variations.length === 0) return;
     const variation = item.variations[0];
 
-    // For simple items, the unique ID is just based on the item and its single variation
     const uniqueId = `${item.id}-${variation.id}-{}`; 
     
     const existingItemIndex = cartItems.findIndex(cartItem => cartItem.uniqueId === uniqueId);
 
     if (existingItemIndex > -1) {
-      // If item is already in cart, just increase quantity
       const newCart = [...cartItems];
       newCart[existingItemIndex].quantity += 1;
       setCartItems(newCart);
     } else {
-      // Add new item to cart
       const newCartItem: CartItem = {
         uniqueId,
         id: item.id,
@@ -165,16 +163,18 @@ export function Storefront({ restaurant }: StorefrontProps) {
     setCartItems(currentCart => {
       const itemIndex = currentCart.findIndex(item => item.uniqueId === uniqueId);
       if (itemIndex === -1) return currentCart;
-
-      const newCart = [...currentCart];
-      const newQuantity = newCart[itemIndex].quantity + change;
-
+  
+      const newQuantity = currentCart[itemIndex].quantity + change;
+  
       if (newQuantity <= 0) {
-        newCart.splice(itemIndex, 1);
-      } else {
-        newCart[itemIndex].quantity = newQuantity;
+        // Return a new array without the item
+        return currentCart.filter((_, i) => i !== itemIndex);
       }
-      return newCart;
+  
+      // Return a new array with the updated item
+      return currentCart.map((item, i) =>
+        i === itemIndex ? { ...item, quantity: newQuantity } : item
+      );
     });
   };
 
@@ -244,7 +244,9 @@ export function Storefront({ restaurant }: StorefrontProps) {
                 )}
             </main>
             <aside className="w-full lg:w-96 lg:sticky lg:top-28 self-start">
-                <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
+                <Card className="shadow-lg">
+                    <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
+                </Card>
             </aside>
         </div>
       </div>
@@ -264,7 +266,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             isAddToCartDisabled={isAddToCartDisabled}
         />
       )}
-      <StorefrontViewCartButton cartItems={cartItems} />
+      <StorefrontViewCartButton cartItems={cartItems} adjustQuantity={adjustQuantity} />
     </>
   );
 }

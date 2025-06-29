@@ -2,16 +2,17 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import type { CartItem } from '@/lib/types';
 import { ShoppingCart } from 'lucide-react';
-import { StorefrontCart } from './StorefrontCart'; // Assuming this will be the content
+import { StorefrontCart } from './StorefrontCart';
 
 interface StorefrontViewCartButtonProps {
     cartItems: CartItem[];
+    adjustQuantity: (uniqueId: string, change: number) => void;
 }
 
-export function StorefrontViewCartButton({ cartItems }: StorefrontViewCartButtonProps) {
+export function StorefrontViewCartButton({ cartItems, adjustQuantity }: StorefrontViewCartButtonProps) {
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const totalPrice = cartItems.reduce((sum, item) => sum + (item.totalPrice * item.quantity), 0);
 
@@ -32,20 +33,7 @@ export function StorefrontViewCartButton({ cartItems }: StorefrontViewCartButton
                 </Button>
             </SheetTrigger>
             <SheetContent side="bottom" className="h-[80vh] flex flex-col p-0">
-                <div className="p-4">
-                     {/* The content of the cart will be rendered here.
-                         The actual cart logic is handled in Storefront.tsx and passed to StorefrontCart.
-                         We will need to pass adjustQuantity function down to this component if we want it to be interactive.
-                         For now, this is a placeholder to show the structure.
-                     */}
-                    <h2 className="text-xl font-bold">Your Cart</h2>
-                </div>
-                 <div className="flex-1 overflow-y-auto">
-                    {/* Placeholder for now. Ideally, we would pass the real cart component here. */}
-                    <div className="p-4">
-                        <p>Cart items will be displayed here.</p>
-                    </div>
-                 </div>
+                <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
             </SheetContent>
         </Sheet>
     </div>
