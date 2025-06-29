@@ -38,11 +38,12 @@ interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
     isLoggedIn?: boolean;
     username?: string;
+    role?: 'admin' | 'client';
 }
 
 type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name'> & Partial<Pick<Restaurant, 'street_address' | 'city'>>;
 
-export function Header({ restaurants, isLoggedIn, username }: HeaderProps) {
+export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -159,14 +160,16 @@ export function Header({ restaurants, isLoggedIn, username }: HeaderProps) {
         });
     }
 
-    const pageOptions = [
-        { value: 'admin', label: 'Dashboard'},
-        { value: 'menu', label: t('MENU_MANAGEMENT') },
-        { value: 'choices', label: t('CHOICE_GROUPS') },
-        { value: 'translations', label: t('TRANSLATIONS') },
-        { value: 'trash', label: t('TRASH') },
-        { value: 'settings', label: t('SETTINGS') }
+    const allPageOptions = [
+        { value: 'admin', label: 'Dashboard', adminOnly: true },
+        { value: 'menu', label: t('MENU_MANAGEMENT'), adminOnly: false },
+        { value: 'choices', label: t('CHOICE_GROUPS'), adminOnly: false },
+        { value: 'translations', label: t('TRANSLATIONS'), adminOnly: true },
+        { value: 'trash', label: t('TRASH'), adminOnly: false },
+        { value: 'settings', label: t('SETTINGS'), adminOnly: false }
     ];
+    
+    const pageOptions = role === 'admin' ? allPageOptions : allPageOptions.filter(opt => !opt.adminOnly);
     
     let currentView = searchParams.get('view') || (pathname === '/' ? 'menu' : '');
     if (pathname === '/translations') currentView = 'translations';
