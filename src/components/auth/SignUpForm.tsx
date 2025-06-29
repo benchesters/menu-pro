@@ -6,7 +6,6 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import _debounce from 'lodash/debounce';
-import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -91,7 +90,6 @@ export function SignUpForm() {
     const [step, setStep] = useState<'details' | 'restaurant' | 'add_restaurant'>('details');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
-    const router = useRouter();
     
     // Form for user details
     const signUpForm = useForm<SignUpDetailsValues>({
@@ -150,7 +148,7 @@ export function SignUpForm() {
             toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
             setIsSubmitting(false);
         } else if (result?.success) {
-            router.push('/login?status=signup_success');
+            window.location.href = '/login?status=signup_success';
         } else {
             toast({ variant: 'destructive', title: 'Sign-up Failed', description: 'An unknown error occurred.' });
             setIsSubmitting(false);

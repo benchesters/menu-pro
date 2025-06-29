@@ -2115,12 +2115,13 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
             { $set: { clientDetails: clientDetailsPayload } }
         );
 
+        return { success: true };
+
     } catch (e: any) {
         console.error(e);
         return { error: 'An unexpected error occurred. Please try again later.' };
     }
-    
-    return { success: true };
 }
+
 
 
