@@ -21,7 +21,11 @@ import {
 } from 'lucide-react';
 import { useTranslations } from '@/hooks/use-translations';
 
-export function AppSidebar() {
+interface AppSidebarProps {
+    role?: 'admin' | 'client';
+}
+
+export function AppSidebar({ role }: AppSidebarProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslations();
@@ -66,12 +70,14 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('admin')} tooltip={{children: t('DASHBOARD'), side:'right'}} isActive={getIsActive('admin')}>
-              <ShieldCheck />
-              {t('DASHBOARD')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+           {role === 'admin' && (
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={() => handleNavigate('admin')} tooltip={{children: t('DASHBOARD'), side:'right'}} isActive={getIsActive('admin')}>
+                <ShieldCheck />
+                {t('DASHBOARD')}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+           )}
           <SidebarMenuItem>
             <SidebarMenuButton onClick={() => handleNavigate('menu')} tooltip={{children: t('MENU_MANAGEMENT'), side:'right'}} isActive={getIsActive('menu')}>
               <ClipboardList />

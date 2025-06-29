@@ -43,9 +43,9 @@ export default async function PublicMenuPage({ params }: { params: { restaurantI
     );
   }
 
-  const restaurantIsLive = !!restaurant.clientDetails?.isLive;
+  const isPubliclyVisible = !!restaurant.clientDetails?.isLive && !!restaurant.clientDetails?.isApproved;
   
-  if (!restaurantIsLive) {
+  if (!isPubliclyVisible) {
       return (
         <div className="flex items-center justify-center h-screen bg-gray-50">
             <div className="text-center p-8">

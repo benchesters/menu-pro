@@ -42,12 +42,12 @@ interface HeaderProps {
 
 type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name'> & Partial<Pick<Restaurant, 'street_address' | 'city'>>;
 
-export function Header({ restaurants: initialRestaurants, isLoggedIn, username }: HeaderProps) {
+export function Header({ restaurants, isLoggedIn, username }: HeaderProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const { toast } = useToast();
-    const currentRestaurantId = searchParams.get('restaurant_id') || '99999';
+    const currentRestaurantId = searchParams.get('restaurant_id') || (restaurants[0]?.id ? String(restaurants[0].id) : '99999');
     
     const { language, setLanguage } = useLanguage();
     const { t } = useTranslations();
@@ -66,20 +66,20 @@ export function Header({ restaurants: initialRestaurants, isLoggedIn, username }
     useEffect(() => {
         const fetchCurrentRestaurantDetails = async () => {
             setIsLoadingDetails(true);
-            const foundInInitial = initialRestaurants.find(r => String(r.id) === currentRestaurantId);
-            if (foundInInitial) {
-                setCurrentRestaurantDetails(foundInInitial);
-            } else {
-                const details = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
-                if (details) {
-                    setCurrentRestaurantDetails(details);
-                }
+            const restaurantToLoadId = Number(currentRestaurantId);
+            const foundInList = restaurants.find(r => r.id === restaurantToLoadId);
+
+            if (foundInList) {
+                setCurrentRestaurantDetails(foundInList);
+            } else if (restaurantToLoadId) {
+                const details = await getRestaurantHeaderDataAction(restaurantToLoadId);
+                if (details) setCurrentRestaurantDetails(details);
             }
             setIsLoadingDetails(false);
         };
         
         fetchCurrentRestaurantDetails();
-    }, [currentRestaurantId, initialRestaurants]);
+    }, [currentRestaurantId, restaurants]);
 
     const debouncedSearch = useCallback(
         _debounce(async (query: string) => {
@@ -96,11 +96,12 @@ export function Header({ restaurants: initialRestaurants, isLoggedIn, username }
     );
 
     useEffect(() => {
+        if (!open) return;
         setIsSearching(true);
         debouncedSearch(searchQuery);
         // Cleanup function to cancel debounce on unmount
         return () => debouncedSearch.cancel();
-    }, [searchQuery, debouncedSearch]);
+    }, [searchQuery, debouncedSearch, open]);
 
     const handleRestaurantChange = (restaurantId: number) => {
         const params = new URLSearchParams(searchParams.toString());
@@ -269,8 +270,14 @@ export function Header({ restaurants: initialRestaurants, isLoggedIn, username }
                     </Tooltip>
                 </TooltipProvider>
 
-                <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>
-                {restaurantSearchCombobox}
+                {restaurants.length > 1 ? (
+                    <>
+                        <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>
+                        {restaurantSearchCombobox}
+                    </>
+                ) : (
+                    restaurants.length === 1 && <span className="font-semibold">{restaurants[0].restaurant_name}</span>
+                )}
             </div>
             {isLoggedIn && username && (
                  <div className="hidden wide:flex items-center gap-2 border-l pl-4">

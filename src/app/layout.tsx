@@ -9,7 +9,7 @@ import { UndoProvider } from '@/components/providers/UndoProvider';
 import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
-import { getRestaurantListAction } from '@/lib/actions';
+import { getRestaurantListAction, getRestaurantHeaderDataAction } from '@/lib/actions';
 import { getIronSession, IronSession } from 'iron-session';
 import { sessionOptions, type SessionData } from '@/lib/session';
 import { cookies, headers } from 'next/headers';
@@ -41,7 +41,12 @@ export default async function RootLayout({
   let restaurants: Awaited<ReturnType<typeof getRestaurantListAction>> = [];
   if (isAppPage) {
     session = await getIronSession<SessionData>(cookies(), sessionOptions);
-    restaurants = await getRestaurantListAction();
+    if (session.isLoggedIn && session.role === 'client' && session.restaurantId) {
+        const restaurant = await getRestaurantHeaderDataAction(session.restaurantId);
+        restaurants = restaurant ? [restaurant] : [];
+    } else if (session.isLoggedIn) { // Assumes admin or other roles that see all
+        restaurants = await getRestaurantListAction();
+    }
   }
 
   return (
@@ -64,7 +69,7 @@ export default async function RootLayout({
             {isAppPage ? (
               // Render the full application layout for authenticated pages
               <SidebarProvider>
-                <AppSidebar />
+                <AppSidebar role={session?.role} />
                 <SidebarInset>
                   <Header restaurants={restaurants} isLoggedIn={session?.isLoggedIn ?? false} username={session?.username} />
                   {children}
