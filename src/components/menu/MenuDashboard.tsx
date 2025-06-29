@@ -7,7 +7,7 @@ import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Search, X, Loader2, Trash2, Eye, EyeOff } from 'lucide-react';
+import { Search, X, Loader2, Trash2, Eye, EyeOff, Image as ImageIcon, ImageOff, List } from 'lucide-react';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
@@ -61,6 +61,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [lastSelectedItemId, setLastSelectedItemId] = useState<string | null>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
     const [showChoiceGroupTags, setShowChoiceGroupTags] = useState(true);
+    const [showImages, setShowImages] = useState(true);
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
 
@@ -196,7 +197,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const showSectionTag = activeSectionId === VIEW_ALL_ID && !isSearching;
     
     return (
-        <>
+        <TooltipProvider>
             <div className="flex flex-col wide:flex-row wide:items-center wide:justify-between gap-4 mb-4">
                 <div className="relative w-full wide:flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -219,6 +220,24 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     )}
                 </div>
                 <div className="flex items-center gap-2 justify-end">
+                    <div className="flex wide:hidden items-center gap-2">
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="outline" size="icon" className="h-12 w-12" onClick={() => handleSectionSelect(VIEW_ALL_ID)}>
+                                    <List className="h-5 w-5" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>Show All Sections</p></TooltipContent>
+                        </Tooltip>
+                         <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="outline" size="icon" className="h-12 w-12" onClick={() => setShowImages(p => !p)}>
+                                    {showImages ? <ImageOff className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>{showImages ? 'Hide Images' : 'Show Images'}</p></TooltipContent>
+                        </Tooltip>
+                    </div>
                     <ImportDialog
                         restaurantId={restaurantId}
                         allSections={allSections.map(s => s.name)}
@@ -256,8 +275,8 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                 <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold" onClick={() => setIsHoursEditorOpen(true)}>{t('EDIT_HOURS')}</Button></p>
                             </div>
                         </div>
-                        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-                            <div className="flex items-center space-x-2 pl-[calc(1.25rem+1rem)]">
+                        <div className="mt-4 grid wide:grid-cols-[1fr_auto_1fr] items-center gap-4">
+                            <div className="flex items-center space-x-2 wide:pl-[calc(1.25rem+1rem)]">
                                 <Checkbox 
                                     id="select-all-items"
                                     checked={areAllSelected}
@@ -265,18 +284,16 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                     disabled={itemIdsToDisplay.length === 0}
                                 />
                                 <Label htmlFor="select-all-items" className="text-sm font-medium">{t('SELECT_ALL')}</Label>
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => setShowChoiceGroupTags(prev => !prev)}>
-                                                {showChoiceGroupTags ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>{showChoiceGroupTags ? t('HIDE_CHOICE_GROUP_TAGS') : t('SHOW_CHOICE_GROUP_TAGS')}</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => setShowChoiceGroupTags(prev => !prev)}>
+                                            {showChoiceGroupTags ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>{showChoiceGroupTags ? t('HIDE_CHOICE_GROUP_TAGS') : t('SHOW_CHOICE_GROUP_TAGS')}</p>
+                                    </TooltipContent>
+                                </Tooltip>
                             </div>
                             <div className="text-center">
                                 {isSearching ? (
@@ -313,6 +330,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         onSelectionChange={handleSelectionChange}
                         showSectionTag={showSectionTag}
                         showChoiceGroupTags={showChoiceGroupTags}
+                        showImages={showImages}
                     />
                 </div>
                 </main>
@@ -371,7 +389,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 selectedItemIds={selectedItemIds}
                 sections={allSections.map(s => ({id: s.id, name: s.name}))}
             />
-        </>
+        </TooltipProvider>
     );
 }
 

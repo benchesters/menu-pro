@@ -41,9 +41,10 @@ interface MenuItemCardProps {
   onSelectionChange: (itemId: string, options: { shiftKey: boolean }) => void;
   showSectionTag?: boolean;
   showChoiceGroupTags?: boolean;
+  showImages?: boolean;
 }
 
-export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange, showSectionTag = false, showChoiceGroupTags = true }: MenuItemCardProps) {
+export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange, showSectionTag = false, showChoiceGroupTags = true, showImages = true }: MenuItemCardProps) {
     const router = useRouter();
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -219,21 +220,23 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                 />
             </div>
             <div className="flex items-start gap-4 flex-1 w-full">
-                <button type="button" onClick={() => setIsLightboxOpen(true)} className="flex-shrink-0 rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 relative">
-                    <Image
-                        src={item.imageUrl || 'https://placehold.co/80x80.png'}
-                        alt={item.name}
-                        width={80}
-                        height={80}
-                        className="rounded-md object-cover w-[64px] h-[64px] sm:w-[80px] sm:h-[80px] flex-shrink-0"
-                        data-ai-hint="food meal"
-                    />
-                     {isUpdatingImage && (
-                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                            <Loader2 className="h-6 w-6 text-white animate-spin" />
-                        </div>
-                    )}
-                </button>
+                {showImages && (
+                    <button type="button" onClick={() => setIsLightboxOpen(true)} className="flex-shrink-0 rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 relative">
+                        <Image
+                            src={item.imageUrl || 'https://placehold.co/80x80.png'}
+                            alt={item.name}
+                            width={80}
+                            height={80}
+                            className="rounded-md object-cover w-[64px] h-[64px] sm:w-[80px] sm:h-[80px] flex-shrink-0"
+                            data-ai-hint="food meal"
+                        />
+                        {isUpdatingImage && (
+                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                <Loader2 className="h-6 w-6 text-white animate-spin" />
+                            </div>
+                        )}
+                    </button>
+                )}
                 <div className="flex-1 space-y-1">
                     {section && (
                         <Badge variant="outline" className="font-medium text-blue-600 bg-blue-50 border-blue-200">
