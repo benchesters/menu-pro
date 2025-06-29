@@ -31,11 +31,11 @@ export default async function RootLayout({
   const isPublicMenuPath = /^\/\d+$/.test(pathname);
   const isAuthPage = pathname === '/login' || pathname === '/signup';
   
-  // A page is considered "public" if it's an auth page or the public restaurant menu.
-  // Otherwise, it's a protected "app" page that needs the sidebar and header.
+  // A page is considered an "app page" if it is NOT a public menu or an auth page.
+  // This determines whether to show the main application layout (sidebar, header, etc.).
   const isAppPage = !isPublicMenuPath && !isAuthPage;
   
-  // Conditionally fetch data only for app pages to avoid dynamic render conflicts on public pages.
+  // Conditionally fetch data only for app pages to avoid running server logic on public pages.
   let session: IronSession<SessionData> | null = null;
   let restaurants: Awaited<ReturnType<typeof getRestaurantListAction>> = [];
   if (isAppPage) {
@@ -61,6 +61,7 @@ export default async function RootLayout({
         <UndoProvider>
           <LanguageProvider>
             {isAppPage ? (
+              // Render the full application layout for authenticated pages
               <SidebarProvider>
                 <AppSidebar />
                 <SidebarInset>
@@ -69,6 +70,7 @@ export default async function RootLayout({
                 </SidebarInset>
               </SidebarProvider>
             ) : (
+              // Render only the page content for public pages
               children
             )}
             <Toaster />

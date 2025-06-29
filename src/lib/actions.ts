@@ -1654,7 +1654,6 @@ export async function loginAction(formData: FormData) {
 export async function logoutAction() {
   const session = await getIronSession<SessionData>(cookies(), sessionOptions);
   session.destroy();
-  revalidatePath('/', 'layout');
   redirect('/login');
 }
 
