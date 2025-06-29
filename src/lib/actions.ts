@@ -2122,3 +2122,4 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
     
     redirect('/login?status=signup_success');
 }
+
