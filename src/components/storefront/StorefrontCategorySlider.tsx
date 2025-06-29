@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useRef, useEffect } from 'react';
@@ -53,10 +52,7 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
         {categorizedFoods.map(([category, foods]) => {
             const isActive = activeSection === category;
             return (
-                <div 
-                    key={category} 
-                    className="relative flex-shrink-0"
-                >
+                <div key={category} className="relative group flex-shrink-0">
                     <Button
                         ref={(el) => {
                             if (el) categoryRefs.current.set(category, el);
@@ -65,15 +61,19 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                         variant="ghost"
                         onClick={(e) => scrollToSection(e, category)}
                         className={cn(
-                            "rounded-full text-base whitespace-nowrap px-4 pt-2 pb-3 h-auto text-muted-foreground hover:bg-muted",
+                            "relative rounded-full text-base whitespace-nowrap px-4 pt-2 pb-3 h-auto text-muted-foreground hover:text-foreground",
                             isActive && "text-foreground font-semibold"
                         )}
                     >
                         {category} ({foods.length})
                     </Button>
-                    {isActive && (
-                        <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-8 h-[3px] bg-foreground rounded-full" />
-                    )}
+                    {/* Underline element */}
+                    <div
+                        className={cn(
+                        "absolute bottom-1 left-1/2 -translate-x-1/2 h-[3px] bg-foreground rounded-full transition-all duration-200 ease-in-out",
+                        isActive ? "w-full" : "w-0 group-hover:w-8"
+                        )}
+                    />
                 </div>
             );
         })}
