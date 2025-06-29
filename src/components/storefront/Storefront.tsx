@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -10,7 +11,7 @@ import { StorefrontItemModal } from './StorefrontItemModal';
 import { StorefrontViewCartButton } from './StorefrontViewCartButton';
 import { categorizeFoods, foodHasOptions, hasMissingMandatoryOptions } from '@/lib/storefront-utils';
 import { Input } from '@/components/ui/input';
-import { Search, X } from 'lucide-react';
+import { Search, X, Phone, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
@@ -202,13 +203,31 @@ export function Storefront({ restaurant }: StorefrontProps) {
     return quantities;
   }, [cartItems]);
 
+  const totalCartItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+
 
   return (
     <>
+      <StorefrontHeader restaurant={restaurant} cartItemCount={totalCartItems} />
       <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 font-body">
-        <StorefrontHeader restaurant={restaurant} />
+        <header className="mb-6">
+            <h1 className="text-4xl font-bold font-headline mb-2">{restaurant.restaurant_name}</h1>
+            {restaurant.cuisine && <p className="text-lg text-muted-foreground">{restaurant.cuisine}</p>}
+            <div className="flex items-center space-x-4 text-muted-foreground mt-4">
+                <div className="flex items-center gap-2">
+                    <Clock className="h-5 w-5 text-primary" />
+                    <span>Delivery: {restaurant.schedules?.[0] ? `${restaurant.schedules[0].opening_time} - ${restaurant.schedules[0].closing_time}` : 'Not available'}</span>
+                </div>
+                 {restaurant.phone_number && (
+                    <div className="flex items-center gap-2">
+                        <Phone className="h-5 w-5 text-primary" />
+                        <span>{restaurant.phone_number}</span>
+                    </div>
+                )}
+            </div>
+        </header>
 
-        <div className="sticky top-0 bg-background/95 backdrop-blur-sm z-20 py-4 border-b">
+        <div className="sticky top-[60px] bg-background/95 backdrop-blur-sm z-20 py-4 border-b">
           <div className="max-w-7xl mx-auto flex items-center gap-4">
              <div className="relative flex-shrink-0 w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />

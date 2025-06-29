@@ -21,9 +21,9 @@ export default {
         'wide': '1300px',
       },
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
-        price: ['Inter', 'sans-serif'],
+        body: ['Open Sans', 'sans-serif'],
+        headline: ['Open Sans', 'sans-serif'],
+        price: ['Open Sans', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {
@@ -100,10 +100,21 @@ export default {
             height: '0',
           },
         },
+        'slide-up': {
+          from: {
+            transform: 'translateY(10px)',
+            opacity: '0',
+          },
+          to: {
+            transform: 'translateY(0)',
+            opacity: '1',
+          },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
+        'slide-up': 'slide-up 0.3s ease forwards',
       },
     },
   },

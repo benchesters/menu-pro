@@ -54,13 +54,13 @@ export default async function RootLayout({
        <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Open+Sans&display=swap" rel="stylesheet" />
       </head>
       <body 
         className={cn(
             "font-body antialiased", 
             isAppPage ? "bg-muted/40" : "bg-background",
-            isPublicMenuPath && "bg-gray-50"
+            isPublicMenuPath && "bg-gray-100"
         )} 
         suppressHydrationWarning
       >
