@@ -48,7 +48,7 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, quantity 
         <Button 
           size="icon" 
           className={cn(
-            "absolute bottom-4 right-4 h-10 w-10 rounded-full shadow-lg",
+            "absolute bottom-2 right-2 h-9 w-9 rounded-full shadow-lg",
             quantity > 0 
               ? "bg-primary text-primary-foreground hover:bg-primary/90" 
               : "bg-card text-card-foreground border border-input hover:bg-muted"
