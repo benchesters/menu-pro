@@ -156,13 +156,14 @@
 
   /* Custom public menu styles */
   .product-tile {
-    @apply flex justify-between items-center bg-card rounded-lg cursor-pointer transition-shadow duration-200 ease-in-out hover:shadow-lg p-2;
+    @apply flex justify-between items-center bg-card rounded-lg cursor-pointer transition-shadow duration-200 ease-in-out hover:shadow-lg;
+    padding: 0.7rem;
     border-radius: 0.5rem;
     border: 1px solid #dcdcdc;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
   }
   .product-info {
-    @apply flex-1;
+    @apply flex-1 pr-2;
   }
   .product-info h2 {
     @apply text-lg font-bold text-card-foreground;
