@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -42,35 +42,64 @@ export function StorefrontItemModal({
 }: StorefrontItemModalProps) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const groupRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
+
+  const relevantToppingGroups = useMemo(() => {
+    if (!selectedVariation) return [];
+    return selectedVariation.topping_ids
+      .map(id => toppingGroups.find(g => g.id === id))
+      .filter((g): g is ToppingGroup => !!g);
+  }, [selectedVariation, toppingGroups]);
+
+  useEffect(() => {
+    groupRefs.current = groupRefs.current.slice(0, relevantToppingGroups.length);
+  }, [relevantToppingGroups]);
 
   const handleScroll = () => {
     if (scrollRef.current) {
       const { scrollTop } = scrollRef.current;
-      // Show sticky header after scrolling past the main title area.
       setIsScrolled(scrollTop > 50); 
     }
   };
 
-  const handleSelection = (groupId: number, optionName: string, maxChoices: number) => {
+  const handleSelection = (groupId: number, optionName: string, maxChoices: number, currentIndex: number) => {
     setSelections(prev => {
-        const currentGroupSelections = prev[groupId] || [];
+        const newSelections = { ...prev };
+        let currentGroupSelections = newSelections[groupId] ? [...newSelections[groupId]] : [];
         const isSelected = currentGroupSelections.includes(optionName);
         
         if (maxChoices === 1) {
-            return { ...prev, [groupId]: [optionName] };
+            newSelections[groupId] = [optionName];
+        } else {
+            if (isSelected) {
+                currentGroupSelections = currentGroupSelections.filter(name => name !== optionName);
+            } else if (currentGroupSelections.length < (maxChoices || 99)) {
+                currentGroupSelections.push(optionName);
+            }
+            newSelections[groupId] = currentGroupSelections;
         }
 
-        if (isSelected) {
-            return { ...prev, [groupId]: currentGroupSelections.filter(name => name !== optionName) };
+        const currentGroup = relevantToppingGroups[currentIndex];
+        const wasSatisfied = (prev[groupId] || []).length >= currentGroup.quantity_minimum;
+        const isNowSatisfied = (newSelections[groupId] || []).length >= currentGroup.quantity_minimum;
+        
+        if (!wasSatisfied && isNowSatisfied) {
+            for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
+                const nextGroup = relevantToppingGroups[i];
+                if (nextGroup.quantity_minimum > 0) {
+                    const isNextSatisfied = (newSelections[nextGroup.id] || []).length >= nextGroup.quantity_minimum;
+                    if (!isNextSatisfied) {
+                        setTimeout(() => {
+                            groupRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }, 100);
+                        break;
+                    }
+                }
+            }
         }
         
-        // Use a high number for unlimited choices (when maxChoices is 0 or undefined)
-        if (currentGroupSelections.length < (maxChoices || 99)) {
-            return { ...prev, [groupId]: [...currentGroupSelections, optionName] };
-        }
-        
-        return prev;
+        return newSelections;
     });
   };
 
@@ -132,7 +161,7 @@ export function StorefrontItemModal({
 
             <div className="px-6 pb-6 space-y-4">
                 {item.variations.length > 1 && (
-                    <div className="p-4 rounded-lg border bg-card">
+                     <div className="p-4 rounded-lg border bg-card">
                         <div className="flex justify-between items-center mb-1">
                             <h3 className="font-semibold text-lg">Variation</h3>
                             <Badge variant="default">Required</Badge>
@@ -142,8 +171,11 @@ export function StorefrontItemModal({
                             const variation = item.variations.find(v => v.id.toString() === val);
                             if (variation) setSelectedVariation(variation);
                         }} className="space-y-2">
-                             {item.variations.map(variation => (
-                                <Label key={variation.id} className="flex items-center justify-between p-3 border rounded-md cursor-pointer hover:bg-muted bg-background [&:has([data-state=checked])]:bg-muted/80">
+                             {item.variations.map((variation, vIndex) => (
+                                <Label key={variation.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
+                                    selectedVariation?.id === variation.id ? 'bg-primary/20' : 'hover:bg-primary/5',
+                                     vIndex < item.variations.length -1 && "border-b border-dashed border-primary/20"
+                                )}>
                                     <div className="flex items-center gap-3">
                                         <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
                                         <span>{variation.name}</span>
@@ -155,18 +187,23 @@ export function StorefrontItemModal({
                     </div>
                 )}
                 
-                {selectedVariation?.topping_ids?.map(groupId => {
-                    const group = toppingGroups.find(g => g.id === groupId);
-                    if (!group) return null;
-
+                {relevantToppingGroups.map((group, index) => {
                     const isRequired = group.quantity_minimum > 0;
                     const isRadio = group.quantity_maximum === 1;
                     const subtitle = isRadio
-                        ? `Select ${group.quantity_minimum}`
+                        ? 'Select 1'
                         : `Select up to ${group.quantity_maximum || 'any'}`;
+                    const groupSelections = selections[group.id] || [];
+                    const isSatisfied = groupSelections.length >= group.quantity_minimum;
 
                     return (
-                        <div key={group.id} className={cn("p-4 rounded-lg border", isRequired ? 'bg-accent' : 'bg-card')}>
+                        <div 
+                            key={group.id} 
+                            ref={el => groupRefs.current[index] = el}
+                            className={cn("p-4 rounded-lg border transition-colors duration-300", 
+                                isRequired ? (isSatisfied ? 'bg-muted/50' : 'bg-accent') : 'bg-card'
+                            )}
+                        >
                             <div className="flex justify-between items-center mb-1">
                                 <h3 className="font-semibold text-lg">{group.name}</h3>
                                 {isRequired && <Badge variant="default">Required</Badge>}
@@ -175,12 +212,15 @@ export function StorefrontItemModal({
 
                             {isRadio ? (
                                 <RadioGroup
-                                    value={(selections[group.id] || [])[0]}
-                                    onValueChange={(val) => handleSelection(group.id, val, 1)}
-                                    className="space-y-2"
+                                    value={groupSelections[0]}
+                                    onValueChange={(val) => handleSelection(group.id, val, 1, index)}
+                                    className="space-y-0"
                                 >
-                                    {group.options.map(option => (
-                                        <Label key={option.id} className="flex items-center justify-between p-3 border rounded-md cursor-pointer hover:bg-muted bg-background [&:has([data-state=checked])]:bg-muted/80">
+                                    {group.options.map((option, optIndex) => (
+                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors", 
+                                            groupSelections[0] === option.name ? 'bg-black/10' : 'hover:bg-black/5',
+                                            optIndex < group.options.length - 1 && "border-b border-dashed border-primary/20"
+                                        )}>
                                             <div className="flex items-center gap-3">
                                                 <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
                                                 <span>{option.name}</span>
@@ -190,14 +230,17 @@ export function StorefrontItemModal({
                                     ))}
                                 </RadioGroup>
                             ) : (
-                                <div className="space-y-2">
-                                    {group.options.map(option => (
-                                        <Label key={option.id} className="flex items-center justify-between p-3 border rounded-md cursor-pointer hover:bg-muted/50 bg-background [&:has([data-state=checked])]:bg-muted/80">
+                                <div className="space-y-0">
+                                    {group.options.map((option, optIndex) => (
+                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors", 
+                                            groupSelections.includes(option.name) ? 'bg-black/10' : 'hover:bg-black/5',
+                                            optIndex < group.options.length - 1 && "border-b border-dashed border-primary/20"
+                                        )}>
                                             <div className="flex items-center gap-3">
                                                 <Checkbox
                                                     id={`opt-${option.id}`}
-                                                    checked={(selections[group.id] || []).includes(option.name)}
-                                                    onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum)}
+                                                    checked={groupSelections.includes(option.name)}
+                                                    onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, index)}
                                                 />
                                                 <span>{option.name}</span>
                                             </div>
