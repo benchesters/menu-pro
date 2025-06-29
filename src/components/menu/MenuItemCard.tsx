@@ -40,9 +40,10 @@ interface MenuItemCardProps {
   isSelected: boolean;
   onSelectionChange: (itemId: string, options: { shiftKey: boolean }) => void;
   showSectionTag?: boolean;
+  showChoiceGroupTags?: boolean;
 }
 
-export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange, showSectionTag = false }: MenuItemCardProps) {
+export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange, showSectionTag = false, showChoiceGroupTags = true }: MenuItemCardProps) {
     const router = useRouter();
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -273,7 +274,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                             textClassName="text-sm text-muted-foreground line-clamp-2"
                         />
                     )}
-                    {assignedGroups.length > 0 && (
+                    {showChoiceGroupTags && assignedGroups.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 pt-2">
                             {assignedGroups.map(group => (
                                 <Badge key={group.id} variant="outline" className="bg-green-100 border-green-200 text-green-800 font-normal">

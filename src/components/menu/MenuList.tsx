@@ -31,9 +31,10 @@ interface MenuListProps {
   selectedItemIds: string[];
   onSelectionChange: (itemId: string, options: { shiftKey: boolean }) => void;
   showSectionTag?: boolean;
+  showChoiceGroupTags?: boolean;
 }
 
-export const MenuList = memo(({ items, restaurantId, sections, language, allChoiceGroups, selectedItemIds, onSelectionChange, showSectionTag = false }: MenuListProps) => {
+export const MenuList = memo(({ items, restaurantId, sections, language, allChoiceGroups, selectedItemIds, onSelectionChange, showSectionTag = false, showChoiceGroupTags = true }: MenuListProps) => {
   const [activeItems, setActiveItems] = useState(items);
   const [, startTransition] = useTransition();
   const { toast } = useToast();
@@ -112,6 +113,7 @@ export const MenuList = memo(({ items, restaurantId, sections, language, allChoi
               isSelected={selectedItemIds.includes(item.id)}
               onSelectionChange={onSelectionChange}
               showSectionTag={showSectionTag}
+              showChoiceGroupTags={showChoiceGroupTags}
             />
           ))}
         </div>

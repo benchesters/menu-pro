@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useTransition, memo, useEffect } from 'react';
@@ -6,7 +7,7 @@ import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Search, X, Loader2, Trash2 } from 'lucide-react';
+import { Search, X, Loader2, Trash2, Eye, EyeOff } from 'lucide-react';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
@@ -33,6 +34,7 @@ import { BulkPriceEditorDialog } from './BulkPriceEditorDialog';
 import { BulkItemEditorDialog } from './BulkItemEditorDialog';
 import { BulkMoveDialog } from './BulkMoveDialog';
 import { useTranslations } from '@/hooks/use-translations';
+import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 const VIEW_ALL_ID = '__view_all__';
 
@@ -58,6 +60,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
     const [lastSelectedItemId, setLastSelectedItemId] = useState<string | null>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+    const [showChoiceGroupTags, setShowChoiceGroupTags] = useState(true);
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
 
@@ -262,6 +265,18 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                     disabled={itemIdsToDisplay.length === 0}
                                 />
                                 <Label htmlFor="select-all-items" className="text-sm font-medium">{t('SELECT_ALL')}</Label>
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => setShowChoiceGroupTags(prev => !prev)}>
+                                                {showChoiceGroupTags ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>{showChoiceGroupTags ? t('HIDE_CHOICE_GROUP_TAGS') : t('SHOW_CHOICE_GROUP_TAGS')}</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
                             </div>
                             <div className="text-center">
                                 {isSearching ? (
@@ -297,6 +312,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         selectedItemIds={selectedItemIds}
                         onSelectionChange={handleSelectionChange}
                         showSectionTag={showSectionTag}
+                        showChoiceGroupTags={showChoiceGroupTags}
                     />
                 </div>
                 </main>
