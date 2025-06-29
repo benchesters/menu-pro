@@ -19,6 +19,7 @@ import { Plus, Minus, X } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { getLowestPrice } from '@/lib/storefront-utils';
+import { Card } from '../ui/card';
 
 interface StorefrontItemModalProps {
   item: MenuItem;
@@ -44,6 +45,7 @@ export function StorefrontItemModal({
   const scrollRef = useRef<HTMLDivElement>(null);
   const groupRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [scrolledFromGroups, setScrolledFromGroups] = useState<Set<number>>(new Set());
 
   const relevantToppingGroups = useMemo(() => {
     if (!selectedVariation) return [];
@@ -53,8 +55,14 @@ export function StorefrontItemModal({
   }, [selectedVariation, toppingGroups]);
 
   useEffect(() => {
-    groupRefs.current = groupRefs.current.slice(0, relevantToppingGroups.length);
+      groupRefs.current = groupRefs.current.slice(0, relevantToppingGroups.length);
   }, [relevantToppingGroups]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setScrolledFromGroups(new Set());
+    }
+  }, [isOpen]);
 
   const handleScroll = () => {
     if (scrollRef.current) {
@@ -83,14 +91,9 @@ export function StorefrontItemModal({
         const currentGroup = relevantToppingGroups[currentIndex];
         const updatedSelectionsCount = newSelections[groupId]?.length || 0;
         
-        let shouldScroll = false;
-        if (currentGroup.quantity_maximum === 1) { // Radio group, always scroll on change
-             shouldScroll = true;
-        } else if (currentGroup.quantity_maximum > 1 && updatedSelectionsCount === currentGroup.quantity_maximum) { // Checkbox group is full
-             shouldScroll = true;
-        }
-        
-        if (shouldScroll) {
+        const justSatisfied = updatedSelectionsCount === currentGroup.quantity_minimum;
+
+        if (justSatisfied && !scrolledFromGroups.has(groupId)) {
             for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
                 const nextGroup = relevantToppingGroups[i];
                 if (nextGroup.quantity_minimum > 0) {
@@ -103,6 +106,7 @@ export function StorefrontItemModal({
                     }
                 }
             }
+             setScrolledFromGroups(prevScrolled => new Set(prevScrolled).add(groupId));
         }
         
         return newSelections;
@@ -135,10 +139,10 @@ export function StorefrontItemModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl p-0 gap-0 flex flex-col h-[85vh] sm:h-[90vh]">
+      <DialogContent className="max-w-2xl p-0 gap-0 flex flex-col h-[85vh] sm:h-[90vh] bg-muted">
         <div 
             className={cn(
-                "flex items-center justify-center relative border-b transition-opacity duration-200",
+                "flex items-center justify-center relative border-b transition-opacity duration-200 bg-background",
                 isScrolled ? 'opacity-100' : 'opacity-0 pointer-events-none h-0'
             )}
         >
@@ -160,88 +164,93 @@ export function StorefrontItemModal({
                 </DialogClose>
             </div>
             
-            <div className="p-6">
+            <div className="p-4 sm:p-6 bg-background">
                 <h1 className="text-2xl font-bold">{item.name}</h1>
-                <p className="mt-2 text-sm text-muted-foreground">{item.description}</p>
+                <p className="mt-1 text-muted-foreground">{item.description}</p>
             </div>
 
-            <div className="px-6 pb-6 space-y-4">
+            <div className="p-4 sm:p-6 space-y-4">
                 {item.variations.length > 1 && (
-                     <div className="p-4 rounded-lg border bg-card">
-                        <div className="flex justify-between items-start mb-2">
-                            <div>
-                                <h3 className="font-semibold text-lg leading-tight">Size</h3>
-                                <div className="text-sm text-muted-foreground">Select 1</div>
+                     <Card className="p-4">
+                        <div className="flex justify-between items-center mb-2">
+                            <div className="space-y-1">
+                                <h3 className="font-bold text-lg leading-tight">Size</h3>
+                                <p className="text-sm text-muted-foreground">Select 1</p>
                             </div>
-                            <Badge variant="default">Required</Badge>
+                            <Badge variant="outline">Required</Badge>
                         </div>
                         <RadioGroup value={selectedVariation?.id.toString()} onValueChange={(val) => {
                             const variation = item.variations.find(v => v.id.toString() === val);
                             if (variation) setSelectedVariation(variation);
-                        }} className="space-y-0">
-                             {item.variations.map((variation, vIndex) => (
-                                <Label key={variation.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
-                                     vIndex < item.variations.length -1 && "border-b border-dotted border-primary/20"
+                        }} className="space-y-1">
+                             {item.variations.map((variation) => (
+                                <Label key={variation.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors border-2",
+                                     selectedVariation?.id === variation.id ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted/80"
                                 )}>
                                     <div className="flex items-center gap-3">
                                         <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
-                                        <span className="text-lg">{variation.name}</span>
+                                        <span className="text-base font-medium">{variation.name}</span>
                                     </div>
-                                    <span className="font-semibold font-price text-lg">฿{variation.price.toFixed(2)}</span>
+                                    <span className="font-semibold font-price text-base">฿{variation.price.toFixed(2)}</span>
                                 </Label>
                              ))}
                         </RadioGroup>
-                    </div>
+                    </Card>
                 )}
                 
                 {relevantToppingGroups.map((group, index) => {
                     const isRequired = group.quantity_minimum > 0;
                     const isRadio = group.quantity_maximum === 1;
-                    const subtitle = isRadio
-                        ? 'Select 1'
-                        : `Select up to ${group.quantity_maximum || 'any'}`;
                     const groupSelections = selections[group.id] || [];
                     const isSatisfied = groupSelections.length >= group.quantity_minimum;
 
+                    const subtitle = isRadio
+                        ? 'Select 1'
+                        : `Select up to ${group.quantity_maximum || 'any'}`;
+
                     return (
-                        <div 
+                        <Card 
                             key={group.id} 
                             ref={el => groupRefs.current[index] = el}
-                            className={cn("p-4 rounded-lg transition-colors duration-300", 
-                                isRequired ? (isSatisfied ? 'bg-muted/50' : 'bg-accent') : 'bg-card border'
+                            className={cn("p-4 transition-colors duration-300", 
+                                isRequired && !isSatisfied ? 'border-primary' : 'border-card'
                             )}
                         >
-                            <div className="flex justify-between items-start mb-2">
-                                <div>
-                                    <h3 className="font-semibold text-lg leading-tight">{group.name}</h3>
-                                    <div className="text-sm text-muted-foreground">{subtitle}</div>
+                            <div className="flex justify-between items-center mb-2">
+                                <div className="space-y-1">
+                                    <h3 className="font-bold text-lg leading-tight">{group.name}</h3>
+                                    <p className="text-sm text-muted-foreground">{subtitle}</p>
                                 </div>
-                                {isRequired && <Badge variant="default">Required</Badge>}
+                                {isSatisfied ? (
+                                    <Badge variant="outline">Completed</Badge>
+                                ) : (
+                                    isRequired && <Badge variant="default">Required</Badge>
+                                )}
                             </div>
 
                             {isRadio ? (
                                 <RadioGroup
                                     value={groupSelections[0]}
                                     onValueChange={(val) => handleSelection(group.id, val, 1, index)}
-                                    className="space-y-0"
+                                    className="space-y-1"
                                 >
-                                    {group.options.map((option, optIndex) => (
-                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
-                                            optIndex < group.options.length - 1 && "border-b border-dotted border-primary/20"
+                                    {group.options.map((option) => (
+                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors border-2",
+                                            groupSelections[0] === option.name ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted/80"
                                         )}>
                                             <div className="flex items-center gap-3">
                                                 <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
-                                                <span className="text-lg">{option.name}</span>
+                                                <span className="text-base font-medium">{option.name}</span>
                                             </div>
-                                            <span className="text-lg font-semibold font-price">{optionPriceDisplay(option.price)}</span>
+                                            <span className="text-base font-semibold font-price">{optionPriceDisplay(option.price)}</span>
                                         </Label>
                                     ))}
                                 </RadioGroup>
                             ) : (
-                                <div className="space-y-0">
-                                    {group.options.map((option, optIndex) => (
-                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors",
-                                            optIndex < group.options.length - 1 && "border-b border-dotted border-primary/20"
+                                <div className="space-y-1">
+                                    {group.options.map((option) => (
+                                        <Label key={option.id} className={cn("flex items-center justify-between p-3 cursor-pointer rounded-md transition-colors border-2",
+                                            groupSelections.includes(option.name) ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted/80"
                                         )}>
                                             <div className="flex items-center gap-3">
                                                 <Checkbox
@@ -249,20 +258,20 @@ export function StorefrontItemModal({
                                                     checked={groupSelections.includes(option.name)}
                                                     onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, index)}
                                                 />
-                                                <span className="text-lg">{option.name}</span>
+                                                <span className="text-base font-medium">{option.name}</span>
                                             </div>
-                                            <span className="text-lg font-semibold font-price">{optionPriceDisplay(option.price)}</span>
+                                            <span className="text-base font-semibold font-price">{optionPriceDisplay(option.price)}</span>
                                         </Label>
                                     ))}
                                 </div>
                             )}
-                        </div>
+                        </Card>
                     );
                 })}
-                 <div className="space-y-2 pt-2">
+                 <Card className="p-4 space-y-2">
                     <Label htmlFor="special-instructions" className="font-semibold text-lg">Special Instructions</Label>
                     <Textarea id="special-instructions" placeholder="e.g. No peanuts, extra spicy..."/>
-                </div>
+                </Card>
             </div>
         </div>
         
