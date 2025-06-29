@@ -1633,6 +1633,14 @@ export async function loginAction(formData: FormData) {
   }
 
   if (user && (await bcrypt.compare(password, user.password))) {
+    
+    if (user.role === 'client') {
+        const restaurant = await db.collection('restaurants').findOne({ id: user.restaurantId });
+        if (!restaurant?.clientDetails?.isApproved) {
+            return redirect('/login?status=pending_approval');
+        }
+    }
+    
     const session = await getIronSession<SessionData>(cookies(), sessionOptions);
     session.isLoggedIn = true;
     session.username = user.name;
@@ -1769,7 +1777,7 @@ export async function deonboardClientsAction(restaurantIds: number[]) {
         
         const clientsToDeonboard = await restaurantsCollection.find(
             { id: { $in: restaurantIds } },
-            { projection: { id: 1, _id: 0 } }
+            { projection: { id: 1, _id: 0, clientDetails: 1 } }
         ).toArray();
 
         const result = await restaurantsCollection.updateMany(
@@ -1782,17 +1790,18 @@ export async function deonboardClientsAction(restaurantIds: number[]) {
         }
 
         revalidatePath('/admin');
-        const deonboardedClients = clientsToDeonboard.map(c => c.id);
+        
+        const deonboardedClients = clientsToDeonboard.map(c => c.clientDetails);
 
-        return { success: true, count: result.modifiedCount, deonboardedClients: deonboardedClients };
+        return { success: true, count: result.modifiedCount, deonboardedClients };
     } catch (e) {
         console.error(e);
         return { error: 'Failed to de-onboard clients.' };
     }
 }
 
-export async function bulkRestoreClientsAction(clientIds: number[]) {
-     if (!clientIds || clientIds.length === 0) {
+export async function bulkRestoreClientsAction(clientDetailsList: any[]) {
+     if (!clientDetailsList || clientDetailsList.length === 0) {
         return { error: 'No clients to restore.' };
     }
     try {
@@ -1800,13 +1809,19 @@ export async function bulkRestoreClientsAction(clientIds: number[]) {
         const db = mongo.db('Deegwa');
         const restaurantsCollection = db.collection('restaurants');
 
-        const result = await restaurantsCollection.updateMany(
-            { id: { $in: clientIds } },
-            { $unset: { "clientDetails.deletedAt": "" } }
-        );
+        const bulkOps = clientDetailsList.map(clientDetails => ({
+            updateOne: {
+                filter: { "clientDetails.contactEmail": clientDetails.contactEmail },
+                update: { $set: { clientDetails: clientDetails } }
+            }
+        }));
+
+        if (bulkOps.length > 0) {
+            const result = await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
+        }
         
         revalidatePath('/admin');
-        return { success: true, count: result.modifiedCount };
+        return { success: true, count: clientDetailsList.length };
     } catch (e) {
         console.error(e);
         return { error: 'Failed to restore clients.' };
@@ -1848,13 +1863,13 @@ export async function importClientsAction(
         if (wipeData) {
             const result = await restaurantsCollection.updateMany(
                 { clientDetails: { $exists: true } },
-                { $unset: { clientDetails: "" } }
+                { $set: { "clientDetails.deletedAt": new Date().toISOString() } }
             );
             wipedCount = result.modifiedCount;
         }
 
         const existingClientIds = new Set(
-            (await restaurantsCollection.find({ clientDetails: { $exists: true } }, { projection: { id: 1 } }).toArray()).map(r => r.id)
+            (await restaurantsCollection.find({ clientDetails: { $exists: true, $ne: null }, "clientDetails.deletedAt": { $exists: false } }, { projection: { id: 1 } }).toArray()).map(r => r.id)
         );
 
         const clientsToCreate: any[] = [];

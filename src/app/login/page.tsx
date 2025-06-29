@@ -3,10 +3,11 @@ import { loginAction } from '@/lib/actions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ClipboardList, PartyPopper } from 'lucide-react';
+import { ClipboardList, PartyPopper, Hourglass } from 'lucide-react';
 import { LoginButton } from '@/components/auth/LoginButton';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,17 +20,23 @@ export default async function LoginPage({
   const redirectTo = (params?.redirect_to as string) ?? '/admin';
   const status = (params?.status as string) ?? '';
 
-  if (status === 'signup_success') {
+  if (status === 'signup_success' || status === 'pending_approval') {
+    const isPending = status === 'pending_approval';
     return (
         <div className="flex items-center justify-center min-h-screen bg-muted/40 py-12">
             <Card className="w-full max-w-lg text-center">
                 <CardHeader>
                     <div className="flex items-center justify-center mb-4">
-                        <div className="flex items-center justify-center h-12 w-12 rounded-lg bg-green-500/20 text-green-700">
-                            <PartyPopper className="h-6 w-6" />
+                        <div className={cn(
+                            "flex items-center justify-center h-12 w-12 rounded-lg",
+                            isPending ? "bg-yellow-500/20 text-yellow-700" : "bg-green-500/20 text-green-700"
+                        )}>
+                            {isPending ? <Hourglass className="h-6 w-6" /> : <PartyPopper className="h-6 w-6" />}
                         </div>
                     </div>
-                    <CardTitle className="text-2xl">Sign-up Successful!</CardTitle>
+                    <CardTitle className="text-2xl">
+                         {isPending ? 'Account Pending Approval' : 'Sign-up Successful!'}
+                    </CardTitle>
                     <CardDescription>
                         Your account is pending review. We will notify you by email once it has been approved.
                     </CardDescription>
