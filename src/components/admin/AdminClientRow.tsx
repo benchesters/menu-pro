@@ -12,6 +12,7 @@ import { updateClientDetailsAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import _merge from 'lodash/merge';
+import { cn } from '@/lib/utils';
 
 interface AdminClientRowProps {
     client: Client;
@@ -48,12 +49,23 @@ export function AdminClientRow({ client, isSelected, onSelectionChange, onClient
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
                 // Note: Consider reverting the optimistic update here if needed.
+            } else {
+                if (field === 'isApproved') {
+                    toast({ title: 'Approval Status Updated' });
+                }
             }
         });
     };
+    
+    const isApproved = client.clientDetails.isApproved ?? true; // Default old clients to approved
 
     return (
-        <TableRow key={client.id} data-state={isSelected ? 'selected' : 'unselected'}>
+        <TableRow 
+            key={client.id} 
+            data-state={isSelected ? 'selected' : 'unselected'}
+            data-approved={isApproved}
+            className="data-[approved=false]:bg-yellow-100/50 hover:data-[approved=false]:bg-yellow-100/70"
+        >
             <TableCell>
                 <Checkbox
                     checked={isSelected}
@@ -98,6 +110,21 @@ export function AdminClientRow({ client, isSelected, onSelectionChange, onClient
                     <label htmlFor={`isLive-${client.id}`} className="cursor-pointer">
                         <Badge variant={client.clientDetails.isLive ? 'success' : 'secondary'}>
                             {client.clientDetails.isLive ? 'Live' : 'Not Live'}
+                        </Badge>
+                    </label>
+                </div>
+            </TableCell>
+            <TableCell>
+                <div className="flex items-center gap-2">
+                    <Switch
+                        checked={isApproved}
+                        onCheckedChange={(checked) => handleFieldSave('isApproved', checked)}
+                        disabled={isPending}
+                        id={`isApproved-${client.id}`}
+                    />
+                    <label htmlFor={`isApproved-${client.id}`} className="cursor-pointer">
+                        <Badge variant={isApproved ? 'success' : 'secondary'}>
+                            {isApproved ? 'Approved' : 'Pending'}
                         </Badge>
                     </label>
                 </div>

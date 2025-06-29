@@ -202,6 +202,7 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
                                 </Button>
                             </TableHead>
                             <TableHead>Status</TableHead>
+                            <TableHead>Approval</TableHead>
                             <TableHead>Subscription</TableHead>
                             <TableHead className="text-right w-10"> </TableHead>
                         </TableRow>
@@ -217,7 +218,7 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
                             />
                         )) : (
                             <TableRow>
-                                <TableCell colSpan={7} className="h-24 text-center">
+                                <TableCell colSpan={8} className="h-24 text-center">
                                     No clients found.
                                 </TableCell>
                             </TableRow>

@@ -88,6 +88,7 @@ export interface ToppingGroup {
 
 export interface ClientDetails {
     isLive: boolean;
+    isApproved?: boolean;
     contactName: string;
     contactEmail: string;
     subscription: {
@@ -95,6 +96,7 @@ export interface ClientDetails {
         frequency: 'monthly' | 'annual';
         lengthInMonths: number;
     };
+    deletedAt?: string;
 }
 
 export interface Restaurant {

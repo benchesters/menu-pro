@@ -11,6 +11,7 @@ export type Client = {
     restaurant_name: string;
     clientDetails: {
         isLive: boolean;
+        isApproved?: boolean;
         contactName: string;
         contactEmail: string;
         subscription: {

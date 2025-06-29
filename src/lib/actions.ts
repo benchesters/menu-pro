@@ -1679,10 +1679,12 @@ export async function onboardClientAction(restaurantId: number, data: Onboarding
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
+        
+        const clientDetailsPayload = { ...validatedFields.data, isApproved: true };
 
         const result = await db.collection('restaurants').updateOne(
             { id: restaurantId },
-            { $set: { clientDetails: validatedFields.data } }
+            { $set: { clientDetails: clientDetailsPayload } }
         );
 
         if (result.matchedCount === 0) {
@@ -1701,6 +1703,7 @@ const UpdateClientDetailsSchema = z.object({
     contactName: z.string(),
     contactEmail: z.string().email(),
     isLive: z.boolean(),
+    isApproved: z.boolean(),
     subscription: z.object({
         amount: z.coerce.number(),
         frequency: z.enum(['monthly', 'annual']),
@@ -1763,6 +1766,11 @@ export async function deonboardClientsAction(restaurantIds: number[]) {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const restaurantsCollection = db.collection('restaurants');
+        
+        const clientsToDeonboard = await restaurantsCollection.find(
+            { id: { $in: restaurantIds } },
+            { projection: { id: 1, _id: 0 } }
+        ).toArray();
 
         const result = await restaurantsCollection.updateMany(
             { id: { $in: restaurantIds }, "clientDetails.deletedAt": { $exists: false } },
@@ -1774,9 +1782,9 @@ export async function deonboardClientsAction(restaurantIds: number[]) {
         }
 
         revalidatePath('/admin');
-        const deonboardedClientIds = restaurantIds.slice(0, result.modifiedCount);
+        const deonboardedClients = clientsToDeonboard.map(c => c.id);
 
-        return { success: true, count: result.modifiedCount, deonboardedClients: deonboardedClientIds };
+        return { success: true, count: result.modifiedCount, deonboardedClients: deonboardedClients };
     } catch (e) {
         console.error(e);
         return { error: 'Failed to de-onboard clients.' };
@@ -1811,6 +1819,7 @@ const ClientImportSchema = z.object({
     contact_name: z.string(),
     contact_email: z.string().email(),
     is_live: z.boolean(),
+    is_approved: z.boolean().optional(),
     subscription_amount: z.number(),
     subscription_frequency: z.enum(['monthly', 'annual']),
     subscription_length_in_months: z.number().int(),
@@ -1857,6 +1866,7 @@ export async function importClientsAction(
                 contactName: clientData.contact_name,
                 contactEmail: clientData.contact_email,
                 isLive: clientData.is_live,
+                isApproved: clientData.is_approved ?? true,
                 subscription: {
                     amount: clientData.subscription_amount,
                     frequency: clientData.subscription_frequency,
@@ -2087,6 +2097,7 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
             contactName: name,
             contactEmail: email,
             isLive: false,
+            isApproved: false,
             subscription: {
                 amount: 0,
                 frequency: 'monthly' as 'monthly' | 'annual',

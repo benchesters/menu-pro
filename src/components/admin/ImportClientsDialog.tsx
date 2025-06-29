@@ -32,6 +32,7 @@ interface ClientImportData {
     contact_name: string;
     contact_email: string;
     is_live: boolean;
+    is_approved?: boolean;
     subscription_amount: number;
     subscription_frequency: 'monthly' | 'annual';
     subscription_length_in_months: number;
@@ -107,6 +108,7 @@ export function ImportClientsDialog() {
             contact_name: String(row.contact_name),
             contact_email: String(row.contact_email),
             is_live: String(row.is_live).toLowerCase() === 'true',
+            is_approved: row.is_approved !== undefined ? String(row.is_approved).toLowerCase() === 'true' : undefined,
             subscription_amount: Number(row.subscription_amount),
             subscription_frequency: (['monthly', 'annual'].includes(row.subscription_frequency) ? row.subscription_frequency : 'monthly') as 'monthly' | 'annual',
             subscription_length_in_months: Number(row.subscription_length_in_months),
