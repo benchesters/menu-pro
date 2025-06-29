@@ -889,8 +889,8 @@ export async function getRestaurantHeaderDataAction(id: number) {
 
 
 const ScheduleSchema = z.object({
-  opening_time: z.string().regex(/^\d{2}:\d{2}$/, "Invalid time format, use HH:MM"),
-  closing_time: z.string().regex(/^\d{2}:\d{2}$/, "Invalid time format, use HH:MM"),
+  opening_time: z.string().regex(/^\d{2}:\d{2}$/, "Use HH:MM format."),
+  closing_time: z.string().regex(/^\d{2}:\d{2}$/, "Use HH:MM format."),
 });
 
 const OpeningTimesFormSchema = z.object({
@@ -2058,7 +2058,7 @@ const SignUpSchema = z.object({
   message: "Restaurant information is required.",
 });
 
-export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSchema>): Promise<{ error?: string } | void> {
+export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSchema>): Promise<{ error?: string; success?: boolean }> {
     try {
         const validatedFields = SignUpSchema.safeParse(data);
         if (!validatedFields.success) {
@@ -2120,6 +2120,7 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
         return { error: 'An unexpected error occurred. Please try again later.' };
     }
     
-    redirect('/login?status=signup_success');
+    return { success: true };
 }
+
 

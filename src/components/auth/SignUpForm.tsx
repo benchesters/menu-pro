@@ -91,6 +91,7 @@ export function SignUpForm() {
     const [step, setStep] = useState<'details' | 'restaurant' | 'add_restaurant'>('details');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
+    const router = useRouter();
     
     // Form for user details
     const signUpForm = useForm<SignUpDetailsValues>({
@@ -145,12 +146,15 @@ export function SignUpForm() {
         const userDetails = signUpForm.getValues();
         const result = await signUpAndOnboardClientAction({ ...userDetails, ...restaurantData });
         
-        // This code will only run if an error object was returned.
-        // On success, the server action will redirect and this code will not be reached.
         if (result?.error) {
             toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
+            setIsSubmitting(false);
+        } else if (result?.success) {
+            router.push('/login?status=signup_success');
+        } else {
+            toast({ variant: 'destructive', title: 'Sign-up Failed', description: 'An unknown error occurred.' });
+            setIsSubmitting(false);
         }
-        setIsSubmitting(false);
     }
 
     const handleRestaurantSelect = (restaurant: RestaurantSearchResult) => {
