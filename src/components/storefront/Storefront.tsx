@@ -13,6 +13,7 @@ import { Search, X, Phone, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { TopBar } from './TopBar';
+import { cn } from '@/lib/utils';
 
 interface StorefrontProps {
   restaurant: Restaurant;
@@ -210,48 +211,49 @@ export function Storefront({ restaurant }: StorefrontProps) {
       <TopBar restaurant={restaurant} cartItemCount={totalCartItems} />
       
       <div className="font-body">
-        <header className="max-w-screen-xl mx-auto mb-6 pt-4 sm:pt-6 lg:pt-8 px-4 sm:px-6 lg:px-8">
-            <h1 className="text-4xl font-bold font-headline mb-2">{restaurant.restaurant_name}</h1>
-            {restaurant.cuisine && <p className="text-lg text-muted-foreground">{restaurant.cuisine}</p>}
-            <div className="flex items-center space-x-4 text-muted-foreground mt-4">
-                <div className="flex items-center gap-2">
-                    <Clock className="h-5 w-5 text-primary" />
-                    <span>Delivery: {restaurant.schedules?.[0] ? `${restaurant.schedules[0].opening_time} - ${restaurant.schedules[0].closing_time}` : 'Not available'}</span>
-                </div>
-                  {restaurant.phone_number && (
+        <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20">
+            <header className="max-w-screen-xl mx-auto mb-6 pt-4 sm:pt-6 lg:pt-8 px-4 sm:px-6 lg:px-8">
+                <h1 className="text-4xl font-bold font-headline mb-2">{restaurant.restaurant_name}</h1>
+                {restaurant.cuisine && <p className="text-lg text-muted-foreground">{restaurant.cuisine}</p>}
+                <div className="flex items-center space-x-4 text-muted-foreground mt-4">
                     <div className="flex items-center gap-2">
-                        <Phone className="h-5 w-5 text-primary" />
-                        <span>{restaurant.phone_number}</span>
+                        <Clock className="h-5 w-5 text-primary" />
+                        <span>Delivery: {restaurant.schedules?.[0] ? `${restaurant.schedules[0].opening_time} - ${restaurant.schedules[0].closing_time}` : 'Not available'}</span>
                     </div>
-                )}
-            </div>
-        </header>
-
-        <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20 mb-8 border-b">
-            <div className="max-w-screen-xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8 py-4">
-                <div className="relative flex-shrink-0 w-64">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input
-                        type="text"
-                        placeholder="Search in menu..."
-                        className="w-full pl-10 rounded-full h-12 text-base"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                    {searchQuery && (
-                        <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => setSearchQuery('')}>
-                            <X className="h-5 w-5" />
-                        </Button>
+                    {restaurant.phone_number && (
+                        <div className="flex items-center gap-2">
+                            <Phone className="h-5 w-5 text-primary" />
+                            <span>{restaurant.phone_number}</span>
+                        </div>
                     )}
                 </div>
-                <StorefrontCategorySlider
-                    categorizedFoods={categorizedFoods}
-                    activeSection={activeSection}
-                />
+            </header>
+            <div className="border-b">
+                <div className="max-w-screen-xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8 py-4">
+                    <div className="relative flex-shrink-0 w-64">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                        <Input
+                            type="text"
+                            placeholder="Search in menu..."
+                            className="w-full pl-10 rounded-full h-12 text-base"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                        {searchQuery && (
+                            <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => setSearchQuery('')}>
+                                <X className="h-5 w-5" />
+                            </Button>
+                        )}
+                    </div>
+                    <StorefrontCategorySlider
+                        categorizedFoods={categorizedFoods}
+                        activeSection={activeSection}
+                    />
+                </div>
             </div>
         </div>
 
-        <div className="max-w-screen-xl mx-auto flex flex-col lg:flex-row gap-8">
+        <div className="max-w-screen-xl mx-auto flex flex-col lg:flex-row gap-8 px-4 sm:px-6 lg:px-8 mt-8">
             <main className="flex-1">
                 {searchQuery ? (
                     <div className="space-y-8">
@@ -277,7 +279,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     </div>
                 )}
             </main>
-            <aside className="w-full lg:w-96 lg:sticky lg:top-[140px] self-start">
+            <aside className="w-full lg:w-96 lg:sticky lg:top-[calc(57px+165px)] self-start">
                 <Card className="shadow-lg">
                     <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
                 </Card>
@@ -291,7 +293,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             onClose={handleCloseModal}
             addToCart={addItemToCartFromModal}
             quantity={modalQuantity}
-            setQuantity={setQuantity}
+            setQuantity={setModalQuantity}
             selectedVariation={modalVariation}
             setSelectedVariation={setModalVariation}
             selections={modalSelections}
