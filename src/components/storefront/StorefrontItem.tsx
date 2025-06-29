@@ -38,10 +38,10 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, quantity 
       </div>
       <div className="relative flex-shrink-0">
         <Image
-          src={item.imageUrl || `https://placehold.co/112x112.png`}
+          src={item.imageUrl || `https://placehold.co/144x144.png`}
           alt={item.name}
-          width={112}
-          height={112}
+          width={144}
+          height={144}
           className="food-image"
           data-ai-hint="food meal"
         />
