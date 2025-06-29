@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Search, X, Phone, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { TopBar } from './TopBar';
 
 interface StorefrontProps {
   restaurant: Restaurant;
@@ -208,6 +209,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
 
   return (
     <>
+      <TopBar restaurant={restaurant} cartItemCount={totalCartItems} />
       <StorefrontHeader restaurant={restaurant} cartItemCount={totalCartItems} />
       <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 font-body">
         <header className="mb-6">
@@ -295,7 +297,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             selectedVariation={modalVariation}
             setSelectedVariation={setModalVariation}
             selections={modalSelections}
-            setSelections={setModalSelections}
+            setSelections={setSelections}
             toppingGroups={restaurant.menu.toppings || []}
             isAddToCartDisabled={isAddToCartDisabled}
         />
