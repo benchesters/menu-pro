@@ -71,7 +71,7 @@ export function StorefrontItemModal({
     }
   };
 
-  const handleSelection = (groupId: number, optionName: string, maxChoices: number, currentIndex: number) => {
+  const handleSelection = (groupId: number, optionName: string, maxChoices: number, minChoices: number, currentIndex: number) => {
     setSelections(prev => {
         const newSelections = { ...prev };
         let currentGroupSelections = newSelections[groupId] ? [...newSelections[groupId]] : [];
@@ -88,10 +88,9 @@ export function StorefrontItemModal({
             newSelections[groupId] = currentGroupSelections;
         }
 
-        const currentGroup = relevantToppingGroups[currentIndex];
         const updatedSelectionsCount = newSelections[groupId]?.length || 0;
         
-        const justSatisfiedMinimum = updatedSelectionsCount === currentGroup.quantity_minimum;
+        const justSatisfiedMinimum = updatedSelectionsCount === minChoices;
 
         if (justSatisfiedMinimum && !scrolledFromGroups.has(groupId)) {
             for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
@@ -180,10 +179,10 @@ export function StorefrontItemModal({
                         <RadioGroup value={selectedVariation?.id.toString()} onValueChange={(val) => {
                             const variation = item.variations.find(v => v.id.toString() === val);
                             if (variation) setSelectedVariation(variation);
-                        }} className="space-y-1">
+                        }} className="space-y-2">
                              {item.variations.map((variation) => (
-                                <Label key={variation.id} className={cn("flex items-center p-3 cursor-pointer rounded-md transition-colors bg-background border-2",
-                                     selectedVariation?.id === variation.id ? "border-primary" : "border-transparent"
+                                <Label key={variation.id} className={cn("flex items-center p-3 cursor-pointer rounded-lg transition-colors border",
+                                     selectedVariation?.id === variation.id ? "border-primary bg-primary/5" : "border-border"
                                 )}>
                                     <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
                                     <span className="text-base font-medium ml-3 flex-1">{variation.name}</span>
@@ -227,12 +226,12 @@ export function StorefrontItemModal({
                             {isRadio ? (
                                 <RadioGroup
                                     value={groupSelections[0]}
-                                    onValueChange={(val) => handleSelection(group.id, val, 1, index)}
-                                    className="space-y-1"
+                                    onValueChange={(val) => handleSelection(group.id, val, 1, group.quantity_minimum, index)}
+                                    className="space-y-2"
                                 >
                                     {group.options.map((option) => (
-                                        <Label key={option.id} className={cn("flex items-center p-3 cursor-pointer rounded-md transition-colors bg-background border-2",
-                                            groupSelections[0] === option.name ? "border-primary" : "border-transparent"
+                                        <Label key={option.id} className={cn("flex items-center p-3 cursor-pointer rounded-lg transition-colors border",
+                                            groupSelections[0] === option.name ? "border-primary bg-primary/5" : "border-border"
                                         )}>
                                             <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
                                             <span className="text-base font-medium ml-3 flex-1">{option.name}</span>
@@ -241,15 +240,15 @@ export function StorefrontItemModal({
                                     ))}
                                 </RadioGroup>
                             ) : (
-                                <div className="space-y-1">
+                                <div className="space-y-2">
                                     {group.options.map((option) => (
-                                        <Label key={option.id} className={cn("flex items-center p-3 cursor-pointer rounded-md transition-colors bg-background border-2",
-                                            groupSelections.includes(option.name) ? "border-primary" : "border-transparent"
+                                        <Label key={option.id} className={cn("flex items-center p-3 cursor-pointer rounded-lg transition-colors border",
+                                            groupSelections.includes(option.name) ? "border-primary bg-primary/5" : "border-border"
                                         )}>
                                             <Checkbox
                                                 id={`opt-${option.id}`}
                                                 checked={groupSelections.includes(option.name)}
-                                                onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, index)}
+                                                onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, group.quantity_minimum, index)}
                                                 className="mr-3"
                                             />
                                             <span className="text-base font-medium flex-1">{option.name}</span>
