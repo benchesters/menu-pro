@@ -66,54 +66,56 @@ export function StorefrontItemModal({
   };
 
   const handleSelection = (groupId: number, optionName: string, maxChoices: number, minChoices: number, currentIndex: number) => {
+    const isRadio = maxChoices === 1;
+
     setSelections(prevSelections => {
-        const oldSelectionsForGroup = prevSelections[groupId] || [];
-        
-        let newSelectionsForGroup: string[];
-        if (maxChoices === 1) { // Radio button logic
-            newSelectionsForGroup = [optionName];
-        } else { // Checkbox logic
-            const isSelected = oldSelectionsForGroup.includes(optionName);
+        const oldSelections = prevSelections[groupId] || [];
+        const wasSatisfied = minChoices > 0 && oldSelections.length >= minChoices;
+
+        let newSelections: string[];
+
+        if (isRadio) {
+            newSelections = [optionName];
+        } else {
+            const isSelected = oldSelections.includes(optionName);
             if (isSelected) {
-                newSelectionsForGroup = oldSelectionsForGroup.filter(name => name !== optionName);
+                newSelections = oldSelections.filter(name => name !== optionName);
             } else {
-                if (maxChoices === 0 || oldSelectionsForGroup.length < maxChoices) {
-                    newSelectionsForGroup = [...oldSelectionsForGroup, optionName];
-                } else {
-                    newSelectionsForGroup = oldSelectionsForGroup;
-                }
+                newSelections = (maxChoices === 0 || oldSelections.length < maxChoices)
+                    ? [...oldSelections, optionName]
+                    : oldSelections;
             }
         }
         
-        const newSelectionsState = { ...prevSelections, [groupId]: newSelectionsForGroup };
+        const isNowSatisfied = minChoices > 0 && newSelections.length >= minChoices;
+        const updatedSelectionsState = { ...prevSelections, [groupId]: newSelections };
 
         // --- Scroll Logic ---
-        const wasSatisfied = minChoices > 0 && oldSelectionsForGroup.length >= minChoices;
-        const isNowSatisfied = minChoices > 0 && newSelectionsForGroup.length >= minChoices;
-
         if (isNowSatisfied && !wasSatisfied) {
-            let nextGroupIndex = -1;
+            // Find the next required group that is NOT yet satisfied
+            let nextUnsatisfiedGroupIndex = -1;
             for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
                 const nextGroup = relevantToppingGroups[i];
-                if (nextGroup.quantity_minimum > 0) {
-                    const nextGroupSelections = newSelectionsState[nextGroup.id] || [];
-                    if (nextGroupSelections.length < nextGroup.quantity_minimum) {
-                        nextGroupIndex = i;
-                        break; 
+                if (nextGroup.quantity_minimum > 0) { // is required
+                    const selectionsForNextGroup = updatedSelectionsState[nextGroup.id] || [];
+                    if (selectionsForNextGroup.length < nextGroup.quantity_minimum) { // is not satisfied
+                        nextUnsatisfiedGroupIndex = i;
+                        break;
                     }
                 }
             }
-            if (nextGroupIndex !== -1) {
+            
+            if (nextUnsatisfiedGroupIndex !== -1) {
                 setTimeout(() => {
-                    const targetElement = groupRefs.current[nextGroupIndex];
-                    if (targetElement) {
-                        targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }
+                    groupRefs.current[nextUnsatisfiedGroupIndex]?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
                 }, 150);
             }
         }
         
-        return newSelectionsState;
+        return updatedSelectionsState;
     });
   };
 
@@ -201,8 +203,8 @@ export function StorefrontItemModal({
                 {relevantToppingGroups.map((group, index) => {
                     const groupSelections = selections[group.id] || [];
                     const isRequired = group.quantity_minimum > 0;
+                    const isSatisfied = isRequired && groupSelections.length >= group.quantity_minimum;
                     const isRadio = group.quantity_maximum === 1;
-                    const isSatisfied = groupSelections.length >= group.quantity_minimum;
 
                     const subtitle = isRadio
                         ? 'Select 1'
@@ -213,15 +215,17 @@ export function StorefrontItemModal({
                             key={group.id} 
                             ref={el => groupRefs.current[index] = el}
                             className={cn("p-4 transition-colors duration-300 rounded-lg", 
-                                isRequired && !isSatisfied ? 'bg-accent' : 'bg-muted'
+                                isRequired && !isSatisfied ? 'bg-accent' : 'bg-muted/50'
                             )}
                         >
                             <div className="flex justify-between items-center mb-1">
                                 <h3 className="font-bold text-xl leading-tight">{group.name}</h3>
-                                {isSatisfied ? (
-                                    <Badge variant="secondary" className="bg-green-100 text-green-800 font-medium">Completed</Badge>
-                                ) : isRequired ? (
-                                    <Badge variant="default">Required</Badge>
+                                { isRequired ? (
+                                    isSatisfied ? (
+                                        <Badge variant="secondary" className="bg-green-100 text-green-800 font-medium">Completed</Badge>
+                                    ) : (
+                                        <Badge variant="default">Required</Badge>
+                                    )
                                 ) : (
                                     <Badge variant="outline">Optional</Badge>
                                 )}
@@ -236,7 +240,7 @@ export function StorefrontItemModal({
                                 >
                                     {group.options.map((option, optIndex) => (
                                         <React.Fragment key={option.id}>
-                                            {optIndex > 0 && <div className="border-b border-dashed border-primary/20 my-1"></div>}
+                                            {optIndex > 0 && <div className="border-b border-dotted border-primary/40 my-1"></div>}
                                             <Label className={cn("flex items-center p-3 cursor-pointer rounded-lg", groupSelections.includes(option.name) && "bg-white")}>
                                                 <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
                                                 <span className="text-base font-medium ml-3 flex-1">{option.name}</span>
@@ -249,7 +253,7 @@ export function StorefrontItemModal({
                                 <div className="space-y-1">
                                     {group.options.map((option, optIndex) => (
                                         <React.Fragment key={option.id}>
-                                            {optIndex > 0 && <div className="border-b border-dashed border-primary/20 my-1"></div>}
+                                            {optIndex > 0 && <div className="border-b border-dotted border-primary/40 my-1"></div>}
                                             <Label className={cn("flex items-center p-3 cursor-pointer rounded-lg", groupSelections.includes(option.name) && "bg-white")}>
                                                 <Checkbox
                                                     id={`opt-${option.id}`}
@@ -267,7 +271,7 @@ export function StorefrontItemModal({
                         </div>
                     );
                 })}
-                 <div className="p-4 space-y-2 rounded-lg bg-muted">
+                 <div className="p-4 space-y-2 rounded-lg bg-muted/50">
                     <Label htmlFor="special-instructions" className="font-semibold text-lg">Special Instructions</Label>
                     <Textarea id="special-instructions" placeholder="e.g. No peanuts, extra spicy..." className="bg-background"/>
                 </div>
