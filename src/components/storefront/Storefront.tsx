@@ -9,7 +9,7 @@ import { StorefrontItem } from './StorefrontItem';
 import { StorefrontCart } from './StorefrontCart';
 import { StorefrontItemModal } from './StorefrontItemModal';
 import { StorefrontViewCartButton } from './StorefrontViewCartButton';
-import { categorizeFoods, getLowestPrice, foodHasOptions, hasMissingMandatoryOptions } from '@/lib/storefront-utils';
+import { categorizeFoods, foodHasOptions, hasMissingMandatoryOptions } from '@/lib/storefront-utils';
 import { Input } from '@/components/ui/input';
 import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -82,7 +82,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
     setModalSelections({});
   };
 
-  const addToCart = () => {
+  const addItemToCartFromModal = () => {
     if (!modalItem || !modalVariation) return;
 
     const basePrice = modalVariation.price;
@@ -129,6 +129,37 @@ export function Storefront({ restaurant }: StorefrontProps) {
     }
     handleCloseModal();
   };
+  
+  const handleAddItemDirectly = (item: MenuItem) => {
+    if (!item.variations || item.variations.length === 0) return;
+    const variation = item.variations[0];
+
+    // For simple items, the unique ID is just based on the item and its single variation
+    const uniqueId = `${item.id}-${variation.id}-{}`; 
+    
+    const existingItemIndex = cartItems.findIndex(cartItem => cartItem.uniqueId === uniqueId);
+
+    if (existingItemIndex > -1) {
+      // If item is already in cart, just increase quantity
+      const newCart = [...cartItems];
+      newCart[existingItemIndex].quantity += 1;
+      setCartItems(newCart);
+    } else {
+      // Add new item to cart
+      const newCartItem: CartItem = {
+        uniqueId,
+        id: item.id,
+        name: item.name,
+        quantity: 1,
+        totalPrice: variation.price,
+        variationId: variation.id,
+        variationName: variation.name,
+        selectedChoices: {},
+      };
+      setCartItems([...cartItems, newCartItem]);
+    }
+  };
+
 
   const adjustQuantity = (uniqueId: string, change: number) => {
     setCartItems(currentCart => {
@@ -193,7 +224,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                         <h2 className="text-2xl font-bold">Found {searchResults.length} results for "{searchQuery}"</h2>
                          <div className="grid md:grid-cols-2 gap-4">
                             {searchResults.map(item => (
-                                <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} />
+                                <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly}/>
                             ))}
                         </div>
                     </div>
@@ -204,7 +235,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                         <h2 className="text-2xl font-bold mb-4">{category}</h2>
                         <div className="grid md:grid-cols-2 gap-4">
                             {items.map(item => (
-                            <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} />
+                            <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly}/>
                             ))}
                         </div>
                         </section>
@@ -222,7 +253,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             item={modalItem}
             isOpen={!!modalItem}
             onClose={handleCloseModal}
-            addToCart={addToCart}
+            addToCart={addItemToCartFromModal}
             quantity={modalQuantity}
             setQuantity={setModalQuantity}
             selectedVariation={modalVariation}

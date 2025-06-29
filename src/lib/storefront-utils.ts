@@ -22,15 +22,20 @@ export function getLowestPrice(variations: ProductVariation[]): number {
   return variations.reduce((min, v) => (v.price < min ? v.price : min), variations[0].price);
 }
 
-export function foodHasOptions(food: MenuItem, allToppingGroups: ToppingGroup[]): boolean {
-  if (food.variations.length > 1) {
+export function foodHasOptions(item: MenuItem): boolean {
+  if (!item) return false;
+  
+  // Has options if there are multiple variations to choose from
+  if (item.variations.length > 1) {
     return true;
   }
-  const variation = food.variations[0];
-  if (!variation || !variation.topping_ids) {
-    return false;
+  
+  // Has options if there are any choice groups attached
+  if (item.topping_ids && item.topping_ids.length > 0) {
+    return true;
   }
-  return variation.topping_ids.some(id => allToppingGroups.some(group => group.id === id));
+
+  return false;
 }
 
 
