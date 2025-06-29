@@ -253,7 +253,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             </div>
         </div>
 
-        <div className="max-w-screen-xl mx-auto flex flex-col lg:flex-row gap-8 px-4 sm:px-6 lg:px-8 mt-8">
+        <div className="max-w-screen-xl mx-auto flex flex-col lg:flex-row gap-8 mt-8">
             <main className="flex-1">
                 {searchQuery ? (
                     <div className="space-y-8">
@@ -297,7 +297,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             selectedVariation={modalVariation}
             setSelectedVariation={setModalVariation}
             selections={modalSelections}
-            setSelections={setSelections}
+            setSelections={setModalSelections}
             toppingGroups={restaurant.menu.toppings || []}
             isAddToCartDisabled={isAddToCartDisabled}
         />
