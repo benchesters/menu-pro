@@ -25,6 +25,12 @@ const nextConfig: NextConfig = {
         hostname: 'images.deliveryhero.io',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'seeklogo.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
