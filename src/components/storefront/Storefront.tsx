@@ -280,7 +280,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                 )}
             </main>
             <aside className="w-full lg:w-96 lg:sticky lg:top-[calc(57px+165px)] self-start">
-                <Card className="shadow-lg">
+                <Card className="shadow-md">
                     <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
                 </Card>
             </aside>

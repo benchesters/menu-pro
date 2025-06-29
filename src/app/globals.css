@@ -156,7 +156,7 @@
 
   /* Custom public menu styles */
   .product-tile {
-    @apply flex justify-between items-start p-4 bg-card rounded-xl border border-gray-100 shadow-sm cursor-pointer transition-shadow duration-200 ease-in-out hover:shadow-lg;
+    @apply flex justify-between items-start p-4 bg-card rounded-lg border shadow-md cursor-pointer transition-shadow duration-200 ease-in-out hover:shadow-lg;
   }
   .product-info h2 {
     @apply text-lg font-bold text-card-foreground;
