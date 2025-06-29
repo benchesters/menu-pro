@@ -19,7 +19,6 @@ import { Plus, Minus, X } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { getLowestPrice } from '@/lib/storefront-utils';
-import { Separator } from '../ui/separator';
 
 interface StorefrontItemModalProps {
   item: MenuItem;
@@ -70,10 +69,8 @@ export function StorefrontItemModal({
 
     setSelections(prevSelections => {
         const oldSelections = prevSelections[groupId] || [];
-        const wasSatisfied = minChoices > 0 && oldSelections.length >= minChoices;
-
+        
         let newSelections: string[];
-
         if (isRadio) {
             newSelections = [optionName];
         } else {
@@ -87,18 +84,18 @@ export function StorefrontItemModal({
             }
         }
         
-        const isNowSatisfied = minChoices > 0 && newSelections.length >= minChoices;
         const updatedSelectionsState = { ...prevSelections, [groupId]: newSelections };
 
-        // --- Scroll Logic ---
-        if (isNowSatisfied && !wasSatisfied) {
-            // Find the next required group that is NOT yet satisfied
+        // --- Corrected Scroll Logic ---
+        const justMetRequirement = newSelections.length === minChoices && oldSelections.length < minChoices;
+
+        if (justMetRequirement) {
             let nextUnsatisfiedGroupIndex = -1;
             for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
                 const nextGroup = relevantToppingGroups[i];
-                if (nextGroup.quantity_minimum > 0) { // is required
+                if (nextGroup.quantity_minimum > 0) {
                     const selectionsForNextGroup = updatedSelectionsState[nextGroup.id] || [];
-                    if (selectionsForNextGroup.length < nextGroup.quantity_minimum) { // is not satisfied
+                    if (selectionsForNextGroup.length < nextGroup.quantity_minimum) {
                         nextUnsatisfiedGroupIndex = i;
                         break;
                     }
@@ -188,9 +185,9 @@ export function StorefrontItemModal({
                         }} className="space-y-1">
                              {item.variations.map((variation, index) => (
                                <React.Fragment key={variation.id}>
-                                {index > 0 && <div className="border-b border-dashed border-primary/20 my-1"></div>}
-                                <Label className={cn("flex items-center p-3 cursor-pointer rounded-lg", selectedVariation?.id === variation.id && "bg-white")}>
-                                    <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
+                                {index > 0 && <div className="border-b border-dotted border-primary/40 my-1"></div>}
+                                <Label className="flex items-center p-3 cursor-pointer rounded-lg">
+                                    <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} className={cn(selectedVariation?.id === variation.id && "border-primary")} />
                                     <span className="text-base font-medium ml-3 flex-1">{variation.name}</span>
                                     <span className="font-semibold font-price text-base">฿{variation.price.toFixed(2)}</span>
                                 </Label>
@@ -241,8 +238,8 @@ export function StorefrontItemModal({
                                     {group.options.map((option, optIndex) => (
                                         <React.Fragment key={option.id}>
                                             {optIndex > 0 && <div className="border-b border-dotted border-primary/40 my-1"></div>}
-                                            <Label className={cn("flex items-center p-3 cursor-pointer rounded-lg", groupSelections.includes(option.name) && "bg-white")}>
-                                                <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
+                                            <Label className="flex items-center p-3 cursor-pointer rounded-lg">
+                                                <RadioGroupItem value={option.name} id={`opt-${option.id}`} className={cn(groupSelections.includes(option.name) && "border-primary")} />
                                                 <span className="text-base font-medium ml-3 flex-1">{option.name}</span>
                                                 <span className="font-semibold font-price text-base">{optionPriceDisplay(option.price)}</span>
                                             </Label>
@@ -254,7 +251,7 @@ export function StorefrontItemModal({
                                     {group.options.map((option, optIndex) => (
                                         <React.Fragment key={option.id}>
                                             {optIndex > 0 && <div className="border-b border-dotted border-primary/40 my-1"></div>}
-                                            <Label className={cn("flex items-center p-3 cursor-pointer rounded-lg", groupSelections.includes(option.name) && "bg-white")}>
+                                            <Label className="flex items-center p-3 cursor-pointer rounded-lg">
                                                 <Checkbox
                                                     id={`opt-${option.id}`}
                                                     checked={groupSelections.includes(option.name)}
