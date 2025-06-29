@@ -90,12 +90,14 @@ export function AppSidebar({ role }: AppSidebarProps) {
               {t('CHOICE_GROUPS')}
             </SidebarMenuButton>
           </SidebarMenuItem>
-           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('translations')} tooltip={{children: t('TRANSLATIONS'), side:'right'}} isActive={getIsActive('translations')}>
-              <Languages />
-              {t('TRANSLATIONS')}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+           {role === 'admin' && (
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={() => handleNavigate('translations')} tooltip={{children: t('TRANSLATIONS'), side:'right'}} isActive={getIsActive('translations')}>
+                <Languages />
+                {t('TRANSLATIONS')}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+           )}
           <SidebarMenuItem>
             <SidebarMenuButton onClick={() => handleNavigate('trash')} tooltip={{children: t('TRASH'), side:'right'}} isActive={getIsActive('trash')}>
               <Trash />
