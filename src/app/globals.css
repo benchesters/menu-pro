@@ -156,7 +156,7 @@
 
   /* Custom public menu styles */
   .product-tile {
-    @apply flex justify-between items-center p-4 bg-card rounded-lg cursor-pointer transition-shadow duration-200 ease-in-out hover:shadow-lg;
+    @apply flex justify-between items-stretch bg-card rounded-lg cursor-pointer transition-shadow duration-200 ease-in-out hover:shadow-lg overflow-hidden;
     border-radius: 0.5rem;
     border: 1px solid #dcdcdc;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
@@ -171,7 +171,7 @@
     @apply text-base font-price font-semibold text-foreground;
   }
   .food-image {
-    @apply rounded-md object-cover w-28 h-28 sm:w-36 sm:h-36 flex-shrink-0;
+    @apply object-cover w-28 h-28 sm:w-36 sm:h-36 flex-shrink-0;
   }
 
   .quantity-button {
