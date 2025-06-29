@@ -2059,13 +2059,13 @@ const SignUpSchema = z.object({
   message: "Restaurant information is required.",
 });
 
-export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSchema>): Promise<{ error?: string; success?: boolean }> {
-    const validatedFields = SignUpSchema.safeParse(data);
-    if (!validatedFields.success) {
-        return { error: 'Invalid sign-up data.' };
-    }
-    
+export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSchema>): Promise<{ error?: string } | void> {
     try {
+        const validatedFields = SignUpSchema.safeParse(data);
+        if (!validatedFields.success) {
+            return { error: 'Invalid sign-up data.' };
+        }
+        
         const { name, email, password, restaurantId, newRestaurantData } = validatedFields.data;
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
@@ -2076,8 +2076,6 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
         if (existingUser) {
             return { error: 'A user with this email address already exists.' };
         }
-        
-        const hashedPassword = await bcrypt.hash(password, 10);
         
         let finalRestaurantId = restaurantId;
         if (newRestaurantData) {
@@ -2092,6 +2090,7 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
              return { error: 'Could not determine the restaurant for this sign-up.' };
         }
 
+        const hashedPassword = await bcrypt.hash(password, 10);
         await usersCollection.insertOne({
             email,
             password: hashedPassword,
@@ -2119,8 +2118,8 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
 
     } catch (e: any) {
         console.error(e);
-        return { error: 'Failed to process your sign-up. Please try again later.' };
+        return { error: 'An unexpected error occurred. Please try again later.' };
     }
     
-    return { success: true };
+    redirect('/login?status=signup_success');
 }
