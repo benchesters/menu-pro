@@ -32,10 +32,10 @@ export function Storefront({ restaurant }: StorefrontProps) {
   const categorizedFoods = useMemo(() => categorizeFoods(restaurant.menu.menu_categories || []), [restaurant.menu.menu_categories]);
 
   useEffect(() => {
-    if (categorizedFoods.length > 0) {
+    if (categorizedFoods.length > 0 && !searchQuery) {
       setActiveSection(categorizedFoods[0][0]);
     }
-  }, [categorizedFoods]);
+  }, [categorizedFoods, searchQuery]);
   
   // Scroll tracking for active section
   useEffect(() => {
@@ -43,7 +43,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
 
     const handleScroll = () => {
       const scrollPosition = window.scrollY;
-      // Adjust offset to account for sticky header
+      // Adjust offset to account for sticky header(s)
       const offset = 150; 
       
       for (const [category] of categorizedFoods) {
@@ -210,30 +210,6 @@ export function Storefront({ restaurant }: StorefrontProps) {
     <>
       <TopBar restaurant={restaurant} cartItemCount={totalCartItems} />
       
-      <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20 py-4 border-b">
-        <div className="max-w-7xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8">
-            <div className="relative flex-shrink-0 w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-              <Input
-                  type="text"
-                  placeholder="Search in menu..."
-                  className="w-full pl-10 rounded-full h-12 text-base"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-              />
-                {searchQuery && (
-                  <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => setSearchQuery('')}>
-                      <X className="h-5 w-5" />
-                  </Button>
-              )}
-          </div>
-          <StorefrontCategorySlider
-              categorizedFoods={categorizedFoods}
-              activeSection={activeSection}
-          />
-        </div>
-      </div>
-
       <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 font-body">
         <header className="mb-6">
             <h1 className="text-4xl font-bold font-headline mb-2">{restaurant.restaurant_name}</h1>
@@ -251,6 +227,30 @@ export function Storefront({ restaurant }: StorefrontProps) {
                 )}
             </div>
         </header>
+
+        <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20 -mx-4 sm:-mx-6 lg:-mx-8 mb-8">
+            <div className="max-w-7xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8 py-4 border-b">
+                <div className="relative flex-shrink-0 w-64">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                        type="text"
+                        placeholder="Search in menu..."
+                        className="w-full pl-10 rounded-full h-12 text-base"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                    {searchQuery && (
+                        <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => setSearchQuery('')}>
+                            <X className="h-5 w-5" />
+                        </Button>
+                    )}
+                </div>
+                <StorefrontCategorySlider
+                    categorizedFoods={categorizedFoods}
+                    activeSection={activeSection}
+                />
+            </div>
+        </div>
 
         <div className="flex flex-col lg:flex-row gap-8">
             <main className="flex-1">
@@ -278,7 +278,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     </div>
                 )}
             </main>
-            <aside className="w-full lg:w-96 lg:sticky lg:top-[125px] self-start">
+            <aside className="w-full lg:w-96 lg:sticky lg:top-[140px] self-start">
                 <Card className="shadow-lg">
                     <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
                 </Card>
