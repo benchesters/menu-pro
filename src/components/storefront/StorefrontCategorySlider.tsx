@@ -13,7 +13,7 @@ interface StorefrontCategorySliderProps {
 
 export function StorefrontCategorySlider({ categorizedFoods, activeSection }: StorefrontCategorySliderProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const categoryRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const categoryRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
   const scrollCategories = (direction: 'left' | 'right') => {
     if (scrollContainerRef.current) {
@@ -56,23 +56,23 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                 <div 
                     key={category} 
                     className="relative flex-shrink-0"
-                    ref={(el) => {
-                        if (el) categoryRefs.current.set(category, el);
-                        else categoryRefs.current.delete(category);
-                    }}
                 >
                     <Button
+                        ref={(el) => {
+                            if (el) categoryRefs.current.set(category, el);
+                            else categoryRefs.current.delete(category);
+                        }}
                         variant="ghost"
                         onClick={(e) => scrollToSection(e, category)}
                         className={cn(
-                            "rounded-none text-base whitespace-nowrap px-2 pb-3 pt-2 h-auto text-muted-foreground hover:text-foreground",
+                            "rounded-full text-base whitespace-nowrap px-4 pt-2 pb-3 h-auto text-muted-foreground hover:bg-muted",
                             isActive && "text-foreground font-semibold"
                         )}
                     >
                         {category} ({foods.length})
                     </Button>
                     {isActive && (
-                        <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-foreground" />
+                        <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-8 h-[3px] bg-foreground rounded-full" />
                     )}
                 </div>
             );
