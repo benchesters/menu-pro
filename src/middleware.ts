@@ -9,6 +9,10 @@ export async function middleware(request: NextRequest) {
   const { isLoggedIn, role, restaurantId } = session;
   const { pathname } = request.nextUrl;
 
+  // Add the pathname to the request headers so it can be read in server components
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-pathname', pathname);
+
   // Regex to check if the path is a root-level number, e.g., /12345
   const isPublicMenuPath = /^\/\d+$/.test(pathname);
 
@@ -43,7 +47,11 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL(clientDashboardUrl, request.url));
   }
 
-  return NextResponse.next();
+  return NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
 }
 
 export const config = {

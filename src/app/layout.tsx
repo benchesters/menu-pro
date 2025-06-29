@@ -26,7 +26,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const heads = headers();
-  const pathname = heads.get('next-url') || '';
+  // Read the pathname from the header set by the middleware
+  const pathname = heads.get('x-pathname') || '';
 
   const isPublicMenuPath = /^\/\d+$/.test(pathname);
   const isAuthPage = pathname === '/login' || pathname === '/signup';
