@@ -85,16 +85,11 @@ export function StorefrontItemModal({
         }
         newSelections[groupId] = newSelectionsForGroup;
 
-        // Check conditions based on state transition
-        const wasMaxed = maxChoices > 0 && oldSelectionsForGroup.length === maxChoices;
-        const isNowMaxed = maxChoices > 0 && newSelectionsForGroup.length === maxChoices;
-        
+        // Check if the state transition meets the criteria for scrolling
         const wasSatisfied = oldSelectionsForGroup.length >= minChoices;
         const isNowSatisfied = newSelectionsForGroup.length >= minChoices;
-        
-        const radioSelected = maxChoices === 1;
 
-        if ((isNowMaxed && !wasMaxed) || (radioSelected && isNowSatisfied && !wasSatisfied)) {
+        if (isNowSatisfied && !wasSatisfied) {
             // Find next unsatisfied required group and scroll
             for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
                 const nextGroup = relevantToppingGroups[i];
@@ -139,7 +134,7 @@ export function StorefrontItemModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl p-0 gap-0 flex flex-col h-[85vh] sm:h-[90vh] bg-muted">
+      <DialogContent className="max-w-2xl p-0 gap-0 flex flex-col h-[85vh] sm:h-[90vh]">
         <div 
             className={cn(
                 "flex items-center justify-center relative border-b transition-opacity duration-200 bg-background",
@@ -153,7 +148,7 @@ export function StorefrontItemModal({
             </DialogClose>
         </div>
 
-        <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto">
+        <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto bg-muted">
             <div className="relative">
                 <div className="relative h-64 w-full">
                     <Image src={item.imageUrl || `https://placehold.co/600x400.png`} alt={item.name} fill className="object-cover" data-ai-hint="food meal"/>
@@ -180,9 +175,9 @@ export function StorefrontItemModal({
                         <RadioGroup value={selectedVariation?.id.toString()} onValueChange={(val) => {
                             const variation = item.variations.find(v => v.id.toString() === val);
                             if (variation) setSelectedVariation(variation);
-                        }} className="space-y-2">
+                        }} className="space-y-1">
                              {item.variations.map((variation) => (
-                                <Label key={variation.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors">
+                                <Label key={variation.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors border border-transparent has-[:checked]:border-primary has-[:checked]:bg-accent">
                                     <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
                                     <span className="text-base font-medium ml-3 flex-1">{variation.name}</span>
                                     <span className="font-semibold font-price text-base">฿{variation.price.toFixed(2)}</span>
@@ -213,7 +208,7 @@ export function StorefrontItemModal({
                             <div className="flex justify-between items-center mb-2">
                                 <h3 className="font-bold text-xl leading-tight">{group.name}</h3>
                                 {isSatisfied ? (
-                                    <Badge variant="secondary" className="bg-transparent text-muted-foreground font-medium">Completed</Badge>
+                                    <Badge variant="secondary" className="bg-green-100 text-green-800 font-medium">Completed</Badge>
                                 ) : isRequired ? (
                                     <Badge variant="default">Required</Badge>
                                 ) : (
@@ -229,7 +224,7 @@ export function StorefrontItemModal({
                                     className="space-y-1"
                                 >
                                     {group.options.map((option) => (
-                                        <Label key={option.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors">
+                                        <Label key={option.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors border border-transparent has-[:checked]:border-primary has-[:checked]:bg-white">
                                             <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
                                             <span className="text-base font-medium ml-3 flex-1">{option.name}</span>
                                             <span className="font-semibold font-price text-base">{optionPriceDisplay(option.price)}</span>
@@ -239,12 +234,12 @@ export function StorefrontItemModal({
                             ) : (
                                 <div className="space-y-1">
                                     {group.options.map((option) => (
-                                        <Label key={option.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors">
+                                        <Label key={option.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors border border-transparent has-[:checked]:border-primary has-[:checked]:bg-white">
                                             <Checkbox
                                                 id={`opt-${option.id}`}
                                                 checked={groupSelections.includes(option.name)}
                                                 onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, group.quantity_minimum, index)}
-                                                className="mr-3 h-5 w-5 rounded-md border-primary/50 text-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:border-primary"
+                                                className="mr-3 h-5 w-5 rounded-md bg-white border-2 border-primary text-primary data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground"
                                             />
                                             <span className="text-base font-medium flex-1">{option.name}</span>
                                             <span className="text-base font-semibold font-price">{optionPriceDisplay(option.price)}</span>
