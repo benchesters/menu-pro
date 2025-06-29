@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -11,7 +12,6 @@ import { categorizeFoods, foodHasOptions, hasMissingMandatoryOptions } from '@/l
 import { Input } from '@/components/ui/input';
 import { Search, X, Phone, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { TopBar } from './TopBar';
 import { cn } from '@/lib/utils';
 
@@ -43,7 +43,6 @@ export function Storefront({ restaurant }: StorefrontProps) {
 
     const handleScroll = () => {
       const scrollPosition = window.scrollY;
-      // Adjust offset to account for sticky header(s)
       const offset = 150; 
       
       for (const [category] of categorizedFoods) {
@@ -211,25 +210,25 @@ export function Storefront({ restaurant }: StorefrontProps) {
       <TopBar restaurant={restaurant} cartItemCount={totalCartItems} />
       
       <div className="font-body">
-        <header className="max-w-screen-xl mx-auto mb-6 pt-4 sm:pt-6 lg:pt-8 px-4 sm:px-6 lg:px-8">
-            <h1 className="text-4xl font-bold font-headline mb-2">{restaurant.restaurant_name}</h1>
-            {restaurant.cuisine && <p className="text-lg text-muted-foreground">{restaurant.cuisine}</p>}
-            <div className="flex items-center space-x-4 text-muted-foreground mt-4">
-                <div className="flex items-center gap-2">
-                    <Clock className="h-5 w-5 text-primary" />
-                    <span>Delivery: {restaurant.schedules?.[0] ? `${restaurant.schedules[0].opening_time} - ${restaurant.schedules[0].closing_time}` : 'Not available'}</span>
-                </div>
-                {restaurant.phone_number && (
-                    <div className="flex items-center gap-2">
-                        <Phone className="h-5 w-5 text-primary" />
-                        <span>{restaurant.phone_number}</span>
-                    </div>
-                )}
-            </div>
-        </header>
-
         <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20 border-b">
-            <div className="max-w-screen-xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8 py-4">
+          <div className="max-w-screen-xl mx-auto">
+            <header className="pt-4 sm:pt-6 lg:pt-8 px-4 sm:px-6 lg:px-8">
+                <h1 className="text-4xl font-bold font-headline mb-2">{restaurant.restaurant_name}</h1>
+                {restaurant.cuisine && <p className="text-lg text-muted-foreground">{restaurant.cuisine}</p>}
+                <div className="flex items-center space-x-4 text-muted-foreground mt-4">
+                    <div className="flex items-center gap-2">
+                        <Clock className="h-5 w-5 text-primary" />
+                        <span>Delivery: {restaurant.schedules?.[0] ? `${restaurant.schedules[0].opening_time} - ${restaurant.schedules[0].closing_time}` : 'Not available'}</span>
+                    </div>
+                    {restaurant.phone_number && (
+                        <div className="flex items-center gap-2">
+                            <Phone className="h-5 w-5 text-primary" />
+                            <span>{restaurant.phone_number}</span>
+                        </div>
+                    )}
+                </div>
+            </header>
+            <div className="max-w-screen-xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8 py-4 mt-6">
                 <div className="relative flex-shrink-0 w-64">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input
@@ -250,13 +249,14 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     activeSection={activeSection}
                 />
             </div>
+          </div>
         </div>
 
         <div className="max-w-screen-xl mx-auto flex flex-col lg:flex-row gap-8 mt-8">
             <main className="flex-1">
                 {searchQuery ? (
                     <div className="space-y-8">
-                        <h2 className="text-2xl font-bold">Found {searchResults.length} results for "{searchQuery}"</h2>
+                        <h2 className="text-2xl font-bold px-4 sm:px-6 lg:px-0">Found {searchResults.length} results for "{searchQuery}"</h2>
                           <div className="grid md:grid-cols-2 gap-4">
                             {searchResults.map(item => (
                                 <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} quantity={itemQuantities.get(item.id) || 0} />
@@ -267,7 +267,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     <div className="space-y-8">
                     {categorizedFoods.map(([category, items]) => (
                         <section key={category} id={category}>
-                        <h2 className="text-2xl font-bold mb-4">{category}</h2>
+                        <h2 className="text-2xl font-bold mb-4 px-4 sm:px-6 lg:px-0">{category}</h2>
                         <div className="grid md:grid-cols-2 gap-4">
                             {items.map(item => (
                             <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} quantity={itemQuantities.get(item.id) || 0} />
@@ -278,10 +278,10 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     </div>
                 )}
             </main>
-            <aside className="w-full lg:w-96 lg:sticky self-start top-[calc(57px+85px)]">
-                <Card className="shadow-md border border-[#dcdcdc] rounded-lg">
+            <aside className="w-full lg:w-96 lg:sticky self-start top-[calc(57px+142px)] max-h-[calc(100vh_-_158px)]">
+                <div className="p-0.5 bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] h-full flex flex-col">
                     <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
-                </Card>
+                </div>
             </aside>
         </div>
       </div>
