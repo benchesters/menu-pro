@@ -3,7 +3,6 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { Restaurant, MenuItem, ToppingGroup, ProductVariation, CartItem } from '@/lib/types';
-import { StorefrontHeader } from './StorefrontHeader';
 import { StorefrontCategorySlider } from './StorefrontCategorySlider';
 import { StorefrontItem } from './StorefrontItem';
 import { StorefrontCart } from './StorefrontCart';
@@ -210,7 +209,6 @@ export function Storefront({ restaurant }: StorefrontProps) {
   return (
     <>
       <TopBar restaurant={restaurant} cartItemCount={totalCartItems} />
-      <StorefrontHeader restaurant={restaurant} cartItemCount={totalCartItems} />
       <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 font-body">
         <header className="mb-6">
             <h1 className="text-4xl font-bold font-headline mb-2">{restaurant.restaurant_name}</h1>
