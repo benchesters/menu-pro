@@ -4,19 +4,19 @@
 
 @layer base {
   :root {
-    --background: 0 0% 94.1%;
+    --background: 0 0% 94.1%; /* Original: #F0F0F0 */
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 180 100% 25.1%;
+    --primary: 180 100% 25.1%; /* Teal #008080 */
     --primary-foreground: 180 100% 98%;
     --secondary: 0 0% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 0 0% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 51 100% 50%;
+    --accent: 51 100% 50%; /* Gold #FFD700 */
     --accent-foreground: 51 100% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
@@ -80,5 +80,36 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Custom public menu styles */
+@layer components {
+  .product-tile {
+    @apply flex justify-between items-start p-4 bg-card rounded-lg border shadow-md cursor-pointer transition-transform duration-200 ease-in-out hover:scale-[1.02] hover:shadow-lg;
+  }
+  .product-info h2 {
+    @apply text-lg font-bold text-card-foreground;
+  }
+  .product-info p {
+    @apply text-sm text-muted-foreground mt-1;
+  }
+   .product-info .price {
+    @apply text-base font-price font-semibold text-accent-foreground;
+  }
+  .food-image {
+    @apply rounded-md object-cover w-20 h-20 sm:w-28 sm:h-28 flex-shrink-0;
+  }
+
+  .quantity-button {
+    @apply bg-background border rounded-full w-9 h-9 flex items-center justify-center transition-colors hover:bg-muted;
+  }
+
+  .quantity-count {
+      @apply flex items-center justify-center w-10 h-10 bg-primary text-primary-foreground font-bold rounded-full cursor-pointer transition-transform hover:scale-105;
+  }
+
+  .add-to-cart-btn {
+      @apply bg-primary text-primary-foreground;
   }
 }

@@ -1,3 +1,4 @@
+
 // This is the shape the frontend components will use.
 // It's transformed from the raw DB product data.
 export interface MenuItem {
@@ -121,14 +122,6 @@ export interface Restaurant {
     cuisine?: string;
     cuisine_th?: string;
     clientDetails?: ClientDetails;
-}
-
-export interface CartItemChoice {
-  [groupId: number]: {
-    id: number;
-    name: string;
-    price: number;
-  }[];
 }
 
 export interface CartItem {

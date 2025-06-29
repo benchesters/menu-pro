@@ -1,0 +1,239 @@
+
+'use client';
+
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import type { Restaurant, MenuItem, ToppingGroup, ProductVariation, CartItem } from '@/lib/types';
+import { StorefrontHeader } from './StorefrontHeader';
+import { StorefrontCategorySlider } from './StorefrontCategorySlider';
+import { StorefrontItem } from './StorefrontItem';
+import { StorefrontCart } from './StorefrontCart';
+import { StorefrontItemModal } from './StorefrontItemModal';
+import { StorefrontViewCartButton } from './StorefrontViewCartButton';
+import { categorizeFoods, getLowestPrice, foodHasOptions, hasMissingMandatoryOptions } from '@/lib/storefront-utils';
+import { Input } from '@/components/ui/input';
+import { Search, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+interface StorefrontProps {
+  restaurant: Restaurant;
+}
+
+export function Storefront({ restaurant }: StorefrontProps) {
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [modalItem, setModalItem] = useState<MenuItem | null>(null);
+  const [modalQuantity, setModalQuantity] = useState(1);
+  const [modalSelections, setModalSelections] = useState<Record<number, string[]>>({});
+  const [modalVariation, setModalVariation] = useState<ProductVariation | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeSection, setActiveSection] = useState('');
+
+  const categorizedFoods = useMemo(() => categorizeFoods(restaurant.menu.menu_categories || []), [restaurant.menu.menu_categories]);
+
+  useEffect(() => {
+    if (categorizedFoods.length > 0) {
+      setActiveSection(categorizedFoods[0][0]);
+    }
+  }, [categorizedFoods]);
+  
+  // Scroll tracking for active section
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollPosition = window.scrollY;
+      for (const [category] of categorizedFoods) {
+        const section = document.getElementById(category);
+        if (section) {
+          const { offsetTop, offsetHeight } = section;
+          if (scrollPosition >= offsetTop - 150 && scrollPosition < offsetTop + offsetHeight - 150) {
+            setActiveSection(category);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [categorizedFoods]);
+
+  const allItems = useMemo(() => restaurant.menu.menu_categories.flatMap(cat => cat.products), [restaurant.menu.menu_categories]);
+
+  const searchResults = useMemo(() => {
+    if (!searchQuery) return [];
+    const lowerCaseQuery = searchQuery.toLowerCase();
+    return allItems.filter(
+      (item) =>
+        item.name.toLowerCase().includes(lowerCaseQuery) ||
+        item.description.toLowerCase().includes(lowerCaseQuery)
+    );
+  }, [searchQuery, allItems]);
+  
+  const handleOpenModal = (item: MenuItem) => {
+    setModalItem(item);
+    setModalQuantity(1);
+    setModalSelections({});
+    if (item.variations.length > 0) {
+      setModalVariation(item.variations[0]);
+    }
+  };
+
+  const handleCloseModal = () => {
+    setModalItem(null);
+    setModalVariation(null);
+    setModalSelections({});
+  };
+
+  const addToCart = () => {
+    if (!modalItem || !modalVariation) return;
+
+    const basePrice = modalVariation.price;
+    let additionalPrice = 0;
+    const selectedChoices: Record<string, string[]> = {};
+
+    const toppingGroups = modalVariation.topping_ids
+      .map(id => restaurant.menu.toppings?.find(g => g.id === id))
+      .filter((g): g is ToppingGroup => !!g);
+
+    for (const group of toppingGroups) {
+      const selections = modalSelections[group.id] || [];
+      if (selections.length > 0) {
+        selectedChoices[group.name] = [];
+        for (const optionName of selections) {
+          const option = group.options.find(opt => opt.name === optionName);
+          if (option) {
+            additionalPrice += option.price;
+            selectedChoices[group.name].push(option.name);
+          }
+        }
+      }
+    }
+
+    const uniqueId = `${modalItem.id}-${modalVariation.id}-${JSON.stringify(modalSelections)}`;
+    const existingItemIndex = cartItems.findIndex(item => item.uniqueId === uniqueId);
+    
+    if (existingItemIndex > -1) {
+      const updatedCart = [...cartItems];
+      updatedCart[existingItemIndex].quantity += modalQuantity;
+      setCartItems(updatedCart);
+    } else {
+      const newCartItem: CartItem = {
+        uniqueId,
+        id: modalItem.id,
+        name: modalItem.name,
+        quantity: modalQuantity,
+        totalPrice: basePrice + additionalPrice,
+        variationId: modalVariation.id,
+        variationName: modalVariation.name,
+        selectedChoices,
+      };
+      setCartItems([...cartItems, newCartItem]);
+    }
+    handleCloseModal();
+  };
+
+  const adjustQuantity = (uniqueId: string, change: number) => {
+    setCartItems(currentCart => {
+      const itemIndex = currentCart.findIndex(item => item.uniqueId === uniqueId);
+      if (itemIndex === -1) return currentCart;
+
+      const newCart = [...currentCart];
+      const newQuantity = newCart[itemIndex].quantity + change;
+
+      if (newQuantity <= 0) {
+        newCart.splice(itemIndex, 1);
+      } else {
+        newCart[itemIndex].quantity = newQuantity;
+      }
+      return newCart;
+    });
+  };
+
+  const isAddToCartDisabled = useMemo(() => {
+    if (!modalItem || !modalVariation) return true;
+    const toppingGroups = modalVariation.topping_ids
+        .map(id => restaurant.menu.toppings?.find(g => g.id === id))
+        .filter((g): g is ToppingGroup => !!g);
+
+    return hasMissingMandatoryOptions(modalSelections, toppingGroups);
+  }, [modalItem, modalVariation, modalSelections, restaurant.menu.toppings]);
+
+
+  return (
+    <>
+      <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 font-body">
+        <StorefrontHeader restaurant={restaurant} />
+
+        <div className="sticky top-0 bg-background/95 backdrop-blur-sm z-20 py-4 border-b">
+          <div className="max-w-7xl mx-auto flex items-center gap-4">
+             <div className="relative flex-shrink-0 w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                    type="text"
+                    placeholder="Search in menu..."
+                    className="w-full pl-10 rounded-full h-12 text-base"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                 {searchQuery && (
+                    <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => setSearchQuery('')}>
+                        <X className="h-5 w-5" />
+                    </Button>
+                )}
+            </div>
+            <StorefrontCategorySlider
+                categorizedFoods={categorizedFoods}
+                activeSection={activeSection}
+            />
+          </div>
+        </div>
+        
+        <div className="flex flex-col lg:flex-row gap-8 mt-6">
+            <main className="flex-1">
+                {searchQuery ? (
+                    <div className="space-y-8">
+                        <h2 className="text-2xl font-bold">Found {searchResults.length} results for "{searchQuery}"</h2>
+                         <div className="grid md:grid-cols-2 gap-4">
+                            {searchResults.map(item => (
+                                <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} />
+                            ))}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="space-y-8">
+                    {categorizedFoods.map(([category, items]) => (
+                        <section key={category} id={category}>
+                        <h2 className="text-2xl font-bold mb-4">{category}</h2>
+                        <div className="grid md:grid-cols-2 gap-4">
+                            {items.map(item => (
+                            <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} />
+                            ))}
+                        </div>
+                        </section>
+                    ))}
+                    </div>
+                )}
+            </main>
+            <aside className="w-full lg:w-96 lg:sticky lg:top-28 self-start">
+                <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
+            </aside>
+        </div>
+      </div>
+      {modalItem && (
+        <StorefrontItemModal
+            item={modalItem}
+            isOpen={!!modalItem}
+            onClose={handleCloseModal}
+            addToCart={addToCart}
+            quantity={modalQuantity}
+            setQuantity={setModalQuantity}
+            selectedVariation={modalVariation}
+            setSelectedVariation={setModalVariation}
+            selections={modalSelections}
+            setSelections={setModalSelections}
+            toppingGroups={restaurant.menu.toppings || []}
+            isAddToCartDisabled={isAddToCartDisabled}
+        />
+      )}
+      <StorefrontViewCartButton cartItems={cartItems} />
+    </>
+  );
+}

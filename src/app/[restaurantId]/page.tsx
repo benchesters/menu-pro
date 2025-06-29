@@ -1,6 +1,6 @@
 
 import { getRestaurantData } from '@/lib/data';
-import { PublicMenu } from '@/components/public/PublicMenu';
+import { Storefront } from '@/components/storefront/Storefront';
 import type { Metadata } from 'next';
 
 export async function generateMetadata({ params }: { params: { restaurantId: string } }): Promise<Metadata> {
@@ -57,6 +57,6 @@ export default async function PublicMenuPage({ params }: { params: { restaurantI
 
   // We parse and stringify to ensure only serializable data is passed to the client component.
   return (
-    <PublicMenu restaurant={JSON.parse(JSON.stringify(restaurant))} />
+    <Storefront restaurant={JSON.parse(JSON.stringify(restaurant))} />
   );
 }
