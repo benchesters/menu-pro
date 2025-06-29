@@ -218,7 +218,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         </Button>
                     )}
                 </div>
-                <div className="flex flex-col sm:flex-row items-center gap-2 justify-end">
+                <div className="flex items-center gap-2 justify-end">
                     <ImportDialog
                         restaurantId={restaurantId}
                         allSections={allSections.map(s => s.name)}
