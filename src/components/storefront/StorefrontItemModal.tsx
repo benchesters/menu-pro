@@ -65,29 +65,37 @@ export function StorefrontItemModal({
     }
   };
 
- const handleSelection = (groupId: number, optionName: string, maxChoices: number, minChoices: number, currentIndex: number) => {
+  const handleSelection = (groupId: number, optionName: string, maxChoices: number, minChoices: number, currentIndex: number) => {
     setSelections(prev => {
+        const oldSelectionsForGroup = prev[groupId] || [];
+
+        // Calculate the new selections
         const newSelections = { ...prev };
-        let currentGroupSelections = newSelections[groupId] ? [...newSelections[groupId]] : [];
-        const isSelected = currentGroupSelections.includes(optionName);
-        
-        const wasSatisfied = currentGroupSelections.length >= minChoices;
+        let newSelectionsForGroup = [...oldSelectionsForGroup];
+        const isSelected = newSelectionsForGroup.includes(optionName);
 
         if (maxChoices === 1) {
-            newSelections[groupId] = [optionName];
+            newSelectionsForGroup = [optionName];
         } else {
             if (isSelected) {
-                currentGroupSelections = currentGroupSelections.filter(name => name !== optionName);
-            } else if (maxChoices === 0 || currentGroupSelections.length < maxChoices) {
-                currentGroupSelections.push(optionName);
+                newSelectionsForGroup = newSelectionsForGroup.filter(name => name !== optionName);
+            } else if (maxChoices === 0 || newSelectionsForGroup.length < maxChoices) {
+                newSelectionsForGroup.push(optionName);
             }
-            newSelections[groupId] = currentGroupSelections;
         }
+        newSelections[groupId] = newSelectionsForGroup;
 
-        const updatedSelectionsCount = newSelections[groupId]?.length || 0;
-        const isNowSatisfied = updatedSelectionsCount >= minChoices;
+        // Check conditions based on state transition
+        const wasMaxed = maxChoices > 0 && oldSelectionsForGroup.length === maxChoices;
+        const isNowMaxed = maxChoices > 0 && newSelectionsForGroup.length === maxChoices;
+        
+        const wasSatisfied = oldSelectionsForGroup.length >= minChoices;
+        const isNowSatisfied = newSelectionsForGroup.length >= minChoices;
+        
+        const radioSelected = maxChoices === 1;
 
-        if (isNowSatisfied && !wasSatisfied) {
+        if ((isNowMaxed && !wasMaxed) || (radioSelected && isNowSatisfied && !wasSatisfied)) {
+            // Find next unsatisfied required group and scroll
             for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
                 const nextGroup = relevantToppingGroups[i];
                 if (nextGroup.quantity_minimum > 0) {
@@ -96,7 +104,7 @@ export function StorefrontItemModal({
                         setTimeout(() => {
                             groupRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }, 100);
-                        break;
+                        break; 
                     }
                 }
             }
@@ -105,6 +113,7 @@ export function StorefrontItemModal({
         return newSelections;
     });
   };
+
 
   const currentPrice = useMemo(() => {
     if (!selectedVariation) return getLowestPrice(item.variations);
@@ -194,19 +203,19 @@ export function StorefrontItemModal({
                         : `Select up to ${group.quantity_maximum || 'any'}${group.quantity_minimum > 1 ? ` (min ${group.quantity_minimum})` : ''}`;
 
                     return (
-                        <Card 
+                        <div 
                             key={group.id} 
                             ref={el => groupRefs.current[index] = el}
                             className={cn("p-4 transition-colors duration-300 rounded-lg", 
-                                isRequired && !isSatisfied ? 'bg-accent' : (isSatisfied ? 'bg-muted' : 'bg-background')
+                                isRequired && !isSatisfied ? 'bg-accent' : 'bg-background'
                             )}
                         >
                             <div className="flex justify-between items-center mb-2">
                                 <h3 className="font-bold text-xl leading-tight">{group.name}</h3>
-                                {isRequired ? (
-                                    <Badge variant={isSatisfied ? "secondary" : "default"}>
-                                        {isSatisfied ? 'Completed' : 'Required'}
-                                    </Badge>
+                                {isSatisfied ? (
+                                    <Badge variant="secondary" className="bg-transparent text-muted-foreground font-medium">Completed</Badge>
+                                ) : isRequired ? (
+                                    <Badge variant="default">Required</Badge>
                                 ) : (
                                     <Badge variant="outline">Optional</Badge>
                                 )}
@@ -217,7 +226,7 @@ export function StorefrontItemModal({
                                 <RadioGroup
                                     value={groupSelections[0]}
                                     onValueChange={(val) => handleSelection(group.id, val, 1, group.quantity_minimum, index)}
-                                    className="space-y-2"
+                                    className="space-y-1"
                                 >
                                     {group.options.map((option) => (
                                         <Label key={option.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors">
@@ -228,14 +237,14 @@ export function StorefrontItemModal({
                                     ))}
                                 </RadioGroup>
                             ) : (
-                                <div className="space-y-2">
+                                <div className="space-y-1">
                                     {group.options.map((option) => (
                                         <Label key={option.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors">
                                             <Checkbox
                                                 id={`opt-${option.id}`}
                                                 checked={groupSelections.includes(option.name)}
                                                 onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, group.quantity_minimum, index)}
-                                                className="mr-3"
+                                                className="mr-3 h-5 w-5 rounded-md border-primary/50 text-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:border-primary"
                                             />
                                             <span className="text-base font-medium flex-1">{option.name}</span>
                                             <span className="text-base font-semibold font-price">{optionPriceDisplay(option.price)}</span>
@@ -243,7 +252,7 @@ export function StorefrontItemModal({
                                     ))}
                                 </div>
                             )}
-                        </Card>
+                        </div>
                     );
                 })}
                  <Card className="p-4 space-y-2 bg-background">
