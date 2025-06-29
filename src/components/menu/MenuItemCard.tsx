@@ -25,7 +25,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import type { Language } from '@/hooks/use-language';
 import { ImageLightbox } from './ImageLightbox';
@@ -40,11 +39,11 @@ interface MenuItemCardProps {
   isSelected: boolean;
   onSelectionChange: (itemId: string, options: { shiftKey: boolean }) => void;
   showSectionTag?: boolean;
-  showChoiceGroupTags?: boolean;
+  showDescriptions?: boolean;
   showImages?: boolean;
 }
 
-export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange, showSectionTag = false, showChoiceGroupTags = true, showImages = true }: MenuItemCardProps) {
+export function MenuItemCard({ item, restaurantId, sections, language, allChoiceGroups, isSelected, onSelectionChange, showSectionTag = false, showDescriptions = true, showImages = true }: MenuItemCardProps) {
     const router = useRouter();
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -259,7 +258,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                             textClassName="font-semibold text-base"
                         />
                     )}
-                    {showEn && (
+                    {showDescriptions && showEn && (
                         <EditableField
                             initialValue={item.description}
                             onSave={(value) => handleFieldSave('description', value as string)}
@@ -268,7 +267,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                             textClassName="text-sm text-muted-foreground line-clamp-2"
                         />
                     )}
-                    {showTh && (
+                    {showDescriptions && showTh && (
                         <EditableField
                             initialValue={item.description_th}
                             onSave={(value) => handleFieldSave('description_th', value as string)}
@@ -277,7 +276,7 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                             textClassName="text-sm text-muted-foreground line-clamp-2"
                         />
                     )}
-                    {showChoiceGroupTags && assignedGroups.length > 0 && (
+                    {assignedGroups.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 pt-2">
                             {assignedGroups.map(group => (
                                 <Badge key={group.id} variant="outline" className="bg-green-100 border-green-200 text-green-800 font-normal">

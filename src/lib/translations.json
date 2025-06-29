@@ -268,9 +268,9 @@
     "en": "HIDDEN",
     "th": "ซ่อน"
   },
-  "HIDE_CHOICE_GROUP_TAGS": {
-    "en": "Hide Choice Group Tags",
-    "th": "ซ่อนแท็กกลุ่มตัวเลือก"
+  "HIDE_DESCRIPTIONS": {
+    "en": "Hide Descriptions",
+    "th": "ซ่อนคำอธิบาย"
   },
   "IMPORT_CSV": {
     "en": "Import CSV",
@@ -488,9 +488,9 @@
     "en": "Set status to",
     "th": "ตั้งค่าสถานะเป็น"
   },
-  "SHOW_CHOICE_GROUP_TAGS": {
-    "en": "Show Choice Group Tags",
-    "th": "แสดงแท็กกลุ่มตัวเลือก"
+  "SHOW_DESCRIPTIONS": {
+    "en": "Show Descriptions",
+    "th": "แสดงคำอธิบาย"
   },
   "STATUS": {
     "en": "Status",
