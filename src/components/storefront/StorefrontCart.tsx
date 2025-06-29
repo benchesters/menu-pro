@@ -45,25 +45,28 @@ export function StorefrontCart({ cartItems, adjustQuantity }: StorefrontCartProp
                     <p>You haven't added anything to your cart!</p>
                 </div>
                 ) : (
-                <div className="space-y-4">
+                <div className="space-y-2">
                     {cartItems.map((item) => (
-                        <div key={item.uniqueId} className="flex items-start gap-4">
-                            <div className="flex-1">
-                                <p className="font-semibold">{item.name}</p>
-                                <p className="text-sm text-muted-foreground">{item.variationName}</p>
+                       <div key={item.uniqueId} className="flex items-start justify-between gap-4 py-3 border-b border-dashed last:border-none">
+                            <div className="flex-1 space-y-1">
+                                <p className="text-lg font-bold leading-tight">{item.name}</p>
+                                <p className="text-base text-muted-foreground">{item.variationName}</p>
+                                
                                 {Object.entries(item.selectedChoices).map(([group, options]) => (
-                                    <p key={group} className="text-xs text-muted-foreground pl-2">
+                                    <p key={group} className="text-base text-muted-foreground">
                                         {group}: {options.join(', ')}
                                     </p>
                                 ))}
-                                <p className="font-price font-semibold text-primary mt-1">฿{item.totalPrice.toFixed(2)}</p>
+                                
+                                <p className="font-price font-bold text-xl text-primary pt-1">฿{item.totalPrice.toFixed(2)}</p>
                             </div>
-                            <div className="flex items-center gap-2">
-                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => adjustQuantity(item.uniqueId, -1)}>
+
+                            <div className="flex flex-col-reverse items-center gap-1">
+                                <Button variant="outline" size="icon" className="h-7 w-7 rounded-full" onClick={() => adjustQuantity(item.uniqueId, -1)}>
                                     {item.quantity === 1 ? <Trash2 className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
                                 </Button>
-                                <span className="font-bold w-4 text-center">{item.quantity}</span>
-                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => adjustQuantity(item.uniqueId, 1)}>
+                                <span className="font-bold w-5 text-center text-sm">{item.quantity}</span>
+                                <Button variant="outline" size="icon" className="h-7 w-7 rounded-full" onClick={() => adjustQuantity(item.uniqueId, 1)}>
                                     <Plus className="h-4 w-4" />
                                 </Button>
                             </div>
