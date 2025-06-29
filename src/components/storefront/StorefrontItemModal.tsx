@@ -66,43 +66,54 @@ export function StorefrontItemModal({
   };
 
   const handleSelection = (groupId: number, optionName: string, maxChoices: number, minChoices: number, currentIndex: number) => {
-    setSelections(prev => {
-        const oldSelectionsForGroup = prev[groupId] || [];
-        const wasSatisfied = oldSelectionsForGroup.length >= minChoices;
-
-        const newSelections = { ...prev };
-        let newSelectionsForGroup = [...oldSelectionsForGroup];
-        const isSelected = newSelectionsForGroup.includes(optionName);
-
-        if (maxChoices === 1) {
+    setSelections(prevSelections => {
+        const oldSelectionsForGroup = prevSelections[groupId] || [];
+        
+        let newSelectionsForGroup: string[];
+        if (maxChoices === 1) { // Radio button logic
             newSelectionsForGroup = [optionName];
-        } else {
+        } else { // Checkbox logic
+            const isSelected = oldSelectionsForGroup.includes(optionName);
             if (isSelected) {
-                newSelectionsForGroup = newSelectionsForGroup.filter(name => name !== optionName);
-            } else if (maxChoices === 0 || newSelectionsForGroup.length < maxChoices) {
-                newSelectionsForGroup.push(optionName);
-            }
-        }
-        newSelections[groupId] = newSelectionsForGroup;
-
-        const isNowSatisfied = newSelectionsForGroup.length >= minChoices;
-
-        if (isNowSatisfied && !wasSatisfied) {
-            for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
-                const nextGroup = relevantToppingGroups[i];
-                if (nextGroup.quantity_minimum > 0) {
-                    const nextGroupSelections = newSelections[nextGroup.id] || [];
-                    if (nextGroupSelections.length < nextGroup.quantity_minimum) {
-                        setTimeout(() => {
-                            groupRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 100);
-                        break; 
-                    }
+                newSelectionsForGroup = oldSelectionsForGroup.filter(name => name !== optionName);
+            } else {
+                if (maxChoices === 0 || oldSelectionsForGroup.length < maxChoices) {
+                    newSelectionsForGroup = [...oldSelectionsForGroup, optionName];
+                } else {
+                    newSelectionsForGroup = oldSelectionsForGroup;
                 }
             }
         }
         
-        return newSelections;
+        const newSelectionsState = { ...prevSelections, [groupId]: newSelectionsForGroup };
+
+        // --- Scroll Logic ---
+        const wasSatisfied = minChoices > 0 && oldSelectionsForGroup.length >= minChoices;
+        const isNowSatisfied = minChoices > 0 && newSelectionsForGroup.length >= minChoices;
+
+        if (isNowSatisfied && !wasSatisfied) {
+            let nextGroupIndex = -1;
+            for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
+                const nextGroup = relevantToppingGroups[i];
+                if (nextGroup.quantity_minimum > 0) {
+                    const nextGroupSelections = newSelectionsState[nextGroup.id] || [];
+                    if (nextGroupSelections.length < nextGroup.quantity_minimum) {
+                        nextGroupIndex = i;
+                        break; 
+                    }
+                }
+            }
+            if (nextGroupIndex !== -1) {
+                setTimeout(() => {
+                    const targetElement = groupRefs.current[nextGroupIndex];
+                    if (targetElement) {
+                        targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                }, 150);
+            }
+        }
+        
+        return newSelectionsState;
     });
   };
 
@@ -175,8 +186,8 @@ export function StorefrontItemModal({
                         }} className="space-y-1">
                              {item.variations.map((variation, index) => (
                                <React.Fragment key={variation.id}>
-                                {index > 0 && <Separator className="border-border border-dashed" />}
-                                <Label className="flex items-center p-3 cursor-pointer rounded-lg">
+                                {index > 0 && <div className="border-b border-dashed border-primary/20 my-1"></div>}
+                                <Label className={cn("flex items-center p-3 cursor-pointer rounded-lg", selectedVariation?.id === variation.id && "bg-white")}>
                                     <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
                                     <span className="text-base font-medium ml-3 flex-1">{variation.name}</span>
                                     <span className="font-semibold font-price text-base">฿{variation.price.toFixed(2)}</span>
@@ -225,8 +236,8 @@ export function StorefrontItemModal({
                                 >
                                     {group.options.map((option, optIndex) => (
                                         <React.Fragment key={option.id}>
-                                            {optIndex > 0 && <Separator className="border-border border-dashed" />}
-                                            <Label className="flex items-center p-3 cursor-pointer rounded-lg">
+                                            {optIndex > 0 && <div className="border-b border-dashed border-primary/20 my-1"></div>}
+                                            <Label className={cn("flex items-center p-3 cursor-pointer rounded-lg", groupSelections.includes(option.name) && "bg-white")}>
                                                 <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
                                                 <span className="text-base font-medium ml-3 flex-1">{option.name}</span>
                                                 <span className="font-semibold font-price text-base">{optionPriceDisplay(option.price)}</span>
@@ -238,13 +249,13 @@ export function StorefrontItemModal({
                                 <div className="space-y-1">
                                     {group.options.map((option, optIndex) => (
                                         <React.Fragment key={option.id}>
-                                            {optIndex > 0 && <Separator className="border-border border-dashed" />}
-                                            <Label className="flex items-center p-3 cursor-pointer rounded-lg">
+                                            {optIndex > 0 && <div className="border-b border-dashed border-primary/20 my-1"></div>}
+                                            <Label className={cn("flex items-center p-3 cursor-pointer rounded-lg", groupSelections.includes(option.name) && "bg-white")}>
                                                 <Checkbox
                                                     id={`opt-${option.id}`}
                                                     checked={groupSelections.includes(option.name)}
                                                     onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, group.quantity_minimum, index)}
-                                                    className="mr-3 h-5 w-5 rounded-md border-2"
+                                                    className="mr-3 h-5 w-5 rounded-md border-primary/50 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                                                 />
                                                 <span className="text-base font-medium flex-1">{option.name}</span>
                                                 <span className="text-base font-semibold font-price">{optionPriceDisplay(option.price)}</span>
