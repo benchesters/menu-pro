@@ -19,7 +19,7 @@ import { Plus, Minus, X } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { getLowestPrice } from '@/lib/storefront-utils';
-import { Card } from '../ui/card';
+import { Separator } from '../ui/separator';
 
 interface StorefrontItemModalProps {
   item: MenuItem;
@@ -68,8 +68,8 @@ export function StorefrontItemModal({
   const handleSelection = (groupId: number, optionName: string, maxChoices: number, minChoices: number, currentIndex: number) => {
     setSelections(prev => {
         const oldSelectionsForGroup = prev[groupId] || [];
+        const wasSatisfied = oldSelectionsForGroup.length >= minChoices;
 
-        // Calculate the new selections
         const newSelections = { ...prev };
         let newSelectionsForGroup = [...oldSelectionsForGroup];
         const isSelected = newSelectionsForGroup.includes(optionName);
@@ -85,12 +85,9 @@ export function StorefrontItemModal({
         }
         newSelections[groupId] = newSelectionsForGroup;
 
-        // Check if the state transition meets the criteria for scrolling
-        const wasSatisfied = oldSelectionsForGroup.length >= minChoices;
         const isNowSatisfied = newSelectionsForGroup.length >= minChoices;
 
         if (isNowSatisfied && !wasSatisfied) {
-            // Find next unsatisfied required group and scroll
             for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
                 const nextGroup = relevantToppingGroups[i];
                 if (nextGroup.quantity_minimum > 0) {
@@ -148,7 +145,7 @@ export function StorefrontItemModal({
             </DialogClose>
         </div>
 
-        <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto bg-muted">
+        <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto bg-background">
             <div className="relative">
                 <div className="relative h-64 w-full">
                     <Image src={item.imageUrl || `https://placehold.co/600x400.png`} alt={item.name} fill className="object-cover" data-ai-hint="food meal"/>
@@ -164,10 +161,10 @@ export function StorefrontItemModal({
                 <p className="mt-2 text-muted-foreground text-base">{item.description}</p>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-4">
+            <div className="p-4 sm:p-6 space-y-4 bg-background">
                 {item.variations.length > 1 && (
-                     <Card className="p-4 bg-background">
-                        <div className="flex justify-between items-center mb-2">
+                     <div className="p-4 bg-accent rounded-lg">
+                        <div className="flex justify-between items-center mb-1">
                             <h3 className="font-bold text-xl leading-tight">Size</h3>
                             <Badge variant="default">Required</Badge>
                         </div>
@@ -176,15 +173,18 @@ export function StorefrontItemModal({
                             const variation = item.variations.find(v => v.id.toString() === val);
                             if (variation) setSelectedVariation(variation);
                         }} className="space-y-1">
-                             {item.variations.map((variation) => (
-                                <Label key={variation.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors border border-transparent has-[:checked]:border-primary has-[:checked]:bg-accent">
+                             {item.variations.map((variation, index) => (
+                               <React.Fragment key={variation.id}>
+                                {index > 0 && <Separator className="border-border border-dashed" />}
+                                <Label className="flex items-center p-3 cursor-pointer rounded-lg">
                                     <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
                                     <span className="text-base font-medium ml-3 flex-1">{variation.name}</span>
                                     <span className="font-semibold font-price text-base">฿{variation.price.toFixed(2)}</span>
                                 </Label>
+                               </React.Fragment>
                              ))}
                         </RadioGroup>
-                    </Card>
+                    </div>
                 )}
                 
                 {relevantToppingGroups.map((group, index) => {
@@ -202,10 +202,10 @@ export function StorefrontItemModal({
                             key={group.id} 
                             ref={el => groupRefs.current[index] = el}
                             className={cn("p-4 transition-colors duration-300 rounded-lg", 
-                                isRequired && !isSatisfied ? 'bg-accent' : 'bg-background'
+                                isRequired && !isSatisfied ? 'bg-accent' : 'bg-muted'
                             )}
                         >
-                            <div className="flex justify-between items-center mb-2">
+                            <div className="flex justify-between items-center mb-1">
                                 <h3 className="font-bold text-xl leading-tight">{group.name}</h3>
                                 {isSatisfied ? (
                                     <Badge variant="secondary" className="bg-green-100 text-green-800 font-medium">Completed</Badge>
@@ -223,41 +223,47 @@ export function StorefrontItemModal({
                                     onValueChange={(val) => handleSelection(group.id, val, 1, group.quantity_minimum, index)}
                                     className="space-y-1"
                                 >
-                                    {group.options.map((option) => (
-                                        <Label key={option.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors border border-transparent has-[:checked]:border-primary has-[:checked]:bg-white">
-                                            <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
-                                            <span className="text-base font-medium ml-3 flex-1">{option.name}</span>
-                                            <span className="font-semibold font-price text-base">{optionPriceDisplay(option.price)}</span>
-                                        </Label>
+                                    {group.options.map((option, optIndex) => (
+                                        <React.Fragment key={option.id}>
+                                            {optIndex > 0 && <Separator className="border-border border-dashed" />}
+                                            <Label className="flex items-center p-3 cursor-pointer rounded-lg">
+                                                <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
+                                                <span className="text-base font-medium ml-3 flex-1">{option.name}</span>
+                                                <span className="font-semibold font-price text-base">{optionPriceDisplay(option.price)}</span>
+                                            </Label>
+                                        </React.Fragment>
                                     ))}
                                 </RadioGroup>
                             ) : (
                                 <div className="space-y-1">
-                                    {group.options.map((option) => (
-                                        <Label key={option.id} className="flex items-center p-3 cursor-pointer rounded-lg transition-colors border border-transparent has-[:checked]:border-primary has-[:checked]:bg-white">
-                                            <Checkbox
-                                                id={`opt-${option.id}`}
-                                                checked={groupSelections.includes(option.name)}
-                                                onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, group.quantity_minimum, index)}
-                                                className="mr-3 h-5 w-5 rounded-md bg-white border-2 border-primary text-primary data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground"
-                                            />
-                                            <span className="text-base font-medium flex-1">{option.name}</span>
-                                            <span className="text-base font-semibold font-price">{optionPriceDisplay(option.price)}</span>
-                                        </Label>
+                                    {group.options.map((option, optIndex) => (
+                                        <React.Fragment key={option.id}>
+                                            {optIndex > 0 && <Separator className="border-border border-dashed" />}
+                                            <Label className="flex items-center p-3 cursor-pointer rounded-lg">
+                                                <Checkbox
+                                                    id={`opt-${option.id}`}
+                                                    checked={groupSelections.includes(option.name)}
+                                                    onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, group.quantity_minimum, index)}
+                                                    className="mr-3 h-5 w-5 rounded-md border-2"
+                                                />
+                                                <span className="text-base font-medium flex-1">{option.name}</span>
+                                                <span className="text-base font-semibold font-price">{optionPriceDisplay(option.price)}</span>
+                                            </Label>
+                                        </React.Fragment>
                                     ))}
                                 </div>
                             )}
                         </div>
                     );
                 })}
-                 <Card className="p-4 space-y-2 bg-background">
+                 <div className="p-4 space-y-2 rounded-lg bg-muted">
                     <Label htmlFor="special-instructions" className="font-semibold text-lg">Special Instructions</Label>
-                    <Textarea id="special-instructions" placeholder="e.g. No peanuts, extra spicy..." className="bg-muted"/>
-                </Card>
+                    <Textarea id="special-instructions" placeholder="e.g. No peanuts, extra spicy..." className="bg-background"/>
+                </div>
             </div>
         </div>
         
-        <DialogFooter className="p-4 bg-background border-t flex-row !justify-between items-center w-full">
+        <DialogFooter className="p-4 bg-background border-t flex-row !justify-between items-center w-full mt-auto">
            <div className="flex items-center gap-2">
                 <Button variant="outline" size="icon" className="h-12 w-12 rounded-full" onClick={() => setQuantity(q => Math.max(1, q - 1))}>
                     <Minus className="h-6 w-6" />
