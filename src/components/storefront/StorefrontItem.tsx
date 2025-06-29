@@ -29,7 +29,7 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, quantity 
 
   return (
     <div className="product-tile" onClick={() => onOpenModal(item)}>
-      <div className="product-info flex-1 p-4">
+      <div className="product-info">
         <h2>{item.name}</h2>
         {item.description && <p className="line-clamp-2">{item.description}</p>}
         <p className="price mt-2">
@@ -48,7 +48,7 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, quantity 
         <Button 
           size="icon" 
           className={cn(
-            "absolute bottom-2 right-2 h-10 w-10 rounded-full shadow-lg",
+            "absolute bottom-4 right-4 h-10 w-10 rounded-full shadow-lg",
             quantity > 0 
               ? "bg-primary text-primary-foreground hover:bg-primary/90" 
               : "bg-card text-card-foreground border border-input hover:bg-muted"
