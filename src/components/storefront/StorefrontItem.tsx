@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -32,12 +31,12 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, quantity 
     <div className="product-tile" onClick={() => onOpenModal(item)}>
       <div className="product-info flex-1 pr-4">
         <h2>{item.name}</h2>
-        <p className="line-clamp-2">{item.description}</p>
+        {item.description && <p className="line-clamp-2">{item.description}</p>}
         <p className="price mt-2">
             {hasOptions ? 'from ' : ''}฿{lowestPrice.toFixed(2)}
         </p>
       </div>
-      <div className="flex flex-col items-end gap-2">
+      <div className="relative flex-shrink-0">
         <Image
           src={item.imageUrl || `https://placehold.co/112x112.png`}
           alt={item.name}
@@ -47,9 +46,13 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, quantity 
           data-ai-hint="food meal"
         />
         <Button 
-          variant={quantity > 0 ? 'default' : 'outline'}
           size="icon" 
-          className={cn("h-10 w-10 rounded-full", quantity > 0 && "bg-primary text-primary-foreground")}
+          className={cn(
+            "absolute -bottom-2 -right-2 h-10 w-10 rounded-full shadow-lg",
+            quantity > 0 
+              ? "bg-primary text-primary-foreground hover:bg-primary/90" 
+              : "bg-card text-card-foreground border border-input hover:bg-muted"
+          )}
           onClick={handleButtonClick}
         >
           {quantity > 0 ? <span className="font-bold text-lg">{quantity}</span> : <Plus className="h-5 w-5" />}
