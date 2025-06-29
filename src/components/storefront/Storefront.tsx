@@ -209,6 +209,31 @@ export function Storefront({ restaurant }: StorefrontProps) {
   return (
     <>
       <TopBar restaurant={restaurant} cartItemCount={totalCartItems} />
+      
+      <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20 py-4 border-b">
+        <div className="max-w-7xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8">
+            <div className="relative flex-shrink-0 w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+              <Input
+                  type="text"
+                  placeholder="Search in menu..."
+                  className="w-full pl-10 rounded-full h-12 text-base"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+              />
+                {searchQuery && (
+                  <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => setSearchQuery('')}>
+                      <X className="h-5 w-5" />
+                  </Button>
+              )}
+          </div>
+          <StorefrontCategorySlider
+              categorizedFoods={categorizedFoods}
+              activeSection={activeSection}
+          />
+        </div>
+      </div>
+
       <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 font-body">
         <header className="mb-6">
             <h1 className="text-4xl font-bold font-headline mb-2">{restaurant.restaurant_name}</h1>
@@ -218,7 +243,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     <Clock className="h-5 w-5 text-primary" />
                     <span>Delivery: {restaurant.schedules?.[0] ? `${restaurant.schedules[0].opening_time} - ${restaurant.schedules[0].closing_time}` : 'Not available'}</span>
                 </div>
-                 {restaurant.phone_number && (
+                  {restaurant.phone_number && (
                     <div className="flex items-center gap-2">
                         <Phone className="h-5 w-5 text-primary" />
                         <span>{restaurant.phone_number}</span>
@@ -227,36 +252,12 @@ export function Storefront({ restaurant }: StorefrontProps) {
             </div>
         </header>
 
-        <div className="sticky top-[60px] bg-background/95 backdrop-blur-sm z-20 py-4 border-b">
-          <div className="max-w-7xl mx-auto flex items-center gap-4">
-             <div className="relative flex-shrink-0 w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                    type="text"
-                    placeholder="Search in menu..."
-                    className="w-full pl-10 rounded-full h-12 text-base"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                />
-                 {searchQuery && (
-                    <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => setSearchQuery('')}>
-                        <X className="h-5 w-5" />
-                    </Button>
-                )}
-            </div>
-            <StorefrontCategorySlider
-                categorizedFoods={categorizedFoods}
-                activeSection={activeSection}
-            />
-          </div>
-        </div>
-        
-        <div className="flex flex-col lg:flex-row gap-8 mt-6">
+        <div className="flex flex-col lg:flex-row gap-8">
             <main className="flex-1">
                 {searchQuery ? (
                     <div className="space-y-8">
                         <h2 className="text-2xl font-bold">Found {searchResults.length} results for "{searchQuery}"</h2>
-                         <div className="grid md:grid-cols-2 gap-4">
+                          <div className="grid md:grid-cols-2 gap-4">
                             {searchResults.map(item => (
                                 <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} quantity={itemQuantities.get(item.id) || 0} />
                             ))}
@@ -277,7 +278,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     </div>
                 )}
             </main>
-            <aside className="w-full lg:w-96 lg:sticky lg:top-28 self-start">
+            <aside className="w-full lg:w-96 lg:sticky lg:top-[125px] self-start">
                 <Card className="shadow-lg">
                     <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
                 </Card>

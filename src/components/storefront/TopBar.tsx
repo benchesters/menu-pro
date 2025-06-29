@@ -17,7 +17,7 @@ interface TopBarProps {
 export function TopBar({ restaurant, cartItemCount }: TopBarProps) {
   return (
     <>
-      <header className="bg-white shadow-sm py-3 px-4 relative z-50">
+      <header className="bg-white shadow-sm py-3 px-4 sticky top-0 z-30">
         <div className="max-w-screen-xl mx-auto flex items-center justify-between">
           {/* Left: Logo */}
           <div className="flex items-center">
