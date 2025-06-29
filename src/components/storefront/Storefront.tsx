@@ -39,13 +39,18 @@ export function Storefront({ restaurant }: StorefrontProps) {
   
   // Scroll tracking for active section
   useEffect(() => {
+    if (searchQuery) return; // Disable scroll tracking during search
+
     const handleScroll = () => {
       const scrollPosition = window.scrollY;
+      // Adjust offset to account for sticky header
+      const offset = 150; 
+      
       for (const [category] of categorizedFoods) {
         const section = document.getElementById(category);
         if (section) {
           const { offsetTop, offsetHeight } = section;
-          if (scrollPosition >= offsetTop - 150 && scrollPosition < offsetTop + offsetHeight - 150) {
+          if (scrollPosition >= offsetTop - offset && scrollPosition < offsetTop + offsetHeight - offset) {
             setActiveSection(category);
             break;
           }
@@ -54,7 +59,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [categorizedFoods]);
+  }, [categorizedFoods, searchQuery]);
 
   const allItems = useMemo(() => restaurant.menu.menu_categories.flatMap(cat => cat.products), [restaurant.menu.menu_categories]);
 
@@ -69,11 +74,16 @@ export function Storefront({ restaurant }: StorefrontProps) {
   }, [searchQuery, allItems]);
   
   const handleOpenModal = (item: MenuItem) => {
+    const existingCartItem = cartItems.find(cartItem => cartItem.id === item.id);
+    
     setModalItem(item);
-    setModalQuantity(1);
-    setModalSelections({});
+    setModalQuantity(existingCartItem?.quantity || 1);
+    setModalSelections(existingCartItem?.selections ? JSON.parse(JSON.stringify(existingCartItem.selections)) : {});
     if (item.variations.length > 0) {
-      setModalVariation(item.variations[0]);
+      const initialVariation = existingCartItem 
+        ? item.variations.find(v => v.id === existingCartItem.variationId) || item.variations[0]
+        : item.variations[0];
+      setModalVariation(initialVariation);
     }
   };
 
@@ -95,10 +105,10 @@ export function Storefront({ restaurant }: StorefrontProps) {
       .filter((g): g is ToppingGroup => !!g);
 
     for (const group of toppingGroups) {
-      const selections = modalSelections[group.id] || [];
-      if (selections.length > 0) {
+      const selectionsForGroup = modalSelections[group.id] || [];
+      if (selectionsForGroup.length > 0) {
         selectedChoices[group.name] = [];
-        for (const optionName of selections) {
+        for (const optionName of selectionsForGroup) {
           const option = group.options.find(opt => opt.name === optionName);
           if (option) {
             additionalPrice += option.price;
@@ -113,7 +123,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
     
     if (existingItemIndex > -1) {
       const updatedCart = [...cartItems];
-      updatedCart[existingItemIndex].quantity += modalQuantity;
+      updatedCart[existingItemIndex].quantity = modalQuantity;
       setCartItems(updatedCart);
     } else {
       const newCartItem: CartItem = {
@@ -167,11 +177,9 @@ export function Storefront({ restaurant }: StorefrontProps) {
       const newQuantity = currentCart[itemIndex].quantity + change;
   
       if (newQuantity <= 0) {
-        // Return a new array without the item
         return currentCart.filter((_, i) => i !== itemIndex);
       }
   
-      // Return a new array with the updated item
       return currentCart.map((item, i) =>
         i === itemIndex ? { ...item, quantity: newQuantity } : item
       );
@@ -186,6 +194,14 @@ export function Storefront({ restaurant }: StorefrontProps) {
 
     return hasMissingMandatoryOptions(modalSelections, toppingGroups);
   }, [modalItem, modalVariation, modalSelections, restaurant.menu.toppings]);
+  
+  const itemQuantities = useMemo(() => {
+    const quantities = new Map<string, number>();
+    cartItems.forEach(item => {
+      quantities.set(item.id, (quantities.get(item.id) || 0) + item.quantity);
+    });
+    return quantities;
+  }, [cartItems]);
 
 
   return (
@@ -224,7 +240,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                         <h2 className="text-2xl font-bold">Found {searchResults.length} results for "{searchQuery}"</h2>
                          <div className="grid md:grid-cols-2 gap-4">
                             {searchResults.map(item => (
-                                <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly}/>
+                                <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} quantity={itemQuantities.get(item.id) || 0} />
                             ))}
                         </div>
                     </div>
@@ -235,7 +251,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                         <h2 className="text-2xl font-bold mb-4">{category}</h2>
                         <div className="grid md:grid-cols-2 gap-4">
                             {items.map(item => (
-                            <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly}/>
+                            <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} quantity={itemQuantities.get(item.id) || 0} />
                             ))}
                         </div>
                         </section>
@@ -261,7 +277,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             selectedVariation={modalVariation}
             setSelectedVariation={setModalVariation}
             selections={modalSelections}
-            setSelections={setModalSelections}
+            setSelections={setSelections}
             toppingGroups={restaurant.menu.toppings || []}
             isAddToCartDisabled={isAddToCartDisabled}
         />

@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import type { CartItem } from '@/lib/types';
 import { Plus, Minus, Trash2 } from 'lucide-react';
 import Image from 'next/image';
+import { useState } from 'react';
+import { cn } from '@/lib/utils';
 
 interface StorefrontCartProps {
   cartItems: CartItem[];
@@ -12,13 +14,28 @@ interface StorefrontCartProps {
 }
 
 export function StorefrontCart({ cartItems, adjustQuantity }: StorefrontCartProps) {
+    const [deliveryOption, setDeliveryOption] = useState<'delivery' | 'pickup'>('delivery');
     const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
     const totalPrice = cartItems.reduce((sum, item) => sum + item.totalPrice * item.quantity, 0);
 
     return (
         <div className="flex flex-col h-full bg-card text-card-foreground">
             <div className="p-6 border-b">
-                <h2 className="text-xl font-bold">Your Cart ({totalItems})</h2>
+                <div className="flex items-center gap-2 mb-4">
+                    <Button
+                        onClick={() => setDeliveryOption('delivery')}
+                        className={cn("flex-1 rounded-full", deliveryOption === 'delivery' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80')}
+                    >
+                        Delivery
+                    </Button>
+                    <Button
+                        onClick={() => setDeliveryOption('pickup')}
+                        className={cn("flex-1 rounded-full", deliveryOption === 'pickup' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80')}
+                    >
+                        Pick-up
+                    </Button>
+                </div>
+                <h2 className="text-xl font-bold text-center">Your Cart ({totalItems})</h2>
             </div>
             <div className="flex-1 overflow-y-auto p-6">
                 {cartItems.length === 0 ? (
@@ -42,11 +59,11 @@ export function StorefrontCart({ cartItems, adjustQuantity }: StorefrontCartProp
                                 <p className="font-price font-semibold text-primary mt-1">฿{item.totalPrice.toFixed(2)}</p>
                             </div>
                             <div className="flex items-center gap-2">
-                                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => adjustQuantity(item.uniqueId, -1)}>
+                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => adjustQuantity(item.uniqueId, -1)}>
                                     {item.quantity === 1 ? <Trash2 className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
                                 </Button>
                                 <span className="font-bold w-4 text-center">{item.quantity}</span>
-                                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => adjustQuantity(item.uniqueId, 1)}>
+                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => adjustQuantity(item.uniqueId, 1)}>
                                     <Plus className="h-4 w-4" />
                                 </Button>
                             </div>

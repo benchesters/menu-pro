@@ -6,20 +6,22 @@ import { MenuItem } from '@/lib/types';
 import Image from 'next/image';
 import { Plus } from 'lucide-react';
 import { getLowestPrice, foodHasOptions } from '@/lib/storefront-utils';
+import { cn } from '@/lib/utils';
 
 interface StorefrontItemProps {
   item: MenuItem;
   onOpenModal: (item: MenuItem) => void;
   onAddItemDirectly: (item: MenuItem) => void;
+  quantity: number;
 }
 
-export function StorefrontItem({ item, onOpenModal, onAddItemDirectly }: StorefrontItemProps) {
+export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, quantity }: StorefrontItemProps) {
   const lowestPrice = getLowestPrice(item.variations);
   const hasOptions = foodHasOptions(item);
 
   const handleButtonClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
-    if (hasOptions) {
+    if (quantity > 0 || hasOptions) {
       onOpenModal(item);
     } else {
       onAddItemDirectly(item);
@@ -45,12 +47,12 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly }: Storefr
           data-ai-hint="food meal"
         />
         <Button 
-          variant="outline" 
+          variant={quantity > 0 ? 'default' : 'outline'}
           size="icon" 
-          className="h-10 w-10 rounded-full"
+          className={cn("h-10 w-10 rounded-full", quantity > 0 && "bg-primary text-primary-foreground")}
           onClick={handleButtonClick}
         >
-          <Plus className="h-5 w-5" />
+          {quantity > 0 ? <span className="font-bold text-lg">{quantity}</span> : <Plus className="h-5 w-5" />}
         </Button>
       </div>
     </div>

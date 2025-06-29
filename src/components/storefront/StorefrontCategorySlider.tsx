@@ -44,7 +44,7 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
             onClick={(e) => scrollToSection(e, category)}
             className={cn(
                 "rounded-full text-base whitespace-nowrap px-4 py-2 h-auto",
-                activeSection === category && 'bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary'
+                activeSection === category && 'bg-primary/10 text-primary font-bold hover:bg-primary/20 hover:text-primary'
             )}
           >
             {category} ({foods.length})
