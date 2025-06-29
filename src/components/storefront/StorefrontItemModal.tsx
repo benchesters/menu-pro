@@ -120,21 +120,22 @@ export function StorefrontItemModal({
         <div className="px-6 pb-6 space-y-6">
             {item.variations.length > 1 && (
                 <div className="p-4 rounded-lg border bg-accent/60">
-                    <div className="flex justify-between items-center mb-4">
+                    <div className="flex justify-between items-center mb-1">
                         <h3 className="font-semibold text-lg">Variation</h3>
                         <Badge variant="default">Required</Badge>
                     </div>
+                     <p className="text-sm text-muted-foreground mb-4">Select 1</p>
                     <RadioGroup value={selectedVariation?.id.toString()} onValueChange={(val) => {
                         const variation = item.variations.find(v => v.id.toString() === val);
                         if (variation) setSelectedVariation(variation);
                     }} className="space-y-2">
                          {item.variations.map(variation => (
                             <Label key={variation.id} className="flex items-center justify-between p-3 border rounded-md cursor-pointer hover:bg-muted bg-background">
-                                <span>{variation.name}</span>
-                                <div className="flex items-center gap-4">
-                                    <span className="font-semibold font-price">฿{variation.price.toFixed(2)}</span>
+                                <div className="flex items-center gap-3">
                                     <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
+                                    <span>{variation.name}</span>
                                 </div>
+                                <span className="font-semibold font-price">฿{variation.price.toFixed(2)}</span>
                             </Label>
                          ))}
                     </RadioGroup>
@@ -146,6 +147,10 @@ export function StorefrontItemModal({
                 if (!group) return null;
 
                 const isRequired = group.quantity_minimum > 0;
+                const isRadio = group.quantity_maximum === 1;
+                const subtitle = isRadio
+                    ? `Select ${group.quantity_minimum}`
+                    : `Select up to ${group.quantity_maximum || 'any'}`;
 
                 return (
                     <div key={group.id} className={cn("p-4 rounded-lg border", isRequired ? 'bg-accent/60' : 'bg-card')}>
@@ -153,22 +158,43 @@ export function StorefrontItemModal({
                             <h3 className="font-semibold text-lg">{group.name}</h3>
                             {isRequired && <Badge variant="default">Required</Badge>}
                         </div>
-                        <p className="text-sm text-muted-foreground mb-4">Select up to {group.quantity_maximum || 'any'}</p>
-                        <div className="space-y-2">
-                            {group.options.map(option => (
-                                <Label key={option.id} className="flex items-center p-3 border rounded-md cursor-pointer hover:bg-muted/50 bg-background">
-                                    <Checkbox
-                                        id={`opt-${option.id}`}
-                                        checked={(selections[group.id] || []).includes(option.name)}
-                                        onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum)}
-                                    />
-                                    <span className="ml-3 flex-1">{option.name}</span>
-                                    {option.price > 0 && <span className="text-sm font-semibold font-price">+ ฿{option.price.toFixed(2)}</span>}
-                                </Label>
-                            ))}
-                        </div>
+                        <p className="text-sm text-muted-foreground mb-4">{subtitle}</p>
+
+                        {isRadio ? (
+                            <RadioGroup
+                                value={(selections[group.id] || [])[0]}
+                                onValueChange={(val) => handleSelection(group.id, val, 1)}
+                                className="space-y-2"
+                            >
+                                {group.options.map(option => (
+                                    <Label key={option.id} className="flex items-center justify-between p-3 border rounded-md cursor-pointer hover:bg-muted bg-background">
+                                        <div className="flex items-center gap-3">
+                                            <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
+                                            <span>{option.name}</span>
+                                        </div>
+                                        {option.price > 0 && <span className="text-sm font-semibold font-price">+ ฿{option.price.toFixed(2)}</span>}
+                                    </Label>
+                                ))}
+                            </RadioGroup>
+                        ) : (
+                            <div className="space-y-2">
+                                {group.options.map(option => (
+                                    <Label key={option.id} className="flex items-center justify-between p-3 border rounded-md cursor-pointer hover:bg-muted/50 bg-background">
+                                        <div className="flex items-center gap-3">
+                                            <Checkbox
+                                                id={`opt-${option.id}`}
+                                                checked={(selections[group.id] || []).includes(option.name)}
+                                                onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum)}
+                                            />
+                                            <span>{option.name}</span>
+                                        </div>
+                                        {option.price > 0 && <span className="text-sm font-semibold font-price">+ ฿{option.price.toFixed(2)}</span>}
+                                    </Label>
+                                ))}
+                            </div>
+                        )}
                     </div>
-                )
+                );
             })}
              <div className="space-y-2 pt-2">
                 <Label htmlFor="special-instructions" className="font-semibold text-lg">Special Instructions</Label>
