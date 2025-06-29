@@ -8,11 +8,14 @@ import { ClipboardList, PartyPopper } from 'lucide-react';
 import { LoginButton } from '@/components/auth/LoginButton';
 import Link from 'next/link';
 
-export const dynamic = 'force-dynamic';
-
-export default async function LoginPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
-  const redirectTo = (searchParams?.redirect_to as string) ?? '/admin';
-  const status = (searchParams?.status as string) ?? '';
+export default async function LoginPage({ 
+  searchParams 
+}: { 
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }> 
+}) {
+  const params = await searchParams;
+  const redirectTo = (params?.redirect_to as string) ?? '/admin';
+  const status = (params?.status as string) ?? '';
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-muted/40 p-4">

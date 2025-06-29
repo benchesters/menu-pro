@@ -25,7 +25,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const heads = headers();
+  const heads = await headers();
   // Read the pathname from the header set by the middleware
   const pathname = heads.get('x-pathname') || '';
 

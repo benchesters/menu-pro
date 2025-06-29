@@ -5,9 +5,14 @@ import { TrashDashboard } from '@/components/trash/TrashDashboard';
 import { getRestaurantData, getDeletedData } from '@/lib/data';
 import { MasterDashboard } from '@/components/layout/MasterDashboard';
 
-export default async function ManagementPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
-  const restaurantId = searchParams.restaurant_id ? parseInt(searchParams.restaurant_id as string) : 99999;
-  const view = (searchParams.view as string) || 'menu';
+export default async function ManagementPage({ 
+  searchParams 
+}: { 
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }> 
+}) {
+  const params = await searchParams;
+  const restaurantId = params.restaurant_id ? parseInt(params.restaurant_id as string) : 99999;
+  const view = (params.view as string) || 'menu';
 
   // Fetch all data needed for any view upfront.
   const restaurantData = await getRestaurantData(restaurantId, { includeMenu: true, includeChoiceGroups: true });
