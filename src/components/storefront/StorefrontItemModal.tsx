@@ -74,22 +74,28 @@ export function StorefrontItemModal({
         } else {
             if (isSelected) {
                 currentGroupSelections = currentGroupSelections.filter(name => name !== optionName);
-            } else if (currentGroupSelections.length < (maxChoices || 99)) {
+            } else if (maxChoices === 0 || currentGroupSelections.length < maxChoices) {
                 currentGroupSelections.push(optionName);
             }
             newSelections[groupId] = currentGroupSelections;
         }
 
         const currentGroup = relevantToppingGroups[currentIndex];
-        const wasSatisfied = (prev[groupId] || []).length >= currentGroup.quantity_minimum;
-        const isNowSatisfied = (newSelections[groupId] || []).length >= currentGroup.quantity_minimum;
+        const updatedSelectionsCount = newSelections[groupId]?.length || 0;
         
-        if (!wasSatisfied && isNowSatisfied) {
+        let shouldScroll = false;
+        if (currentGroup.quantity_maximum === 1) { // Radio group, always scroll on change
+             shouldScroll = true;
+        } else if (currentGroup.quantity_maximum > 1 && updatedSelectionsCount === currentGroup.quantity_maximum) { // Checkbox group is full
+             shouldScroll = true;
+        }
+        
+        if (shouldScroll) {
             for (let i = currentIndex + 1; i < relevantToppingGroups.length; i++) {
                 const nextGroup = relevantToppingGroups[i];
                 if (nextGroup.quantity_minimum > 0) {
-                    const isNextSatisfied = (newSelections[nextGroup.id] || []).length >= nextGroup.quantity_minimum;
-                    if (!isNextSatisfied) {
+                    const nextGroupSelections = newSelections[nextGroup.id] || [];
+                    if (nextGroupSelections.length < nextGroup.quantity_minimum) {
                         setTimeout(() => {
                             groupRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }, 100);
@@ -162,9 +168,9 @@ export function StorefrontItemModal({
             <div className="px-6 pb-6 space-y-4">
                 {item.variations.length > 1 && (
                      <div className="p-4 rounded-lg border bg-card">
-                        <div className="flex justify-between items-start mb-4">
+                        <div className="flex justify-between items-start mb-2">
                             <div>
-                                <h3 className="font-semibold text-lg leading-tight">Variation</h3>
+                                <h3 className="font-semibold text-lg leading-tight">Size</h3>
                                 <div className="text-sm text-muted-foreground">Select 1</div>
                             </div>
                             <Badge variant="default">Required</Badge>
@@ -179,9 +185,9 @@ export function StorefrontItemModal({
                                 )}>
                                     <div className="flex items-center gap-3">
                                         <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
-                                        <span>{variation.name}</span>
+                                        <span className="text-lg">{variation.name}</span>
                                     </div>
-                                    <span className="font-semibold font-price">฿{variation.price.toFixed(2)}</span>
+                                    <span className="font-semibold font-price text-lg">฿{variation.price.toFixed(2)}</span>
                                 </Label>
                              ))}
                         </RadioGroup>
@@ -202,10 +208,10 @@ export function StorefrontItemModal({
                             key={group.id} 
                             ref={el => groupRefs.current[index] = el}
                             className={cn("p-4 rounded-lg transition-colors duration-300", 
-                                isRequired ? (isSatisfied ? 'bg-muted/50' : 'bg-accent') : 'bg-card'
+                                isRequired ? (isSatisfied ? 'bg-muted/50' : 'bg-accent') : 'bg-card border'
                             )}
                         >
-                            <div className="flex justify-between items-start mb-4">
+                            <div className="flex justify-between items-start mb-2">
                                 <div>
                                     <h3 className="font-semibold text-lg leading-tight">{group.name}</h3>
                                     <div className="text-sm text-muted-foreground">{subtitle}</div>
@@ -225,9 +231,9 @@ export function StorefrontItemModal({
                                         )}>
                                             <div className="flex items-center gap-3">
                                                 <RadioGroupItem value={option.name} id={`opt-${option.id}`} />
-                                                <span>{option.name}</span>
+                                                <span className="text-lg">{option.name}</span>
                                             </div>
-                                            <span className="text-sm font-semibold font-price">{optionPriceDisplay(option.price)}</span>
+                                            <span className="text-lg font-semibold font-price">{optionPriceDisplay(option.price)}</span>
                                         </Label>
                                     ))}
                                 </RadioGroup>
@@ -243,9 +249,9 @@ export function StorefrontItemModal({
                                                     checked={groupSelections.includes(option.name)}
                                                     onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, index)}
                                                 />
-                                                <span>{option.name}</span>
+                                                <span className="text-lg">{option.name}</span>
                                             </div>
-                                            <span className="text-sm font-semibold font-price">{optionPriceDisplay(option.price)}</span>
+                                            <span className="text-lg font-semibold font-price">{optionPriceDisplay(option.price)}</span>
                                         </Label>
                                     ))}
                                 </div>
