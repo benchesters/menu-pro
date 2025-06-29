@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { getRestaurantListAction } from '@/lib/actions';
 import { getIronSession } from 'iron-session';
 import { sessionOptions, type SessionData } from '@/lib/session';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 export const metadata: Metadata = {
   title: 'Menu Management',
@@ -24,9 +24,15 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  const heads = headers();
+  const pathname = heads.get('next-url') || '';
+  const isPublicPage = pathname === '/login' || pathname === '/signup';
+
+  // Only fetch session for protected pages to avoid rendering conflicts on public pages.
+  const session = isPublicPage ? ({} as SessionData) : await getIronSession<SessionData>(cookies(), sessionOptions);
   const isLoggedIn = session.isLoggedIn ?? false;
-  const restaurants = await getRestaurantListAction();
+  // Only fetch restaurants if the user is logged in and will see the dashboard.
+  const restaurants = isLoggedIn ? await getRestaurantListAction() : [];
 
   return (
     <html lang="en" suppressHydrationWarning>
