@@ -122,3 +122,22 @@ export interface Restaurant {
     cuisine_th?: string;
     clientDetails?: ClientDetails;
 }
+
+export interface CartItemChoice {
+  [groupId: number]: {
+    id: number;
+    name: string;
+    price: number;
+  }[];
+}
+
+export interface CartItem {
+  uniqueId: string; // A unique identifier for this specific combination of item, variation, and choices
+  id: string;
+  name: string;
+  quantity: number;
+  totalPrice: number; // Price of one unit with selected options
+  variationId: number;
+  variationName: string;
+  selectedChoices: { [groupName: string]: string[] };
+}

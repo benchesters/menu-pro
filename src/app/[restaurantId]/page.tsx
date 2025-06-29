@@ -2,7 +2,6 @@
 import { getRestaurantData } from '@/lib/data';
 import { PublicMenu } from '@/components/public/PublicMenu';
 import type { Metadata } from 'next';
-import type { Restaurant } from '@/lib/types';
 
 export async function generateMetadata({ params }: { params: { restaurantId: string } }): Promise<Metadata> {
   const restaurantId = parseInt(params.restaurantId);
@@ -47,16 +46,16 @@ export default async function PublicMenuPage({ params }: { params: { restaurantI
   
   if (!isPubliclyVisible) {
       return (
-        <div className="flex items-center justify-center h-screen bg-gray-50">
-            <div className="text-center p-8">
-                <h1 className="text-2xl font-bold text-gray-800">Menu Not Available</h1>
+        <div className="flex items-center justify-center h-screen bg-muted">
+            <div className="text-center p-8 bg-card rounded-lg shadow-md">
+                <h1 className="text-2xl font-bold text-card-foreground">Menu Not Available</h1>
                 <p className="text-muted-foreground mt-2">This restaurant's menu is not currently public.</p>
             </div>
         </div>
     );
   }
 
-
+  // We parse and stringify to ensure only serializable data is passed to the client component.
   return (
     <PublicMenu restaurant={JSON.parse(JSON.stringify(restaurant))} />
   );
