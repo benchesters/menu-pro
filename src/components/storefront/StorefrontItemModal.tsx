@@ -112,14 +112,14 @@ export function StorefrontItemModal({
         </div>
         
         <div className="p-6">
-            <h1 className="text-3xl font-bold">{item.name}</h1>
-            <p className="font-price text-2xl font-semibold mt-2">฿{currentPrice.toFixed(2)}</p>
-            <p className="mt-4 text-base text-muted-foreground">{item.description}</p>
+            <h1 className="text-2xl font-bold">{item.name}</h1>
+            <p className="font-price text-xl font-semibold mt-1">฿{currentPrice.toFixed(2)}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{item.description}</p>
         </div>
 
-        <div className="px-6 pb-6 space-y-4">
+        <div className="px-6 pb-6 space-y-6">
             {item.variations.length > 1 && (
-                <div className="p-4 rounded-lg border bg-accent">
+                <div className="p-4 rounded-lg border bg-accent/60">
                     <div className="flex justify-between items-center mb-4">
                         <h3 className="font-semibold text-lg">Variation</h3>
                         <Badge variant="default">Required</Badge>
@@ -132,7 +132,7 @@ export function StorefrontItemModal({
                             <Label key={variation.id} className="flex items-center justify-between p-3 border rounded-md cursor-pointer hover:bg-muted bg-background">
                                 <span>{variation.name}</span>
                                 <div className="flex items-center gap-4">
-                                    <span className="font-semibold">฿{variation.price.toFixed(2)}</span>
+                                    <span className="font-semibold font-price">฿{variation.price.toFixed(2)}</span>
                                     <RadioGroupItem value={variation.id.toString()} id={`var-${variation.id}`} />
                                 </div>
                             </Label>
@@ -148,7 +148,7 @@ export function StorefrontItemModal({
                 const isRequired = group.quantity_minimum > 0;
 
                 return (
-                    <div key={group.id} className={cn("p-4 rounded-lg border", isRequired ? 'bg-accent' : 'bg-card')}>
+                    <div key={group.id} className={cn("p-4 rounded-lg border", isRequired ? 'bg-accent/60' : 'bg-card')}>
                         <div className="flex justify-between items-center mb-1">
                             <h3 className="font-semibold text-lg">{group.name}</h3>
                             {isRequired && <Badge variant="default">Required</Badge>}
@@ -163,15 +163,15 @@ export function StorefrontItemModal({
                                         onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum)}
                                     />
                                     <span className="ml-3 flex-1">{option.name}</span>
-                                    {option.price > 0 && <span className="text-sm font-semibold">+ ฿{option.price.toFixed(2)}</span>}
+                                    {option.price > 0 && <span className="text-sm font-semibold font-price">+ ฿{option.price.toFixed(2)}</span>}
                                 </Label>
                             ))}
                         </div>
                     </div>
                 )
             })}
-             <div className="space-y-2 pt-4">
-                <Label htmlFor="special-instructions" className="font-semibold">Special Instructions</Label>
+             <div className="space-y-2 pt-2">
+                <Label htmlFor="special-instructions" className="font-semibold text-lg">Special Instructions</Label>
                 <Textarea id="special-instructions" placeholder="e.g. No peanuts, extra spicy..."/>
             </div>
         </div>
