@@ -84,6 +84,10 @@
   html {
     font-family: 'Open Sans', sans-serif;
   }
+  body.bg-gray-100 {
+    font-size: 16px;
+    color: #7B8084;
+  }
 }
 
 @layer components {
@@ -154,9 +158,15 @@
     z-index: 10;
   }
 
+  .section-header {
+    color: #2E3138;
+    font-size: 24px;
+    font-weight: 700;
+  }
+
   /* Custom public menu styles */
   .product-tile {
-    @apply flex justify-between items-center bg-card rounded-lg cursor-pointer transition-shadow duration-200 ease-in-out hover:shadow-lg;
+    @apply flex items-center bg-card cursor-pointer transition-shadow duration-200 ease-in-out hover:shadow-lg;
     padding: 0.7rem;
     border-radius: 0.5rem;
     border: 1px solid #dcdcdc;
@@ -166,13 +176,22 @@
     @apply flex-1 pr-2;
   }
   .product-info h2 {
-    @apply text-lg font-bold text-card-foreground;
+    font-size: 20px;
+    font-weight: 700;
+    color: #2E3138;
   }
   .product-info p {
-    @apply text-sm text-muted-foreground mt-1;
+    font-size: 18px;
+    font-weight: 400;
+    margin-top: 0.25rem;
+    transition: color 0.2s ease-in-out;
   }
    .product-info .price {
-    @apply text-base font-price font-semibold text-foreground;
+    @apply text-base font-price font-semibold;
+    color: #2E3138;
+  }
+  .product-tile:hover .product-info p {
+    color: #2E3138;
   }
   .food-image {
     @apply object-cover w-32 h-32 flex-shrink-0 rounded-md;
