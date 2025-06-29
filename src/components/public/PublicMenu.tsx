@@ -1,65 +1,70 @@
 
 'use client';
 
-import type { Restaurant, MenuCategory, ProductVariation } from '@/lib/types';
-import Image from 'next/image';
+import { useState, useMemo } from 'react';
+import type { Restaurant } from '@/lib/types';
+import { PublicMenuItem } from './PublicMenuItem';
+import { CategoryFilters } from '@/components/menu/CategoryFilters';
 
 interface PublicMenuProps {
-    restaurant: Restaurant;
+  restaurant: Restaurant;
 }
 
-const getDisplayPrice = (variations: ProductVariation[]) => {
-    if (!variations || variations.length === 0) return '';
-    const prices = variations.map(v => v.price);
-    const minPrice = Math.min(...prices);
-    const maxPrice = Math.max(...prices);
-    if (minPrice === maxPrice) {
-        return `฿${minPrice.toFixed(2)}`;
-    }
-    return `From ฿${minPrice.toFixed(2)}`;
-};
+const ALL_CATEGORIES = 'All';
 
 export function PublicMenu({ restaurant }: PublicMenuProps) {
-    const visibleCategories = restaurant.menu.menu_categories.filter(c => c.visible && c.products.length > 0);
+  const [activeCategory, setActiveCategory] = useState(ALL_CATEGORIES);
 
-    return (
-        <div className="max-w-4xl mx-auto bg-white min-h-screen">
-            <header className="p-4 md:p-8 text-center border-b">
-                <h1 className="text-4xl font-bold font-headline">{restaurant.restaurant_name}</h1>
-                <p className="text-muted-foreground mt-2">{restaurant.cuisine}</p>
-            </header>
+  const categories = useMemo(() => {
+    const allCats = restaurant.menu.menu_categories
+      .filter(cat => cat.products.length > 0 && cat.visible)
+      .map(cat => cat.name);
+    return [ALL_CATEGORIES, ...new Set(allCats)];
+  }, [restaurant.menu.menu_categories]);
 
-            <div className="p-4 md:p-8">
-                {visibleCategories.map(category => (
-                    <section key={category.id} id={category.id} className="mb-12">
-                        <h2 className="text-3xl font-bold font-headline mb-6 border-b pb-2">{category.name}</h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            {category.products.map(item => (
-                                <div key={item.id} className="flex gap-4">
-                                    <div className="flex-shrink-0">
-                                        <Image
-                                            src={item.imageUrl || 'https://placehold.co/150x150.png'}
-                                            alt={item.name}
-                                            width={150}
-                                            height={150}
-                                            className="rounded-lg object-cover w-[100px] h-[100px] md:w-[150px] md:h-[150px]"
-                                            data-ai-hint="food meal"
-                                        />
-                                    </div>
-                                    <div className="flex-1">
-                                        <h3 className="text-lg font-semibold font-headline">{item.name}</h3>
-                                        {item.description && <p className="text-muted-foreground text-sm mt-1">{item.description}</p>}
-                                        <p className="font-price font-bold mt-2">{getDisplayPrice(item.variations)}</p>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </section>
-                ))}
-            </div>
-             <footer className="text-center p-8 border-t text-muted-foreground">
-                <p>&copy; {new Date().getFullYear()} {restaurant.restaurant_name}. Powered by MenuPro.</p>
-            </footer>
+  const filteredItems = useMemo(() => {
+    if (activeCategory === ALL_CATEGORIES) {
+      return restaurant.menu.menu_categories
+        .filter(cat => cat.visible)
+        .flatMap(cat => cat.products);
+    }
+    const category = restaurant.menu.menu_categories.find(c => c.name === activeCategory);
+    return category ? category.products : [];
+  }, [activeCategory, restaurant.menu.menu_categories]);
+
+  return (
+    <div className="bg-gray-50 min-h-screen font-body">
+      <header className="bg-white shadow-sm sticky top-0 z-10">
+        <div className="container mx-auto px-4 py-4">
+            <h1 className="text-3xl font-bold font-headline text-center text-primary">{restaurant.restaurant_name}</h1>
+            {restaurant.cuisine && <p className="text-center text-muted-foreground mt-1">{restaurant.cuisine}</p>}
         </div>
-    );
+      </header>
+      
+      <main className="container mx-auto px-4 py-8">
+        <CategoryFilters 
+            categories={categories}
+            activeCategory={activeCategory}
+            setActiveCategory={setActiveCategory}
+        />
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {filteredItems.map(item => (
+                <PublicMenuItem key={item.id} item={item} />
+            ))}
+        </div>
+        {filteredItems.length === 0 && (
+          <div className="text-center py-16 text-muted-foreground">
+            <p className="text-lg">No items found in this category.</p>
+          </div>
+        )}
+      </main>
+
+      <footer className="bg-white mt-12 py-6 border-t">
+        <div className="container mx-auto px-4 text-center text-muted-foreground text-sm">
+            <p>&copy; {new Date().getFullYear()} {restaurant.restaurant_name}. All Rights Reserved.</p>
+        </div>
+      </footer>
+    </div>
+  );
 }
