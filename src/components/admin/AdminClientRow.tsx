@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useTransition } from 'react';
@@ -13,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import _merge from 'lodash/merge';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
 
 interface AdminClientRowProps {
     client: Client;
@@ -75,15 +75,15 @@ export function AdminClientRow({ client, isSelected, onSelectionChange, onClient
             </TableCell>
             <TableCell className="font-mono text-sm">{client.id}</TableCell>
             <TableCell className="font-medium">
-                <a
-                    href={`https://${client.id}.deegwa.com`}
+                <Link
+                    href={`/${client.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 text-primary hover:underline underline-offset-4"
                 >
                     {client.restaurant_name}
                     <ExternalLink className="h-3 w-3" />
-                </a>
+                </Link>
             </TableCell>
             <TableCell>
                 <EditableField
