@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useRef, useEffect } from 'react';
@@ -52,32 +53,30 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
         {categorizedFoods.map(([category, foods]) => {
             const isActive = activeSection === category;
             return (
-                <div key={category} className="relative group flex-shrink-0">
-                    <Button
-                        ref={(el) => {
-                            if (el) categoryRefs.current.set(category, el);
-                            else categoryRefs.current.delete(category);
-                        }}
-                        variant="ghost"
-                        onClick={(e) => scrollToSection(e, category)}
-                        className={cn(
-                            "relative rounded-lg text-sm whitespace-nowrap px-4 transition-colors duration-200",
-                            "hover:bg-muted",
-                            isActive
-                                ? "text-foreground font-semibold"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                    >
-                        {category} ({foods.length})
-                    </Button>
-                    {/* Underline element */}
-                    <div
+                <Button
+                    key={category}
+                    ref={(el) => {
+                        if (el) categoryRefs.current.set(category, el);
+                        else categoryRefs.current.delete(category);
+                    }}
+                    variant="ghost"
+                    onClick={(e) => scrollToSection(e, category)}
+                    className={cn(
+                        "group relative rounded-lg text-sm whitespace-nowrap px-4 transition-colors duration-200 h-full flex-shrink-0",
+                        "hover:bg-muted",
+                        isActive
+                            ? "text-foreground font-semibold"
+                            : "text-muted-foreground hover:text-foreground"
+                    )}
+                >
+                    {category} ({foods.length})
+                     <div
                         className={cn(
                         "absolute bottom-1 left-1/2 -translate-x-1/2 h-[3px] bg-foreground rounded-full transition-all duration-200 ease-in-out",
                         isActive ? "w-6" : "w-0 group-hover:w-8"
                         )}
                     />
-                </div>
+                </Button>
             );
         })}
       </div>
