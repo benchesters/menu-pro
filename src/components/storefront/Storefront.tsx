@@ -14,13 +14,14 @@ import { Search, X, Phone, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TopBar } from './TopBar';
 import { cn } from '@/lib/utils';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 
 interface StorefrontProps {
   restaurant: Restaurant;
 }
 
 export function Storefront({ restaurant }: StorefrontProps) {
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartItems, setCartItems] = useLocalStorage<CartItem[]>('menuaid-cart', []);
   const [modalItem, setModalItem] = useState<MenuItem | null>(null);
   const [modalQuantity, setModalQuantity] = useState(1);
   const [modalSelections, setModalSelections] = useState<Record<number, string[]>>({});
@@ -346,7 +347,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             selectedVariation={modalVariation}
             setSelectedVariation={setModalVariation}
             selections={modalSelections}
-            setSelections={setModalSelections}
+            setSelections={setSelections}
             toppingGroups={restaurant.menu.toppings || []}
             isAddToCartDisabled={isAddToCartDisabled}
             mode={modalMode}
