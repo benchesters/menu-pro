@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useRef, useEffect } from 'react';
@@ -62,7 +61,7 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                         variant="ghost"
                         onClick={(e) => scrollToSection(e, category)}
                         className={cn(
-                            "relative rounded-lg text-sm whitespace-nowrap px-4 pt-2 pb-3 h-auto transition-colors duration-200",
+                            "relative rounded-lg text-sm whitespace-nowrap px-4 py-2 h-10 transition-colors duration-200",
                             isActive
                                 ? "text-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground",

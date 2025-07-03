@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -239,13 +238,13 @@ export function Storefront({ restaurant }: StorefrontProps) {
         </header>
 
         <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20 border-b mt-6">
-          <div className="max-w-screen-xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8 py-4">
+          <div className="max-w-screen-xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8 py-1">
               <div className="relative flex-shrink-0 w-64">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                   <Input
                       type="text"
                       placeholder="Search in menu..."
-                      className="w-full pl-10 rounded-full h-12 text-base"
+                      className="w-full pl-10 rounded-full h-10 text-base"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                   />
@@ -288,7 +287,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     </div>
                 )}
             </main>
-            <aside className="w-full lg:w-96 lg:sticky self-start top-[calc(57px+92px)] max-h-[calc(100vh_-_160px)] flex flex-col">
+            <aside className="w-full lg:w-96 lg:sticky self-start top-[calc(57px+50px)] max-h-[calc(100vh_-_117px)] flex flex-col">
                 <div className="bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] h-full flex flex-col">
                     <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
                 </div>
