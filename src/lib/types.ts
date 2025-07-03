@@ -133,4 +133,5 @@ export interface CartItem {
   variationId: number;
   variationName: string;
   selectedChoices: { [groupName: string]: string[] };
+  imageUrl?: string;
 }

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -24,6 +25,8 @@ export function Storefront({ restaurant }: StorefrontProps) {
   const [modalQuantity, setModalQuantity] = useState(1);
   const [modalSelections, setModalSelections] = useState<Record<number, string[]>>({});
   const [modalVariation, setModalVariation] = useState<ProductVariation | null>(null);
+  const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
+  const [editingCartItemUniqueId, setEditingCartItemUniqueId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSection, setActiveSection] = useState('');
@@ -72,27 +75,56 @@ export function Storefront({ restaurant }: StorefrontProps) {
   }, [searchQuery, allItems]);
   
   const handleOpenModal = (item: MenuItem) => {
-    const existingCartItem = cartItems.find(cartItem => cartItem.id === item.id);
+    setModalItem(item);
+    setModalMode('add');
+    setModalQuantity(1);
+    setModalSelections({});
+    if (item.variations.length > 0) {
+      setModalVariation(item.variations[0]);
+    }
+  };
+
+  const handleOpenModalForEdit = (cartItem: CartItem) => {
+    const item = allItems.find(i => i.id === cartItem.id);
+    if (!item) return;
+
+    const toppingGroups = restaurant.menu.toppings || [];
+    const groupNameToIdMap = new Map(toppingGroups.map(g => [g.name, g.id]));
+
+    const newSelections: Record<number, string[]> = {};
+    for (const [groupName, optionNames] of Object.entries(cartItem.selectedChoices)) {
+        const groupId = groupNameToIdMap.get(groupName);
+        if (groupId) {
+            newSelections[groupId] = optionNames;
+        }
+    }
+    setModalSelections(newSelections);
+
+    const variation = item.variations.find(v => v.id === cartItem.variationId) || item.variations[0];
     
     setModalItem(item);
-    setModalQuantity(existingCartItem?.quantity || 1);
-    setModalSelections(existingCartItem?.selections ? JSON.parse(JSON.stringify(existingCartItem.selections)) : {});
-    if (item.variations.length > 0) {
-      const initialVariation = existingCartItem 
-        ? item.variations.find(v => v.id === existingCartItem.variationId) || item.variations[0]
-        : item.variations[0];
-      setModalVariation(initialVariation);
-    }
+    setModalMode('edit');
+    setEditingCartItemUniqueId(cartItem.uniqueId);
+    setModalVariation(variation);
+    setModalQuantity(cartItem.quantity);
   };
 
   const handleCloseModal = () => {
     setModalItem(null);
     setModalVariation(null);
     setModalSelections({});
+    setModalMode('add');
+    setEditingCartItemUniqueId(null);
   };
 
-  const addItemToCartFromModal = () => {
+  const upsertCartItemFromModal = () => {
     if (!modalItem || !modalVariation) return;
+
+    let updatedCart = [...cartItems];
+
+    if (modalMode === 'edit' && editingCartItemUniqueId) {
+      updatedCart = updatedCart.filter(item => item.uniqueId !== editingCartItemUniqueId);
+    }
 
     const basePrice = modalVariation.price;
     let additionalPrice = 0;
@@ -117,11 +149,13 @@ export function Storefront({ restaurant }: StorefrontProps) {
     }
 
     const uniqueId = `${modalItem.id}-${modalVariation.id}-${JSON.stringify(modalSelections)}`;
-    const existingItemIndex = cartItems.findIndex(item => item.uniqueId === uniqueId);
+    const existingItemIndex = updatedCart.findIndex(item => item.uniqueId === uniqueId);
     
     if (existingItemIndex > -1) {
-      const updatedCart = [...cartItems];
-      updatedCart[existingItemIndex].quantity = modalQuantity;
+      const newQuantity = (modalMode === 'edit')
+        ? modalQuantity
+        : updatedCart[existingItemIndex].quantity + modalQuantity;
+      updatedCart[existingItemIndex].quantity = newQuantity;
       setCartItems(updatedCart);
     } else {
       const newCartItem: CartItem = {
@@ -133,8 +167,9 @@ export function Storefront({ restaurant }: StorefrontProps) {
         variationId: modalVariation.id,
         variationName: modalVariation.name,
         selectedChoices,
+        imageUrl: modalItem.imageUrl,
       };
-      setCartItems([...cartItems, newCartItem]);
+      setCartItems([...updatedCart, newCartItem]);
     }
     handleCloseModal();
   };
@@ -161,6 +196,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
         variationId: variation.id,
         variationName: variation.name,
         selectedChoices: {},
+        imageUrl: item.imageUrl,
       };
       setCartItems([...cartItems, newCartItem]);
     }
@@ -237,14 +273,14 @@ export function Storefront({ restaurant }: StorefrontProps) {
             </div>
         </header>
 
-        <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20 border-b mt-6">
-          <div className="max-w-screen-xl mx-auto flex items-stretch gap-4 px-4 sm:px-6 lg:px-8 h-14">
+        <div className="sticky top-[56px] bg-background/95 backdrop-blur-sm z-20 border-b mt-6">
+          <div className="max-w-screen-xl mx-auto flex items-stretch gap-4 px-4 sm:px-6 lg:px-8 h-16">
               <div className="relative flex-shrink-0 w-64 flex items-center">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                   <Input
                       type="text"
                       placeholder="Search in menu..."
-                      className="w-full pl-10 rounded-full h-9 text-base"
+                      className="w-full pl-10 rounded-full h-10 text-base"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                   />
@@ -287,9 +323,9 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     </div>
                 )}
             </main>
-            <aside className="w-full lg:w-96 lg:sticky self-start top-[calc(57px+3.5rem)] max-h-[calc(100vh-57px-3.5rem)] flex flex-col">
+            <aside className="w-full lg:w-96 lg:sticky self-start top-[calc(56px+4rem)] max-h-[calc(100vh-56px-4rem)] flex flex-col">
                 <div className="bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] h-full flex flex-col">
-                    <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
+                    <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} />
                 </div>
             </aside>
         </div>
@@ -299,7 +335,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             item={modalItem}
             isOpen={!!modalItem}
             onClose={handleCloseModal}
-            addToCart={addItemToCartFromModal}
+            addToCart={upsertCartItemFromModal}
             quantity={modalQuantity}
             setQuantity={setModalQuantity}
             selectedVariation={modalVariation}
@@ -308,9 +344,10 @@ export function Storefront({ restaurant }: StorefrontProps) {
             setSelections={setModalSelections}
             toppingGroups={restaurant.menu.toppings || []}
             isAddToCartDisabled={isAddToCartDisabled}
+            mode={modalMode}
         />
       )}
-      <StorefrontViewCartButton cartItems={cartItems} adjustQuantity={adjustQuantity} />
+      <StorefrontViewCartButton cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} />
     </>
   );
 }

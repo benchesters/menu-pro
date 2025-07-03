@@ -33,12 +33,13 @@ interface StorefrontItemModalProps {
   setSelections: React.Dispatch<React.SetStateAction<Record<number, string[]>>>;
   toppingGroups: ToppingGroup[];
   isAddToCartDisabled: boolean;
+  mode: 'add' | 'edit';
 }
 
 export function StorefrontItemModal({
   item, isOpen, onClose, addToCart, quantity, setQuantity,
   selectedVariation, setSelectedVariation, selections, setSelections,
-  toppingGroups, isAddToCartDisabled
+  toppingGroups, isAddToCartDisabled, mode
 }: StorefrontItemModalProps) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -286,7 +287,10 @@ export function StorefrontItemModal({
                 </Button>
             </div>
           <Button type="button" size="lg" className="h-12 flex-1 text-base" onClick={addToCart} disabled={isAddToCartDisabled}>
-            Add {quantity} to Cart - ฿{(currentPrice * quantity).toFixed(2)}
+            {mode === 'edit'
+                ? 'Update Cart'
+                : `Add ${quantity} to Cart - ฿${(currentPrice * quantity).toFixed(2)}`
+            }
           </Button>
         </DialogFooter>
       </DialogContent>

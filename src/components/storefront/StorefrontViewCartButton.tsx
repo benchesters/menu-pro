@@ -10,9 +10,10 @@ import { StorefrontCart } from './StorefrontCart';
 interface StorefrontViewCartButtonProps {
     cartItems: CartItem[];
     adjustQuantity: (uniqueId: string, change: number) => void;
+    onEditItem: (cartItem: CartItem) => void;
 }
 
-export function StorefrontViewCartButton({ cartItems, adjustQuantity }: StorefrontViewCartButtonProps) {
+export function StorefrontViewCartButton({ cartItems, adjustQuantity, onEditItem }: StorefrontViewCartButtonProps) {
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const totalPrice = cartItems.reduce((sum, item) => sum + (item.totalPrice * item.quantity), 0);
 
@@ -33,7 +34,7 @@ export function StorefrontViewCartButton({ cartItems, adjustQuantity }: Storefro
                 </Button>
             </SheetTrigger>
             <SheetContent side="bottom" className="h-[80vh] flex flex-col p-0">
-                <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} />
+                <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={onEditItem} />
             </SheetContent>
         </Sheet>
     </div>
