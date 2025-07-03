@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useRef, useEffect } from 'react';
@@ -49,7 +48,7 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
        <Button variant="ghost" size="icon" className="absolute left-0 top-1/2 -translate-y-1/2 z-10 h-8 w-8 rounded-full bg-background/80 hover:bg-background" onClick={() => scrollCategories('left')}>
         <ChevronLeft className="h-5 w-5" />
       </Button>
-      <div className="flex items-stretch space-x-2 overflow-x-auto scrollbar-hide px-10" ref={scrollContainerRef}>
+      <div className="flex items-center space-x-2 overflow-x-auto scrollbar-hide px-10">
         {categorizedFoods.map(([category, foods]) => {
             const isActive = activeSection === category;
             return (
@@ -62,7 +61,7 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                         variant="ghost"
                         onClick={(e) => scrollToSection(e, category)}
                         className={cn(
-                            "relative rounded-lg text-sm whitespace-nowrap px-4 py-0 transition-colors duration-200 h-full",
+                            "relative rounded-lg text-sm whitespace-nowrap px-4 py-2 transition-colors duration-200 h-9",
                             isActive
                                 ? "text-foreground font-semibold"
                                 : "text-muted-foreground hover:text-foreground",

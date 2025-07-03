@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -238,14 +237,14 @@ export function Storefront({ restaurant }: StorefrontProps) {
             </div>
         </header>
 
-        <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20 border-b mt-6">
-          <div className="max-w-screen-xl mx-auto flex items-stretch gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="sticky top-[57px] bg-background/95 backdrop-blur-sm z-20 border-b mt-6 py-1">
+          <div className="max-w-screen-xl mx-auto flex items-center gap-4 px-4 sm:px-6 lg:px-8">
               <div className="relative flex-shrink-0 w-64 flex items-center">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                   <Input
                       type="text"
                       placeholder="Search in menu..."
-                      className="w-full pl-10 rounded-full h-10 text-base"
+                      className="w-full pl-10 rounded-full h-9 text-base"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                   />
