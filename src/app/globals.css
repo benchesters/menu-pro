@@ -199,7 +199,7 @@
   }
 
   .quantity-button {
-    @apply bg-background border rounded-full w-9 h-9 flex items-center justify-center transition-colors hover:bg-muted;
+    @apply bg-background rounded-full w-9 h-9 flex items-center justify-center transition-colors hover:bg-muted;
   }
 
   .quantity-badge {
