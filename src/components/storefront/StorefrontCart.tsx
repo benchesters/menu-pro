@@ -45,30 +45,31 @@ export function StorefrontCart({ cartItems, adjustQuantity }: StorefrontCartProp
                     <p>You haven't added anything to your cart!</p>
                 </div>
                 ) : (
-                <div className="space-y-2">
+                <div className="space-y-4">
                     {cartItems.map((item) => (
-                       <div key={item.uniqueId} className="flex items-start justify-between gap-4 py-3 border-b border-dashed last:border-none">
-                            <div className="flex-1 space-y-1">
-                                <p className="text-lg font-bold leading-tight">{item.name}</p>
-                                <p className="text-base text-muted-foreground">{item.variationName}</p>
-                                
-                                {Object.entries(item.selectedChoices).map(([group, options]) => (
-                                    <p key={group} className="text-base text-muted-foreground">
-                                        {group}: {options.join(', ')}
-                                    </p>
-                                ))}
-                                
-                                <p className="font-price font-bold text-xl text-primary pt-1">฿{item.totalPrice.toFixed(2)}</p>
+                       <div key={item.uniqueId} className="py-2 border-b border-dashed last:border-none">
+                            <div className="flex items-start justify-between gap-4">
+                                <div className="flex-1 space-y-1">
+                                    <p className="font-semibold leading-tight">{item.name}</p>
+                                    <p className="text-sm text-muted-foreground">{item.variationName}</p>
+                                    {Object.entries(item.selectedChoices).map(([group, options]) => (
+                                        <p key={group} className="text-sm text-muted-foreground">
+                                            {group}: {options.join(', ')}
+                                        </p>
+                                    ))}
+                                </div>
                             </div>
-
-                            <div className="flex flex-col-reverse items-center gap-1">
-                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => adjustQuantity(item.uniqueId, -1)}>
-                                    {item.quantity === 1 ? <Trash2 className="h-4 w-4 text-destructive" /> : <Minus className="h-4 w-4" />}
-                                </Button>
-                                <span className="font-bold w-5 text-center text-sm">{item.quantity}</span>
-                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => adjustQuantity(item.uniqueId, 1)}>
-                                    <Plus className="h-4 w-4" />
-                                </Button>
+                             <div className="flex items-center justify-between mt-2">
+                                <p className="font-price font-semibold text-primary">฿{item.totalPrice.toFixed(2)}</p>
+                                <div className="flex items-center h-9 bg-card border rounded-full shadow-sm p-0.5">
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full" onClick={() => adjustQuantity(item.uniqueId, -1)}>
+                                        {item.quantity === 1 ? <Trash2 className="h-4 w-4 text-destructive" /> : <Minus className="h-4 w-4" />}
+                                    </Button>
+                                    <span className="font-bold text-sm w-6 text-center tabular-nums">{item.quantity}</span>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full" onClick={() => adjustQuantity(item.uniqueId, 1)}>
+                                        <Plus className="h-4 w-4" />
+                                    </Button>
+                                </div>
                             </div>
                         </div>
                     ))}
