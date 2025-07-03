@@ -62,10 +62,11 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                         variant="ghost"
                         onClick={(e) => scrollToSection(e, category)}
                         className={cn(
-                            "relative rounded-full text-sm whitespace-nowrap px-4 pt-2 pb-3 h-auto",
+                            "relative rounded-full text-sm whitespace-nowrap px-4 pt-2 pb-3 h-auto transition-colors duration-200",
                             isActive
-                                ? "bg-accent text-foreground font-semibold hover:bg-accent hover:text-foreground"
-                                : "text-muted-foreground hover:text-foreground hover:bg-transparent"
+                                ? "text-foreground font-semibold"
+                                : "text-muted-foreground hover:text-foreground",
+                            "hover:bg-muted"
                         )}
                     >
                         {category} ({foods.length})
