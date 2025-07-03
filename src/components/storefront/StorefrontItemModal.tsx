@@ -34,12 +34,14 @@ interface StorefrontItemModalProps {
   toppingGroups: ToppingGroup[];
   isAddToCartDisabled: boolean;
   mode: 'add' | 'edit';
+  specialInstructions: string;
+  setSpecialInstructions: (instructions: string) => void;
 }
 
 export function StorefrontItemModal({
   item, isOpen, onClose, addToCart, quantity, setQuantity,
   selectedVariation, setSelectedVariation, selections, setSelections,
-  toppingGroups, isAddToCartDisabled, mode
+  toppingGroups, isAddToCartDisabled, mode, specialInstructions, setSpecialInstructions
 }: StorefrontItemModalProps) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -271,7 +273,13 @@ export function StorefrontItemModal({
                 })}
                  <div className="p-4 space-y-2 rounded-lg bg-muted/50">
                     <Label htmlFor="special-instructions" className="font-semibold text-lg">Special Instructions</Label>
-                    <Textarea id="special-instructions" placeholder="e.g. No peanuts, extra spicy..." className="bg-background"/>
+                    <Textarea
+                        id="special-instructions"
+                        placeholder="e.g. No peanuts, extra spicy..."
+                        className="bg-background"
+                        value={specialInstructions}
+                        onChange={(e) => setSpecialInstructions(e.target.value)}
+                    />
                 </div>
             </div>
         </div>

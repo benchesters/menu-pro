@@ -68,6 +68,9 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem }: Storef
                                             {group}: {options.join(', ')}
                                         </p>
                                     ))}
+                                    {item.specialInstructions && (
+                                        <p className="text-sm text-muted-foreground font-medium mt-1 italic">"{item.specialInstructions}"</p>
+                                    )}
                                 </div>
                                  <div className="flex items-center justify-between mt-2">
                                     <p className="font-price font-semibold text-primary">฿{item.totalPrice.toFixed(2)}</p>

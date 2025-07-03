@@ -27,6 +27,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
   const [modalVariation, setModalVariation] = useState<ProductVariation | null>(null);
   const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
   const [editingCartItemUniqueId, setEditingCartItemUniqueId] = useState<string | null>(null);
+  const [modalSpecialInstructions, setModalSpecialInstructions] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSection, setActiveSection] = useState('');
@@ -79,6 +80,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
     setModalMode('add');
     setModalQuantity(1);
     setModalSelections({});
+    setModalSpecialInstructions('');
     if (item.variations.length > 0) {
       setModalVariation(item.variations[0]);
     }
@@ -107,12 +109,14 @@ export function Storefront({ restaurant }: StorefrontProps) {
     setEditingCartItemUniqueId(cartItem.uniqueId);
     setModalVariation(variation);
     setModalQuantity(cartItem.quantity);
+    setModalSpecialInstructions(cartItem.specialInstructions || '');
   };
 
   const handleCloseModal = () => {
     setModalItem(null);
     setModalVariation(null);
     setModalSelections({});
+    setModalSpecialInstructions('');
     setModalMode('add');
     setEditingCartItemUniqueId(null);
   };
@@ -148,7 +152,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
       }
     }
 
-    const uniqueId = `${modalItem.id}-${modalVariation.id}-${JSON.stringify(modalSelections)}`;
+    const uniqueId = `${modalItem.id}-${modalVariation.id}-${JSON.stringify(modalSelections)}-${modalSpecialInstructions}`;
     const existingItemIndex = updatedCart.findIndex(item => item.uniqueId === uniqueId);
     
     if (existingItemIndex > -1) {
@@ -168,6 +172,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
         variationName: modalVariation.name,
         selectedChoices,
         imageUrl: modalItem.imageUrl,
+        specialInstructions: modalSpecialInstructions,
       };
       setCartItems([...updatedCart, newCartItem]);
     }
@@ -178,7 +183,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
     if (!item.variations || item.variations.length === 0 || foodHasOptions(item)) return;
     const variation = item.variations[0];
 
-    const uniqueId = `${item.id}-${variation.id}-{}`; 
+    const uniqueId = `${item.id}-${variation.id}-{}-`; 
     
     const existingItemIndex = cartItems.findIndex(cartItem => cartItem.uniqueId === uniqueId);
 
@@ -273,8 +278,8 @@ export function Storefront({ restaurant }: StorefrontProps) {
             </div>
         </header>
 
-        <div className="sticky top-[56px] bg-background/95 backdrop-blur-sm z-20 border-b mt-6">
-          <div className="max-w-screen-xl mx-auto flex items-stretch gap-4 px-4 sm:px-6 lg:px-8 h-16">
+        <div className="sticky top-[56px] bg-background/95 backdrop-blur-sm z-20 border-b mt-6 h-16">
+          <div className="max-w-screen-xl mx-auto flex items-stretch gap-4 px-4 sm:px-6 lg:px-8 h-full">
               <div className="relative flex-shrink-0 w-64 flex items-center">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                   <Input
@@ -345,6 +350,8 @@ export function Storefront({ restaurant }: StorefrontProps) {
             toppingGroups={restaurant.menu.toppings || []}
             isAddToCartDisabled={isAddToCartDisabled}
             mode={modalMode}
+            specialInstructions={modalSpecialInstructions}
+            setSpecialInstructions={setModalSpecialInstructions}
         />
       )}
       <StorefrontViewCartButton cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} />

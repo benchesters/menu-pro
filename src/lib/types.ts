@@ -125,7 +125,7 @@ export interface Restaurant {
 }
 
 export interface CartItem {
-  uniqueId: string; // A unique identifier for this specific combination of item, variation, and choices
+  uniqueId: string; // A unique identifier for this specific combination of item, variation, choices and instructions
   id: string;
   name: string;
   quantity: number;
@@ -134,4 +134,5 @@ export interface CartItem {
   variationName: string;
   selectedChoices: { [groupName: string]: string[] };
   imageUrl?: string;
+  specialInstructions?: string;
 }
