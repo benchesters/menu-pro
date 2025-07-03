@@ -202,8 +202,8 @@
     @apply bg-background border rounded-full w-9 h-9 flex items-center justify-center transition-colors hover:bg-muted;
   }
 
-  .quantity-count {
-      @apply flex items-center justify-center w-10 h-10 bg-primary text-primary-foreground font-bold rounded-full cursor-pointer transition-transform hover:scale-105;
+  .quantity-badge {
+    @apply flex h-10 w-10 items-center justify-center rounded-full bg-gray-900/80 text-white text-lg font-bold shadow-lg backdrop-blur-sm transition-transform hover:scale-105;
   }
 
   .add-to-cart-btn {
