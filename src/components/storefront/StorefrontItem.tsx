@@ -143,7 +143,7 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, adjustQua
                     ) : showStepper ? (
                         <div className="flex items-center h-9 bg-card border rounded-full shadow-lg p-0.5">
                             <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full" onClick={handleDecrement}>
-                            {quantity === 1 ? <Trash2 className="h-4 w-4 text-destructive" /> : <Minus className="h-4 w-4" />}
+                            {quantity === 1 ? <Trash2 className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
                             </Button>
                             <span className="font-bold text-sm w-6 text-center tabular-nums">{quantity}</span>
                             <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full" onClick={handleIncrement}>
