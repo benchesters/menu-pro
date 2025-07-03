@@ -147,8 +147,8 @@ export function StorefrontItemModal({
       <DialogContent className="max-w-2xl p-0 gap-0 flex flex-col h-[85vh] sm:h-[90vh]">
         <div 
             className={cn(
-                "flex items-center justify-center relative border-b transition-opacity duration-200 bg-background",
-                isScrolled ? 'opacity-100' : 'opacity-0 pointer-events-none h-0'
+                "flex items-center justify-center relative border-b bg-background overflow-hidden transition-all duration-300 ease-in-out",
+                isScrolled ? 'max-h-20 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
             )}
         >
             <h2 className="text-lg font-bold p-4 truncate">{item.name}</h2>
