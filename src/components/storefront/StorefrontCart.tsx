@@ -62,11 +62,11 @@ export function StorefrontCart({ cartItems, adjustQuantity }: StorefrontCartProp
                             </div>
 
                             <div className="flex flex-col-reverse items-center gap-1">
-                                <Button variant="outline" size="icon" className="h-7 w-7 rounded-full" onClick={() => adjustQuantity(item.uniqueId, -1)}>
-                                    {item.quantity === 1 ? <Trash2 className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
+                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => adjustQuantity(item.uniqueId, -1)}>
+                                    {item.quantity === 1 ? <Trash2 className="h-4 w-4 text-destructive" /> : <Minus className="h-4 w-4" />}
                                 </Button>
                                 <span className="font-bold w-5 text-center text-sm">{item.quantity}</span>
-                                <Button variant="outline" size="icon" className="h-7 w-7 rounded-full" onClick={() => adjustQuantity(item.uniqueId, 1)}>
+                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => adjustQuantity(item.uniqueId, 1)}>
                                     <Plus className="h-4 w-4" />
                                 </Button>
                             </div>

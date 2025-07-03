@@ -30,6 +30,8 @@ export function Storefront({ restaurant }: StorefrontProps) {
   const [activeSection, setActiveSection] = useState('');
 
   const categorizedFoods = useMemo(() => categorizeFoods(restaurant.menu.menu_categories || []), [restaurant.menu.menu_categories]);
+  const allItems = useMemo(() => restaurant.menu.menu_categories.flatMap(cat => cat.products), [restaurant.menu.menu_categories]);
+
 
   useEffect(() => {
     if (categorizedFoods.length > 0 && !searchQuery) {
@@ -59,8 +61,6 @@ export function Storefront({ restaurant }: StorefrontProps) {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, [categorizedFoods, searchQuery]);
-
-  const allItems = useMemo(() => restaurant.menu.menu_categories.flatMap(cat => cat.products), [restaurant.menu.menu_categories]);
 
   const searchResults = useMemo(() => {
     if (!searchQuery) return [];
@@ -141,7 +141,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
   };
   
   const handleAddItemDirectly = (item: MenuItem) => {
-    if (!item.variations || item.variations.length === 0) return;
+    if (!item.variations || item.variations.length === 0 || foodHasOptions(item)) return;
     const variation = item.variations[0];
 
     const uniqueId = `${item.id}-${variation.id}-{}`; 
@@ -194,13 +194,24 @@ export function Storefront({ restaurant }: StorefrontProps) {
     return hasMissingMandatoryOptions(modalSelections, toppingGroups);
   }, [modalItem, modalVariation, modalSelections, restaurant.menu.toppings]);
   
-  const itemQuantities = useMemo(() => {
+  const { itemQuantities, simpleItemUniqueIds } = useMemo(() => {
     const quantities = new Map<string, number>();
-    cartItems.forEach(item => {
-      quantities.set(item.id, (quantities.get(item.id) || 0) + item.quantity);
+    const uniqueIds = new Map<string, string>();
+    const itemObjects = new Map<string, MenuItem>();
+    allItems.forEach(item => itemObjects.set(item.id, item));
+
+    cartItems.forEach(cartItem => {
+      quantities.set(cartItem.id, (quantities.get(cartItem.id) || 0) + cartItem.quantity);
+      
+      const originalItem = itemObjects.get(cartItem.id);
+      if (originalItem && !foodHasOptions(originalItem)) {
+        uniqueIds.set(cartItem.id, cartItem.uniqueId);
+      }
     });
-    return quantities;
-  }, [cartItems]);
+
+    return { itemQuantities: quantities, simpleItemUniqueIds: uniqueIds };
+  }, [cartItems, allItems]);
+
 
   const totalCartItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -211,7 +222,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
       
       <div className="font-body">
         <header className="pt-4 sm:pt-6 lg:pt-8 px-4 sm:px-6 lg:px-8 max-w-screen-xl mx-auto">
-            <h1 className="text-4xl font-bold font-headline mb-2">{restaurant.restaurant_name}</h1>
+            <h1 className="text-4xl font-extrabold font-headline mb-2">{restaurant.restaurant_name}</h1>
             {restaurant.cuisine && <p className="text-lg text-muted-foreground">{restaurant.cuisine}</p>}
             <div className="flex items-center space-x-4 text-muted-foreground mt-4">
                 <div className="flex items-center gap-2">
@@ -258,7 +269,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                         <h2 className="section-header mb-4">Found {searchResults.length} results for "{searchQuery}"</h2>
                           <div className="grid md:grid-cols-2 gap-4">
                             {searchResults.map(item => (
-                                <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} quantity={itemQuantities.get(item.id) || 0} />
+                                <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} adjustQuantity={adjustQuantity} quantity={itemQuantities.get(item.id) || 0} simpleItemUniqueId={simpleItemUniqueIds.get(item.id)} />
                             ))}
                         </div>
                     </div>
@@ -269,7 +280,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                         <h2 className="section-header mb-4">{category}</h2>
                         <div className="grid md:grid-cols-2 gap-4">
                             {items.map(item => (
-                            <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} quantity={itemQuantities.get(item.id) || 0} />
+                            <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} adjustQuantity={adjustQuantity} quantity={itemQuantities.get(item.id) || 0} simpleItemUniqueId={simpleItemUniqueIds.get(item.id)} />
                             ))}
                         </div>
                         </section>
