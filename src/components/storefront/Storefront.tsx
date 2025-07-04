@@ -389,7 +389,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             onClose={handleCloseModal}
             addToCart={upsertCartItemFromModal}
             quantity={modalQuantity}
-            setQuantity={setQuantity}
+            setQuantity={setModalQuantity}
             selectedVariation={modalVariation}
             setSelectedVariation={setModalVariation}
             selections={modalSelections}
