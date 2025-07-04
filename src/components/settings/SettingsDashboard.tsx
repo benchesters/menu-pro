@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useTransition } from 'react';
+import { useTransition, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -28,9 +28,9 @@ const SettingsFormSchema = z.object({
   postal_code: z.string().optional(),
   cuisine: z.string().optional(),
   cuisine_th: z.string().optional(),
-  menuImportUrl: z.string().url('Invalid URL.').or(z.literal('')),
-  choiceGroupImportUrl: z.string().url('Invalid URL.').or(z.literal('')),
-  translationsImportUrl: z.string().url('Invalid URL.').or(z.literal('')),
+  menuImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
+  choiceGroupImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
+  translationsImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
 });
 
 type SettingsFormValues = z.infer<typeof SettingsFormSchema>;
@@ -46,7 +46,10 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(SettingsFormSchema),
-    defaultValues: {
+  });
+  
+  useEffect(() => {
+    form.reset({
       restaurant_name: restaurantData.restaurant_name || '',
       restaurant_name_th: restaurantData.restaurant_name_th || '',
       contact_email: restaurantData.contact_email || '',
@@ -59,8 +62,9 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
       menuImportUrl: restaurantData.menuImportUrl || '',
       choiceGroupImportUrl: restaurantData.choiceGroupImportUrl || '',
       translationsImportUrl: restaurantData.translationsImportUrl || '',
-    },
-  });
+    });
+  }, [restaurantData, form]);
+
 
   const onSubmit = (data: SettingsFormValues) => {
     startTransition(async () => {
