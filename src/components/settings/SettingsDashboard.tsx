@@ -112,12 +112,14 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                   targetLanguage: 'Thai',
               });
 
-              if (result.translations) {
+              if (result.translations && result.translations.length > 0) {
                   result.translations.forEach((translatedText, index) => {
                       const original = textsToTranslate[index];
                       form.setValue(original.key, translatedText, { shouldDirty: true });
                   });
                   toast({ title: 'AI Translation Complete', description: `Translated ${result.translations.length} fields.` });
+              } else {
+                  toast({ variant: 'destructive', title: 'AI Translation Failed', description: 'The AI model could not provide a translation. Please try again.' });
               }
           } catch (error) {
               console.error("AI translation failed:", error);

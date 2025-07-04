@@ -46,6 +46,10 @@ const translateTextFlow = ai.defineFlow(
   },
   async (input) => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      console.error("AI model failed to generate a valid translation response.");
+      return { translations: [] };
+    }
+    return output;
   }
 );
