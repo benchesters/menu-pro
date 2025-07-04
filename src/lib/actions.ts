@@ -8,7 +8,7 @@ import { ObjectId } from 'mongodb';
 import { getRestaurants, searchRestaurants, getRestaurantHeaderData } from './data';
 import fs from 'fs/promises';
 import path from 'path';
-import type { ToppingOption } from './types';
+import type { ToppingOption, MenuItem as MenuItemType } from './types';
 import { parse } from 'papaparse';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
@@ -1567,6 +1567,50 @@ async function parseCsvFromUrl(url: string): Promise<any[]> {
     });
 }
 
+// This helper function centralizes the logic for transforming raw CSV data into the structured format required by the importer.
+function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
+    if (!rawData || rawData.length === 0) {
+        return { error: 'CSV file is empty or invalid.' };
+    }
+    const headers = Object.keys(rawData[0]);
+    
+    // This logic handles CSVs where each variation is its own row.
+    const itemsMap = new Map<string, MenuItemImportData>();
+    for (const row of rawData) {
+        if (!row.item_name || !row.section) continue;
+
+        const normalizedItemName = normalizeName(row.item_name);
+
+        if (!itemsMap.has(normalizedItemName)) {
+            itemsMap.set(normalizedItemName, {
+                item_name: row.item_name,
+                item_name_th: row.item_name_th || '',
+                item_description: row.item_description || '',
+                item_description_th: row.item_description_th || '',
+                section: row.section,
+                image_url: row.image_url || '',
+                variations: [],
+                choice_groups: row.choice_groups || '',
+            });
+        }
+
+        const item = itemsMap.get(normalizedItemName)!;
+        if (row.price !== undefined && row.price !== null && String(row.price).trim() !== '') {
+            item.variations.push({
+                name: row.variation_name || 'Regular',
+                price: parseFloat(String(row.price)) || 0,
+            });
+        }
+    }
+    const normalizedData = Array.from(itemsMap.values()).filter(item => item.variations.length > 0);
+    
+    if (normalizedData.length === 0) {
+        return { error: "No valid items with prices found in the CSV file." };
+    }
+
+    return { data: normalizedData };
+}
+
 export async function refreshAllFromSheetsAction(restaurantId: number) {
     try {
         const mongo = await clientPromise;
@@ -1578,27 +1622,31 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         }
         
         const { menuImportUrl, choiceGroupImportUrl } = restaurant;
-
-        if (!menuImportUrl && !choiceGroupImportUrl) {
-            return { error: 'No import URLs are configured in Settings.' };
-        }
+        let menuResult: Awaited<ReturnType<typeof importMenuItemsAction>> | null = null;
+        let choiceResult: Awaited<ReturnType<typeof importChoiceGroupsAction>> | null = null;
         
-        let menuResult = null;
         if (menuImportUrl) {
             const menuData = await parseCsvFromUrl(menuImportUrl);
-            menuResult = await importMenuItemsAction(restaurantId, menuData, { wipeData: true });
-            if(menuResult.error) {
+            const processingResult = processMenuImportData(menuData);
+            if ('error' in processingResult) {
+                return { error: `Menu Import Failed: ${processingResult.error}` };
+            }
+            menuResult = await importMenuItemsAction(restaurantId, processingResult.data, { wipeData: true });
+            if (menuResult?.error) {
                 return { error: `Menu Import Failed: ${menuResult.error}` };
             }
         }
         
-        let choiceResult = null;
         if (choiceGroupImportUrl) {
             const choiceData = await parseCsvFromUrl(choiceGroupImportUrl);
             choiceResult = await importChoiceGroupsAction(restaurantId, choiceData, { wipeData: true });
-            if (choiceResult.error) {
+            if (choiceResult?.error) {
                 return { error: `Choice Group Import Failed: ${choiceResult.error}` };
             }
+        }
+
+        if (!menuImportUrl && !choiceGroupImportUrl) {
+            return { error: 'No import URLs are configured in Settings.' };
         }
         
         revalidatePath('/');
