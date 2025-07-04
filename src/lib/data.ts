@@ -114,7 +114,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         translationsImportUrl: 1,
         contact_email: 1,
         phone_number: 1,
-        customer_phone: 1, // Fetch this field
         street_address: 1,
         city: 1,
         postal_code: 1,
@@ -297,7 +296,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     if (Array.isArray(cuisineThData)) {
         cuisineThString = cuisineThData.map(c => (typeof c === 'object' && c !== null && (c as any).name) ? (c as any).name : String(c)).join(', ');
     } else if (typeof cuisineThData === 'string') {
-        cuisineThString = cuisineData;
+        cuisineString = cuisineData;
     }
 
     return {
@@ -318,7 +317,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       choiceGroupImportUrl: restaurantDoc.choiceGroupImportUrl,
       translationsImportUrl: restaurantDoc.translationsImportUrl,
       contact_email: restaurantDoc.contact_email,
-      phone_number: restaurantDoc.phone_number || restaurantDoc.customer_phone, // Use customer_phone as fallback
+      phone_number: restaurantDoc.phone_number,
       street_address: restaurantDoc.street_address,
       city: restaurantDoc.city,
       postal_code: restaurantDoc.postal_code,

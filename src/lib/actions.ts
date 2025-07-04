@@ -1511,7 +1511,7 @@ export async function updateRestaurantSettingsAction(restaurantId: number, data:
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         
-        const { contactName, contact_email, phone_number, ...rootData } = validatedFields.data;
+        const { contactName, contact_email, ...rootData } = validatedFields.data;
         
         const updatePayload: { [key: string]: any } = {};
 
@@ -1522,10 +1522,6 @@ export async function updateRestaurantSettingsAction(restaurantId: number, data:
             }
         }
         
-        if (phone_number !== undefined) {
-            updatePayload['customer_phone'] = phone_number;
-        }
-
         // Handle nested clientDetails fields
         if (contactName !== undefined) {
             updatePayload['clientDetails.contactName'] = contactName;
