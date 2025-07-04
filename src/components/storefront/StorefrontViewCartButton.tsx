@@ -68,10 +68,6 @@ export function StorefrontViewCartButton({ cartItems, adjustQuantity, onEditItem
                     </SheetTrigger>
                     <SheetContent side="bottom" className="h-screen flex flex-col p-0">
                          <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={onEditItem} />
-                         <SheetClose className="absolute right-4 top-4 rounded-full p-1 bg-black/50 text-white opacity-70 hover:opacity-100">
-                            <X className="h-6 w-6" />
-                            <span className="sr-only">Close</span>
-                        </SheetClose>
                     </SheetContent>
                 </Sheet>
             )}
