@@ -1552,9 +1552,9 @@ export async function updateRestaurantSettingsAction(restaurantId: number, data:
 }
 
 async function parseCsvFromUrl(url: string): Promise<any[]> {
-    const response = await fetch(url);
+    const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) {
-        throw new Error(`Failed to fetch CSV from ${url}. Status: ${response.statusText}`);
+        throw new Error(`Failed to fetch CSV from URL. Status: ${response.status} ${response.statusText}. Please ensure the URL is correct and published publicly as a CSV.`);
     }
     const csvText = await response.text();
     return new Promise((resolve, reject) => {
@@ -1562,7 +1562,7 @@ async function parseCsvFromUrl(url: string): Promise<any[]> {
             header: true,
             skipEmptyLines: true,
             complete: (results) => resolve(results.data),
-            error: (err) => reject(new Error(`Error parsing CSV from ${url}: ${err.message}`)),
+            error: (err) => reject(new Error(`Error parsing CSV from URL: ${err.message}`)),
         });
     });
 }
@@ -1583,32 +1583,29 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
             return { error: 'No import URLs are configured in Settings.' };
         }
         
-        let menuData: any[] = [];
-        let choiceData: any[] = [];
-        
+        let menuResult = null;
         if (menuImportUrl) {
-            menuData = await parseCsvFromUrl(menuImportUrl);
+            const menuData = await parseCsvFromUrl(menuImportUrl);
+            menuResult = await importMenuItemsAction(restaurantId, menuData, { wipeData: true });
+            if(menuResult.error) {
+                return { error: `Menu Import Failed: ${menuResult.error}` };
+            }
         }
         
+        let choiceResult = null;
         if (choiceGroupImportUrl) {
-            choiceData = await parseCsvFromUrl(choiceGroupImportUrl);
-        }
-
-        const menuResult = await importMenuItemsAction(restaurantId, menuData, { wipeData: true });
-        if(menuResult.error) {
-            return { error: `Menu Import Failed: ${menuResult.error}` };
-        }
-
-        const choiceResult = await importChoiceGroupsAction(restaurantId, choiceData, { wipeData: true });
-        if (choiceResult.error) {
-            return { error: `Choice Group Import Failed: ${choiceResult.error}` };
+            const choiceData = await parseCsvFromUrl(choiceGroupImportUrl);
+            choiceResult = await importChoiceGroupsAction(restaurantId, choiceData, { wipeData: true });
+            if (choiceResult.error) {
+                return { error: `Choice Group Import Failed: ${choiceResult.error}` };
+            }
         }
         
         revalidatePath('/');
         return { 
             success: true, 
-            menuCount: menuResult.created || 0,
-            choiceCount: choiceResult.count || 0
+            menuCount: menuResult?.created || 0,
+            choiceCount: choiceResult?.count || 0
         };
 
     } catch (e: any) {
