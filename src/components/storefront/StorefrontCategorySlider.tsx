@@ -61,7 +61,7 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                     variant="ghost"
                     onClick={(e) => scrollToSection(e, category)}
                     className={cn(
-                        "group relative rounded-none text-sm whitespace-nowrap px-4 transition-colors duration-200 h-full flex-shrink-0 py-0",
+                        "group relative rounded-none text-sm whitespace-nowrap px-4 transition-colors duration-200 h-full flex-shrink-0",
                         "hover:bg-muted",
                         isActive
                             ? "text-foreground font-semibold"
@@ -69,18 +69,12 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                     )}
                 >
                     {category} ({foods.length})
-                     {/* Full-width underline for ACTIVE state */}
-                    <div
+                     <div
                         className={cn(
-                        "absolute bottom-0 left-0 h-[3px] bg-foreground transition-all duration-200 ease-in-out",
-                        isActive ? "w-full" : "w-0"
-                        )}
-                    />
-                    {/* Small, centered underline for HOVER state (on non-active items) */}
-                    <div
-                        className={cn(
-                            "absolute bottom-0 left-1/2 h-[3px] w-0 -translate-x-1/2 bg-foreground transition-all duration-200 ease-in-out",
-                            !isActive && "group-hover:w-8"
+                        "absolute bottom-0 h-[3px] bg-foreground transition-all duration-200 ease-in-out",
+                        isActive
+                            ? "left-0 w-full"
+                            : "left-1/2 w-0 -translate-x-1/2 group-hover:w-8"
                         )}
                     />
                 </Button>
