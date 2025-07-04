@@ -1488,6 +1488,7 @@ export async function importTranslationsAction(data: z.infer<typeof TranslationI
 const RestaurantSettingsSchema = z.object({
   restaurant_name: z.string().min(1, 'Restaurant name is required.').optional(),
   restaurant_name_th: z.string().optional(),
+  contactName: z.string().optional(),
   contact_email: z.string().email('Invalid email address.').or(z.literal('')).optional(),
   phone_number: z.string().optional(),
   street_address: z.string().optional(),
@@ -1510,16 +1511,27 @@ export async function updateRestaurantSettingsAction(restaurantId: number, data:
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         
+        const { contactName, contact_email, phone_number, ...rootData } = validatedFields.data;
+        
         const updatePayload: { [key: string]: any } = {};
-        for (const [key, value] of Object.entries(validatedFields.data)) {
+
+        // Handle root-level fields
+        for (const [key, value] of Object.entries(rootData)) {
             if (value !== undefined) {
-                 if (key === 'phone_number') {
-                    // Map form field 'phone_number' to db field 'customer_phone'
-                    updatePayload['customer_phone'] = value;
-                } else {
-                    updatePayload[key] = value;
-                }
+                updatePayload[key] = value;
             }
+        }
+        
+        if (phone_number !== undefined) {
+            updatePayload['customer_phone'] = phone_number;
+        }
+
+        // Handle nested clientDetails fields
+        if (contactName !== undefined) {
+            updatePayload['clientDetails.contactName'] = contactName;
+        }
+        if (contact_email !== undefined) {
+            updatePayload['clientDetails.contactEmail'] = contact_email;
         }
 
         if (Object.keys(updatePayload).length === 0) {

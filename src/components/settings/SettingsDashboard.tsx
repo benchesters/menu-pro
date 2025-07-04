@@ -21,6 +21,7 @@ import { Textarea } from '@/components/ui/textarea';
 const SettingsFormSchema = z.object({
   restaurant_name: z.string().min(1, 'Restaurant name is required.'),
   restaurant_name_th: z.string().optional(),
+  contactName: z.string().optional(),
   contact_email: z.string().email('Invalid email address.').or(z.literal('')),
   phone_number: z.string().optional(),
   street_address: z.string().optional(),
@@ -49,20 +50,23 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
   });
   
   useEffect(() => {
-    form.reset({
-      restaurant_name: restaurantData.restaurant_name || '',
-      restaurant_name_th: restaurantData.restaurant_name_th || '',
-      contact_email: restaurantData.contact_email || '',
-      phone_number: restaurantData.phone_number || '',
-      street_address: restaurantData.street_address || '',
-      city: restaurantData.city || '',
-      postal_code: restaurantData.postal_code || '',
-      cuisine: restaurantData.cuisine || '',
-      cuisine_th: restaurantData.cuisine_th || '',
-      menuImportUrl: restaurantData.menuImportUrl || '',
-      choiceGroupImportUrl: restaurantData.choiceGroupImportUrl || '',
-      translationsImportUrl: restaurantData.translationsImportUrl || '',
-    });
+    if (restaurantData) {
+        form.reset({
+            restaurant_name: restaurantData.restaurant_name || '',
+            restaurant_name_th: restaurantData.restaurant_name_th || '',
+            contactName: restaurantData.clientDetails?.contactName || '',
+            contact_email: restaurantData.clientDetails?.contactEmail || '',
+            phone_number: restaurantData.phone_number || '',
+            street_address: restaurantData.street_address || '',
+            city: restaurantData.city || '',
+            postal_code: restaurantData.postal_code || '',
+            cuisine: restaurantData.cuisine || '',
+            cuisine_th: restaurantData.cuisine_th || '',
+            menuImportUrl: restaurantData.menuImportUrl || '',
+            choiceGroupImportUrl: restaurantData.choiceGroupImportUrl || '',
+            translationsImportUrl: restaurantData.translationsImportUrl || '',
+        });
+    }
   }, [restaurantData, form]);
 
 
@@ -153,8 +157,19 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                         <CardDescription>{t('CONTACT_INFORMATION_DESC')}</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
+                         <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
                             <FormField
+                                control={form.control}
+                                name="contactName"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Contact Name</FormLabel>
+                                        <FormControl><Input {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <FormField
                                 control={form.control}
                                 name="contact_email"
                                 render={({ field }) => (
@@ -165,6 +180,8 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                                     </FormItem>
                                 )}
                             />
+                        </div>
+                        <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
                                 name="phone_number"
