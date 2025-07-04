@@ -31,6 +31,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
   const [modalSpecialInstructions, setModalSpecialInstructions] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('');
 
   const categorizedFoods = useMemo(() => categorizeFoods(restaurant.menu.menu_categories || []), [restaurant.menu.menu_categories]);
@@ -261,6 +262,28 @@ export function Storefront({ restaurant }: StorefrontProps) {
     <>
       <TopBar restaurant={restaurant} cartItemCount={totalCartItems} />
       
+      {isMobileSearchOpen && (
+        <div className="lg:hidden fixed top-0 left-0 right-0 bg-white z-50 p-4 border-b shadow-md">
+            <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                    type="text"
+                    placeholder="Search in menu..."
+                    className="w-full pl-10 rounded-full h-10 text-base"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    autoFocus
+                />
+                <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => {
+                    setIsMobileSearchOpen(false);
+                    setSearchQuery('');
+                }}>
+                    <X className="h-5 w-5" />
+                </Button>
+            </div>
+        </div>
+      )}
+
       <div className="font-body">
         <header className="pt-4 sm:pt-6 lg:pt-8 px-4 sm:px-6 lg:px-8 max-w-screen-xl mx-auto">
             <h1 className="text-4xl font-extrabold font-headline mb-2">{restaurant.restaurant_name}</h1>
@@ -279,23 +302,37 @@ export function Storefront({ restaurant }: StorefrontProps) {
             </div>
         </header>
 
-        <div className="sticky top-[56px] bg-background/95 backdrop-blur-sm z-20 border-b mt-6 h-16">
+        <div className="sticky top-[56px] bg-background/95 backdrop-blur-sm z-20 border-b h-16">
           <div className="max-w-screen-xl mx-auto flex items-stretch gap-4 px-4 sm:px-6 lg:px-8 h-full">
-              <div className="relative flex-shrink-0 w-64 flex items-center">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                  <Input
-                      type="text"
-                      placeholder="Search in menu..."
-                      className="w-full pl-10 rounded-full h-10 text-base"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                  {searchQuery && (
-                      <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => setSearchQuery('')}>
-                          <X className="h-5 w-5" />
+              <div className="flex items-center">
+                  {/* Desktop Search Input */}
+                  <div className="relative flex-shrink-0 w-64 items-center hidden lg:flex">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                      <Input
+                          type="text"
+                          placeholder="Search in menu..."
+                          className="w-full pl-10 rounded-full h-10 text-base"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                      />
+                      {searchQuery && (
+                          <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full" onClick={() => setSearchQuery('')}>
+                              <X className="h-5 w-5" />
+                          </Button>
+                      )}
+                  </div>
+                  {/* Mobile Search Toggle */}
+                  <div className="flex items-center lg:hidden">
+                      <Button
+                          variant="ghost"
+                          className="rounded-full w-10 h-10 p-0 border bg-white"
+                          onClick={() => setIsMobileSearchOpen(true)}
+                      >
+                          <Search className="h-5 w-5 text-muted-foreground" />
                       </Button>
-                  )}
+                  </div>
               </div>
+
               <StorefrontCategorySlider
                   categorizedFoods={categorizedFoods}
                   activeSection={activeSection}
