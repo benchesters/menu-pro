@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useRef, useEffect } from 'react';
@@ -70,10 +69,18 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                     )}
                 >
                     {category} ({foods.length})
-                     <div
+                     {/* Full-width underline for ACTIVE state */}
+                    <div
                         className={cn(
                         "absolute bottom-0 left-0 h-[3px] bg-foreground transition-all duration-200 ease-in-out",
                         isActive ? "w-full" : "w-0"
+                        )}
+                    />
+                    {/* Small, centered underline for HOVER state (on non-active items) */}
+                    <div
+                        className={cn(
+                            "absolute bottom-0 left-1/2 h-[3px] w-0 -translate-x-1/2 bg-foreground transition-all duration-200 ease-in-out",
+                            !isActive && "group-hover:w-8"
                         )}
                     />
                 </Button>
