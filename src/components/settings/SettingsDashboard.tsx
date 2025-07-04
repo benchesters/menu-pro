@@ -132,42 +132,42 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
   };
   
   const enNameField = (
-    <FormField control={form.control} name="restaurant_name" render={({ field }) => (
+    <FormField key="en-name" control={form.control} name="restaurant_name" render={({ field }) => (
         <FormItem><FormLabel>{t('NAME_EN')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
     )} />
   );
   const thNameField = (
-     <FormField control={form.control} name="restaurant_name_th" render={({ field }) => (
+     <FormField key="th-name" control={form.control} name="restaurant_name_th" render={({ field }) => (
         <FormItem><FormLabel>{t('NAME_TH')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
     )} />
   );
   const enCuisineField = (
-     <FormField control={form.control} name="cuisine" render={({ field }) => (
+     <FormField key="en-cuisine" control={form.control} name="cuisine" render={({ field }) => (
         <FormItem><FormLabel>{t('CUISINE')}</FormLabel><FormControl><Input placeholder="e.g. Thai, Italian, Fusion" {...field} /></FormControl><FormMessage /></FormItem>
     )} />
   );
   const thCuisineField = (
-    <FormField control={form.control} name="cuisine_th" render={({ field }) => (
+    <FormField key="th-cuisine" control={form.control} name="cuisine_th" render={({ field }) => (
         <FormItem><FormLabel>{t('CUISINE_TH')}</FormLabel><FormControl><Input placeholder="เช่น ไทย, อิตาเลียน, ฟิวชั่น" {...field} /></FormControl><FormMessage /></FormItem>
     )} />
   );
   const enAddressField = (
-    <FormField control={form.control} name="street_address" render={({ field }) => (
+    <FormField key="en-address" control={form.control} name="street_address" render={({ field }) => (
         <FormItem><FormLabel>{t('STREET_ADDRESS')}</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
     )} />
   );
   const thAddressField = (
-    <FormField control={form.control} name="street_address_th" render={({ field }) => (
+    <FormField key="th-address" control={form.control} name="street_address_th" render={({ field }) => (
         <FormItem><FormLabel>{t('STREET_ADDRESS_TH')}</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
     )} />
   );
   const enCityField = (
-    <FormField control={form.control} name="city" render={({ field }) => (
+    <FormField key="en-city" control={form.control} name="city" render={({ field }) => (
         <FormItem><FormLabel>{t('CITY')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
     )} />
   );
   const thCityField = (
-    <FormField control={form.control} name="city_th" render={({ field }) => (
+    <FormField key="th-city" control={form.control} name="city_th" render={({ field }) => (
         <FormItem><FormLabel>{t('CITY_TH')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
     )} />
   );
