@@ -15,8 +15,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Languages } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
+import { translateText } from '@/ai/flows/translate-text-flow';
 
 const SettingsFormSchema = z.object({
   restaurant_name: z.string().min(1, 'Restaurant name is required.'),
@@ -44,6 +45,7 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
   const { t } = useTranslations();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
+  const [isAiTranslating, startAiTranslation] = useTransition();
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(SettingsFormSchema),
@@ -86,6 +88,43 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
             });
         }
     });
+  };
+
+  const handleAiTranslate = () => {
+      startAiTranslation(async () => {
+          const { restaurant_name, restaurant_name_th, cuisine, cuisine_th } = form.getValues();
+          const textsToTranslate: { key: 'restaurant_name_th' | 'cuisine_th'; text: string }[] = [];
+
+          if (restaurant_name && !restaurant_name_th) {
+              textsToTranslate.push({ key: 'restaurant_name_th', text: restaurant_name });
+          }
+          if (cuisine && !cuisine_th) {
+              textsToTranslate.push({ key: 'cuisine_th', text: cuisine });
+          }
+
+          if (textsToTranslate.length === 0) {
+              toast({ title: 'Nothing to Translate', description: 'All relevant fields already have Thai translations.' });
+              return;
+          }
+          
+          try {
+              const result = await translateText({
+                  texts: textsToTranslate.map(t => t.text),
+                  targetLanguage: 'Thai',
+              });
+
+              if (result.translations) {
+                  result.translations.forEach((translatedText, index) => {
+                      const original = textsToTranslate[index];
+                      form.setValue(original.key, translatedText, { shouldDirty: true });
+                  });
+                  toast({ title: 'AI Translation Complete', description: `Translated ${result.translations.length} fields.` });
+              }
+          } catch (error) {
+              console.error("AI translation failed:", error);
+              toast({ variant: 'destructive', title: 'AI Translation Failed', description: 'Could not translate the missing fields.' });
+          }
+      });
   };
 
   return (
@@ -278,10 +317,16 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                         />
                     </CardContent>
                     <CardFooter className="border-t px-6 py-4">
-                        <Button type="submit" disabled={isPending}>
-                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {t('SAVE_SETTINGS')}
-                        </Button>
+                        <div className="flex items-center gap-2">
+                             <Button type="submit" disabled={isPending || isAiTranslating}>
+                                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {t('SAVE_SETTINGS')}
+                            </Button>
+                            <Button type="button" variant="outline" onClick={handleAiTranslate} disabled={isPending || isAiTranslating}>
+                                {isAiTranslating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Languages className="mr-2 h-4 w-4" />}
+                                AI Translate Missing
+                            </Button>
+                        </div>
                     </CardFooter>
                 </Card>
             </form>
