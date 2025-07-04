@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import type { CartItem } from '@/lib/types';
@@ -16,20 +16,29 @@ interface StorefrontViewCartButtonProps {
 
 export function StorefrontViewCartButton({ cartItems, adjustQuantity, onEditItem }: StorefrontViewCartButtonProps) {
     const [showBackToTop, setShowBackToTop] = useState(false);
+    const lastScrollY = useRef(0);
     
     const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
     const totalPrice = cartItems.reduce((sum, item) => sum + (item.totalPrice * item.quantity), 0);
 
     useEffect(() => {
         const handleScroll = () => {
-            if (window.scrollY > window.innerHeight) {
+            const currentScrollY = window.scrollY;
+            
+            // Show "Back to Top" only if scrolling down AND past the first screen height
+            if (currentScrollY > lastScrollY.current && currentScrollY > window.innerHeight) {
                 setShowBackToTop(true);
-            } else {
+            } 
+            // Hide it immediately when scrolling up
+            else if (currentScrollY < lastScrollY.current) {
                 setShowBackToTop(false);
             }
+
+            // Update last scroll position for the next event
+            lastScrollY.current = currentScrollY;
         };
 
-        window.addEventListener('scroll', handleScroll);
+        window.addEventListener('scroll', handleScroll, { passive: true });
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
