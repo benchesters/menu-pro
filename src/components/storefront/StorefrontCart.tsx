@@ -20,8 +20,11 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem }: Storef
 
     return (
         <div className="flex flex-col h-full bg-card text-card-foreground">
-            <div className="p-6 border-b">
-                <div className="flex items-center gap-2 mb-4">
+            <div className="p-4 border-b text-center">
+                <h2 className="text-xl font-bold">Your Cart ({totalItems})</h2>
+            </div>
+            <div className="p-4 border-b">
+                <div className="flex items-center gap-2">
                     <Button
                         onClick={() => setDeliveryOption('delivery')}
                         className={cn("flex-1 rounded-full", deliveryOption === 'delivery' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80')}
@@ -35,7 +38,6 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem }: Storef
                         Pick-up
                     </Button>
                 </div>
-                <h2 className="text-xl font-bold text-center">Your Cart ({totalItems})</h2>
             </div>
             <div className="flex-1 overflow-y-auto p-6">
                 {cartItems.length === 0 ? (

@@ -2,9 +2,9 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger, SheetClose } from '@/components/ui/sheet';
 import type { CartItem } from '@/lib/types';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, X } from 'lucide-react';
 import { StorefrontCart } from './StorefrontCart';
 
 interface StorefrontViewCartButtonProps {
@@ -24,16 +24,13 @@ export function StorefrontViewCartButton({ cartItems, adjustQuantity, onEditItem
         const handleScroll = () => {
             const currentScrollY = window.scrollY;
             
-            // Show "Back to Top" only if scrolling down AND past the first screen height
             if (currentScrollY > lastScrollY.current && currentScrollY > window.innerHeight) {
                 setShowBackToTop(true);
             } 
-            // Hide it immediately when scrolling up
             else if (currentScrollY < lastScrollY.current) {
                 setShowBackToTop(false);
             }
 
-            // Update last scroll position for the next event
             lastScrollY.current = currentScrollY;
         };
 
@@ -69,8 +66,12 @@ export function StorefrontViewCartButton({ cartItems, adjustQuantity, onEditItem
                             </div>
                         </Button>
                     </SheetTrigger>
-                    <SheetContent side="bottom" className="h-[90vh] flex flex-col p-0">
-                        <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={onEditItem} />
+                    <SheetContent side="bottom" className="h-screen flex flex-col p-0">
+                         <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={onEditItem} />
+                         <SheetClose className="absolute right-4 top-4 rounded-full p-1 bg-black/50 text-white opacity-70 hover:opacity-100">
+                            <X className="h-6 w-6" />
+                            <span className="sr-only">Close</span>
+                        </SheetClose>
                     </SheetContent>
                 </Sheet>
             )}
