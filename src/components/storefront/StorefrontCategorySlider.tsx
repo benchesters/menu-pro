@@ -72,10 +72,10 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                     {category} ({foods.length})
                      <div
                         className={cn(
-                            "absolute bottom-0 h-[3px] bg-foreground",
+                            "absolute bottom-0 h-[3px] bg-foreground transition-all duration-200 ease-in-out",
                             isActive
-                                ? "left-0 w-full"
-                                : "left-1/2 w-0 -translate-x-1/2 group-hover:w-8 transition-all duration-200 ease-in-out"
+                                ? "w-full left-0 -translate-x-0"
+                                : "w-0 left-1/2 -translate-x-1/2 group-hover:w-8"
                         )}
                     />
                 </Button>
