@@ -4,13 +4,13 @@
 import { useState, useTransition, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { parse } from 'papaparse';
+import { parse, unparse } from 'papaparse';
 import { importMenuItemsAction, saveImportUrlAction } from '@/lib/actions';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link, FileUp, Save } from 'lucide-react';
+import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link, FileUp, Save, Download, HelpCircle } from 'lucide-react';
 import { z } from 'zod';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
@@ -25,8 +25,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/alert-dialog";
 import { useTranslations } from '@/hooks/use-translations';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 
 interface ImportDialogProps {
   restaurantId: number;
@@ -274,6 +275,45 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     }
   }
 
+  const handleDownloadTemplate = () => {
+    const headers = [
+        'item_name', 'item_name_th', 'item_description', 'item_description_th',
+        'section', 'image_url', 'variation_name', 'price', 'choice_groups'
+    ];
+    const data = [
+        {
+            item_name: 'Margherita Pizza', item_name_th: 'พิซซ่ามาร์เกอริต้า',
+            item_description: 'Classic pizza with tomato, mozzarella, and basil.',
+            item_description_th: 'พิซซ่าคลาสสิกกับมะเขือเทศ มอสซาเรลล่า และโหระพา',
+            section: 'Pizzas', image_url: 'https://placehold.co/600x400.png',
+            variation_name: 'Regular', price: 250, choice_groups: 'Extra Toppings|Dips'
+        },
+        {
+            item_name: 'Margherita Pizza', item_name_th: 'พิซซ่ามาร์เกอริต้า',
+            item_description: 'Classic pizza with tomato, mozzarella, and basil.',
+            item_description_th: 'พิซซ่าคลาสสิกกับมะเขือเทศ มอสซาเรลล่า และโหระพา',
+            section: 'Pizzas', image_url: 'https://placehold.co/600x400.png',
+            variation_name: 'Large', price: 350, choice_groups: 'Extra Toppings|Dips'
+        },
+        {
+            item_name: 'Coke', item_name_th: 'โค้ก',
+            item_description: 'Refreshing Coca-Cola.',
+            item_description_th: 'โคคา-โคล่า สดชื่น',
+            section: 'Drinks', image_url: '',
+            variation_name: '', price: 30, choice_groups: ''
+        },
+    ];
+
+    const csv = unparse({ fields: headers, data });
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', 'menu_import_template.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const isReadyToImport = parsedData.length > 0 || (wipeData && url);
 
   return (
@@ -289,9 +329,28 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         <DialogHeader>
           <DialogTitle>Import Menu</DialogTitle>
           <DialogDescription>
-            Import menu items by publishing a Google Sheet as a CSV or by uploading a CSV file. 
-            Choice groups must be separated by a pipe character (|).
-            Example: <code className="bg-muted px-1 py-0.5 rounded text-xs">Sauces|Toppings|Extras</code>
+             Import items via Google Sheets URL or CSV file. Choice groups must be separated by a pipe (|).
+             <div className="flex items-center gap-4 mt-2">
+                <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
+                    <Download className="mr-1.5 h-3 w-3" /> Download Template
+                </Button>
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <span className="text-sm text-primary underline-offset-4 hover:underline flex items-center cursor-help">
+                                <HelpCircle className="mr-1.5 h-3 w-3" /> CSV Fields
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs">
+                            <p className="font-semibold">Required Fields:</p>
+                            <p className="text-muted-foreground font-mono text-xs">item_name, section, price</p>
+                            <br />
+                            <p className="font-semibold">Optional Fields:</p>
+                            <p className="text-muted-foreground font-mono text-xs">variation_name, item_name_th, item_description, item_description_th, image_url, choice_groups</p>
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
+            </div>
           </DialogDescription>
         </DialogHeader>
 
