@@ -199,9 +199,9 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         setError(e.message || 'Failed to parse the "variations" JSON column. Please ensure it is correctly formatted.');
       }
     } else { // Variation per row format
-      const required = ['item_name', 'section', 'variation_name', 'price'];
+      const required = ['item_name', 'section', 'price'];
       if (!required.every(h => headers.includes(h))) {
-        setError(`CSV is missing required headers for this format. Required: ${required.join(', ')}`);
+        setError(`CSV is missing required headers: ${required.join(', ')}. Optional headers include: variation_name, item_name_th, etc.`);
         return;
       }
       const itemsMap = new Map<string, MenuItemImportData>();
@@ -222,16 +222,16 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         }
 
         const item = itemsMap.get(row.item_name)!;
-        if (row.variation_name && row.price !== undefined) {
+        if (row.price !== undefined && row.price !== null && String(row.price).trim() !== '') {
           item.variations.push({
-            name: row.variation_name,
-            price: parseFloat(row.price) || 0,
+            name: row.variation_name || 'Regular',
+            price: parseFloat(String(row.price)) || 0,
           });
         }
       }
       const normalizedData = Array.from(itemsMap.values()).filter(item => item.variations.length > 0);
        if(normalizedData.length === 0) {
-            setError("No valid items with variations found in the CSV file.");
+            setError("No valid items with prices found in the CSV file.");
             return;
         }
       setParsedData(normalizedData);
