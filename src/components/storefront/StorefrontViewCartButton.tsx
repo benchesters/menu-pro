@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -70,7 +69,7 @@ export function StorefrontViewCartButton({ cartItems, adjustQuantity, onEditItem
                             </div>
                         </Button>
                     </SheetTrigger>
-                    <SheetContent side="bottom" className="h-[80vh] flex flex-col p-0">
+                    <SheetContent side="bottom" className="h-[90vh] flex flex-col p-0">
                         <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={onEditItem} />
                     </SheetContent>
                 </Sheet>
