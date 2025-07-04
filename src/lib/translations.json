@@ -128,6 +128,10 @@
     "en": "City",
     "th": "เมือง"
   },
+  "CITY_TH": {
+    "en": "City (TH)",
+    "th": "เมือง (ไทย)"
+  },
   "CLEAR_ALL": {
     "en": "Clear All",
     "th": "ล้างทั้งหมด"
@@ -499,6 +503,10 @@
   "STREET_ADDRESS": {
     "en": "Street Address",
     "th": "ที่อยู่"
+  },
+  "STREET_ADDRESS_TH": {
+    "en": "Street Address (TH)",
+    "th": "ที่อยู่ (ไทย)"
   },
   "SUBSCRIPTION_AMOUNT": {
     "en": "Subscription Amount",

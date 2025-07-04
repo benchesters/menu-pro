@@ -117,7 +117,9 @@ export interface Restaurant {
     contact_email?: string;
     phone_number?: string;
     street_address?: string;
+    street_address_th?: string;
     city?: string;
+    city_th?: string;
     postal_code?: string;
     cuisine?: string;
     cuisine_th?: string;

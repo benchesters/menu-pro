@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useTransition, useEffect } from 'react';
@@ -25,7 +26,9 @@ const SettingsFormSchema = z.object({
   contact_email: z.string().email('Invalid email address.').or(z.literal('')),
   phone_number: z.string().optional(),
   street_address: z.string().optional(),
+  street_address_th: z.string().optional(),
   city: z.string().optional(),
+  city_th: z.string().optional(),
   postal_code: z.string().optional(),
   cuisine: z.string().optional(),
   cuisine_th: z.string().optional(),
@@ -41,7 +44,7 @@ interface SettingsDashboardProps {
 }
 
 export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
-  const { t } = useTranslations();
+  const { t, language } = useTranslations();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [isAiTranslating, startAiTranslation] = useTransition();
@@ -59,7 +62,9 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
             contact_email: restaurantData.clientDetails?.contactEmail || '',
             phone_number: restaurantData.phone_number || '',
             street_address: restaurantData.street_address || '',
+            street_address_th: restaurantData.street_address_th || '',
             city: restaurantData.city || '',
+            city_th: restaurantData.city_th || '',
             postal_code: restaurantData.postal_code || '',
             cuisine: restaurantData.cuisine || '',
             cuisine_th: restaurantData.cuisine_th || '',
@@ -91,16 +96,14 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
 
   const handleAiTranslate = () => {
       startAiTranslation(async () => {
-          const { restaurant_name, restaurant_name_th, cuisine, cuisine_th } = form.getValues();
-          const textsToTranslate: { key: 'restaurant_name_th' | 'cuisine_th'; text: string }[] = [];
+          const { restaurant_name, restaurant_name_th, cuisine, cuisine_th, street_address, street_address_th, city, city_th } = form.getValues();
+          const textsToTranslate: { key: 'restaurant_name_th' | 'cuisine_th' | 'street_address_th' | 'city_th'; text: string }[] = [];
 
-          if (restaurant_name && !restaurant_name_th) {
-              textsToTranslate.push({ key: 'restaurant_name_th', text: restaurant_name });
-          }
-          if (cuisine && !cuisine_th) {
-              textsToTranslate.push({ key: 'cuisine_th', text: cuisine });
-          }
-
+          if (restaurant_name && !restaurant_name_th) textsToTranslate.push({ key: 'restaurant_name_th', text: restaurant_name });
+          if (cuisine && !cuisine_th) textsToTranslate.push({ key: 'cuisine_th', text: cuisine });
+          if (street_address && !street_address_th) textsToTranslate.push({ key: 'street_address_th', text: street_address });
+          if (city && !city_th) textsToTranslate.push({ key: 'city_th', text: city });
+          
           if (textsToTranslate.length === 0) {
               toast({ title: 'Nothing to Translate', description: 'All relevant fields already have Thai translations.' });
               return;
@@ -127,6 +130,48 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
           }
       });
   };
+  
+  const enNameField = (
+    <FormField control={form.control} name="restaurant_name" render={({ field }) => (
+        <FormItem><FormLabel>{t('NAME_EN')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+    )} />
+  );
+  const thNameField = (
+     <FormField control={form.control} name="restaurant_name_th" render={({ field }) => (
+        <FormItem><FormLabel>{t('NAME_TH')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+    )} />
+  );
+  const enCuisineField = (
+     <FormField control={form.control} name="cuisine" render={({ field }) => (
+        <FormItem><FormLabel>{t('CUISINE')}</FormLabel><FormControl><Input placeholder="e.g. Thai, Italian, Fusion" {...field} /></FormControl><FormMessage /></FormItem>
+    )} />
+  );
+  const thCuisineField = (
+    <FormField control={form.control} name="cuisine_th" render={({ field }) => (
+        <FormItem><FormLabel>{t('CUISINE_TH')}</FormLabel><FormControl><Input placeholder="เช่น ไทย, อิตาเลียน, ฟิวชั่น" {...field} /></FormControl><FormMessage /></FormItem>
+    )} />
+  );
+  const enAddressField = (
+    <FormField control={form.control} name="street_address" render={({ field }) => (
+        <FormItem><FormLabel>{t('STREET_ADDRESS')}</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
+    )} />
+  );
+  const thAddressField = (
+    <FormField control={form.control} name="street_address_th" render={({ field }) => (
+        <FormItem><FormLabel>{t('STREET_ADDRESS_TH')}</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
+    )} />
+  );
+  const enCityField = (
+    <FormField control={form.control} name="city" render={({ field }) => (
+        <FormItem><FormLabel>{t('CITY')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+    )} />
+  );
+  const thCityField = (
+    <FormField control={form.control} name="city_th" render={({ field }) => (
+        <FormItem><FormLabel>{t('CITY_TH')}</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+    )} />
+  );
+
 
   return (
     <Form {...form}>
@@ -155,52 +200,10 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="restaurant_name"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>{t('NAME_EN')}</FormLabel>
-                                    <FormControl><Input {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="restaurant_name_th"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>{t('NAME_TH')}</FormLabel>
-                                    <FormControl><Input {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                        {language === 'th' ? <>{thNameField}{enNameField}</> : <>{enNameField}{thNameField}</>}
                     </div>
                     <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="cuisine"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>{t('CUISINE')}</FormLabel>
-                                    <FormControl><Input placeholder="e.g. Thai, Italian, Fusion" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                            <FormField
-                            control={form.control}
-                            name="cuisine_th"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>{t('CUISINE_TH')}</FormLabel>
-                                    <FormControl><Input placeholder="เช่น ไทย, อิตาเลียน, ฟิวชั่น" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                        {language === 'th' ? <>{thCuisineField}{enCuisineField}</> : <>{enCuisineField}{thCuisineField}</>}
                     </div>
                 </CardContent>
                 <Separator />
@@ -253,29 +256,13 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                     <CardDescription>{t('ADDRESS_INFORMATION_DESC')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <FormField
-                        control={form.control}
-                        name="street_address"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>{t('STREET_ADDRESS')}</FormLabel>
-                                <FormControl><Textarea {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
                     <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="city"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>{t('CITY')}</FormLabel>
-                                    <FormControl><Input {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                        {language === 'th' ? <>{thAddressField}{enAddressField}</> : <>{enAddressField}{thAddressField}</>}
+                    </div>
+                     <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
+                        {language === 'th' ? <>{thCityField}{enCityField}</> : <>{enCityField}{thCityField}</>}
+                    </div>
+                    <div className="grid grid-cols-1 wide:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="postal_code"
