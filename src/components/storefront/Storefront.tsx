@@ -326,7 +326,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                       <Button
                           variant="ghost"
                           className="rounded-full w-10 h-10 p-0 border bg-white"
-                          onClick={() => setIsMobileSearchOpen(true)}
+                          onClick={() => setIsMobileSearchOpen(prev => !prev)}
                       >
                           <Search className="h-5 w-5 text-muted-foreground" />
                       </Button>
