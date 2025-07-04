@@ -336,6 +336,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
               <StorefrontCategorySlider
                   categorizedFoods={categorizedFoods}
                   activeSection={activeSection}
+                  onSectionSelect={setActiveSection}
               />
           </div>
         </div>
@@ -382,7 +383,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             quantity={modalQuantity}
             setQuantity={setModalQuantity}
             selectedVariation={modalVariation}
-            setSelectedVariation={setSelectedVariation}
+            setSelectedVariation={setModalVariation}
             selections={modalSelections}
             setSelections={setModalSelections}
             toppingGroups={restaurant.menu.toppings || []}

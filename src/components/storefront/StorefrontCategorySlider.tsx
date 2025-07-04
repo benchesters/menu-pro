@@ -9,9 +9,10 @@ import { cn } from '@/lib/utils';
 interface StorefrontCategorySliderProps {
   categorizedFoods: [string, any[]][];
   activeSection: string;
+  onSectionSelect: (category: string) => void;
 }
 
-export function StorefrontCategorySlider({ categorizedFoods, activeSection }: StorefrontCategorySliderProps) {
+export function StorefrontCategorySlider({ categorizedFoods, activeSection, onSectionSelect }: StorefrontCategorySliderProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const categoryRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
@@ -22,8 +23,10 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
     }
   };
 
-  const scrollToSection = (e: React.MouseEvent<HTMLButtonElement>, category: string) => {
+  const handleCategoryClick = (e: React.MouseEvent<HTMLButtonElement>, category: string) => {
     e.preventDefault();
+    onSectionSelect(category); // Set active state immediately
+
     const section = document.getElementById(category);
     if (section) {
         const yOffset = -120; // Accounts for sticky header height
@@ -60,22 +63,16 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection }: St
                         else categoryRefs.current.delete(category);
                     }}
                     variant="ghost"
-                    onClick={(e) => scrollToSection(e, category)}
-                    className={cn(
-                        "group relative rounded-none text-sm whitespace-nowrap px-4 transition-colors duration-200 h-full flex-shrink-0",
-                        "hover:bg-muted",
-                        isActive
-                            ? "text-foreground font-semibold"
-                            : "text-muted-foreground hover:text-foreground"
-                    )}
+                    onClick={(e) => handleCategoryClick(e, category)}
+                    className="group relative rounded-none text-sm whitespace-nowrap px-4 transition-colors duration-200 h-full flex-shrink-0"
                 >
                     {category} ({foods.length})
                      <div
                         className={cn(
-                            "absolute bottom-0 h-[3px] bg-foreground transition-all duration-200 ease-in-out",
+                            "absolute bottom-0 h-[3px] bg-foreground transition-all ease-in-out",
                             isActive
-                                ? "w-full left-0 -translate-x-0"
-                                : "w-0 left-1/2 -translate-x-1/2 group-hover:w-8"
+                                ? "w-full left-0 -translate-x-0 duration-200"
+                                : "w-0 left-1/2 -translate-x-1/2 group-hover:w-8 group-hover:duration-200"
                         )}
                     />
                 </Button>
