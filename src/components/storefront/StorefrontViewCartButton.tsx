@@ -1,19 +1,17 @@
+
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger, SheetClose } from '@/components/ui/sheet';
 import type { CartItem } from '@/lib/types';
-import { ArrowUp, X } from 'lucide-react';
-import { StorefrontCart } from './StorefrontCart';
+import { ArrowUp } from 'lucide-react';
 
 interface StorefrontViewCartButtonProps {
     cartItems: CartItem[];
-    adjustQuantity: (uniqueId: string, change: number) => void;
-    onEditItem: (cartItem: CartItem) => void;
+    onCartClick: () => void;
 }
 
-export function StorefrontViewCartButton({ cartItems, adjustQuantity, onEditItem }: StorefrontViewCartButtonProps) {
+export function StorefrontViewCartButton({ cartItems, onCartClick }: StorefrontViewCartButtonProps) {
     const [showBackToTop, setShowBackToTop] = useState(false);
     const lastScrollY = useRef(0);
     
@@ -54,22 +52,15 @@ export function StorefrontViewCartButton({ cartItems, adjustQuantity, onEditItem
                     </div>
                 </Button>
             ) : (
-                <Sheet>
-                    <SheetTrigger asChild>
-                        <Button className="w-full h-14 text-lg">
-                            <div className="flex justify-between items-center w-full">
-                                <div className="flex items-center gap-2">
-                                    <div className="bg-primary-foreground/20 text-primary-foreground h-6 w-6 text-sm flex items-center justify-center rounded-full font-bold">{totalItems}</div>
-                                    <span>View Your Cart</span>
-                                </div>
-                                <span>฿{totalPrice.toFixed(2)}</span>
-                            </div>
-                        </Button>
-                    </SheetTrigger>
-                    <SheetContent side="bottom" className="h-screen flex flex-col p-0">
-                         <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={onEditItem} />
-                    </SheetContent>
-                </Sheet>
+                <Button className="w-full h-14 text-lg" onClick={onCartClick}>
+                    <div className="flex justify-between items-center w-full">
+                        <div className="flex items-center gap-2">
+                            <div className="bg-primary-foreground/20 text-primary-foreground h-6 w-6 text-sm flex items-center justify-center rounded-full font-bold">{totalItems}</div>
+                            <span>View Your Cart</span>
+                        </div>
+                        <span>฿{totalPrice.toFixed(2)}</span>
+                    </div>
+                </Button>
             )}
         </div>
     );

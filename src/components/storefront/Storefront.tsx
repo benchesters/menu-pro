@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { TopBar } from './TopBar';
 import { cn } from '@/lib/utils';
 import { useLocalStorage } from '@/hooks/use-local-storage';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 
 interface StorefrontProps {
   restaurant: Restaurant;
@@ -23,6 +24,7 @@ interface StorefrontProps {
 export function Storefront({ restaurant }: StorefrontProps) {
   const [cartItems, setCartItems] = useLocalStorage<CartItem[]>('menuaid-cart', []);
   const [modalItem, setModalItem] = useState<MenuItem | null>(null);
+  const [isCartSheetOpen, setIsCartSheetOpen] = useState(false);
   const [modalQuantity, setModalQuantity] = useState(1);
   const [modalSelections, setModalSelections] = useState<Record<number, string[]>>({});
   const [modalVariation, setModalVariation] = useState<ProductVariation | null>(null);
@@ -260,7 +262,13 @@ export function Storefront({ restaurant }: StorefrontProps) {
 
   return (
     <>
-      <TopBar restaurant={restaurant} cartItemCount={totalCartItems} />
+      <Sheet open={isCartSheetOpen} onOpenChange={setIsCartSheetOpen}>
+        <SheetContent side="bottom" className="h-screen flex flex-col p-0 lg:hidden">
+            <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} />
+        </SheetContent>
+      </Sheet>
+
+      <TopBar restaurant={restaurant} cartItemCount={totalCartItems} onCartClick={() => setIsCartSheetOpen(true)} />
       
       {isMobileSearchOpen && (
         <div className="lg:hidden fixed top-0 left-0 right-0 bg-white z-50 p-4 border-b shadow-md">
@@ -302,7 +310,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             </div>
         </header>
 
-        <div className="sticky top-[56px] bg-background/95 backdrop-blur-sm z-20 border-b h-16">
+        <div className="sticky top-0 bg-background/95 backdrop-blur-sm z-20 border-b h-16">
           <div className="max-w-screen-xl mx-auto flex items-stretch gap-4 px-4 sm:px-6 lg:px-8 h-full">
               <div className="flex items-center">
                   {/* Desktop Search Input */}
@@ -367,7 +375,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     </div>
                 )}
             </main>
-            <aside className="w-full lg:w-96 lg:sticky self-start top-[calc(56px+4rem)] max-h-[calc(100vh-56px-4rem)] flex flex-col">
+            <aside className="w-full lg:w-96 lg:sticky self-start top-0 max-h-[calc(100vh-56px-4rem)] flex flex-col">
                 <div className="bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] h-full flex flex-col">
                     <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} />
                 </div>
@@ -381,19 +389,19 @@ export function Storefront({ restaurant }: StorefrontProps) {
             onClose={handleCloseModal}
             addToCart={upsertCartItemFromModal}
             quantity={modalQuantity}
-            setQuantity={setModalQuantity}
+            setQuantity={setQuantity}
             selectedVariation={modalVariation}
             setSelectedVariation={setModalVariation}
             selections={modalSelections}
-            setSelections={setModalSelections}
+            setSelections={setSelections}
             toppingGroups={restaurant.menu.toppings || []}
             isAddToCartDisabled={isAddToCartDisabled}
             mode={modalMode}
             specialInstructions={modalSpecialInstructions}
-            setSpecialInstructions={setModalSpecialInstructions}
+            setSpecialInstructions={setSpecialInstructions}
         />
       )}
-      <StorefrontViewCartButton cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} />
+      <StorefrontViewCartButton cartItems={cartItems} onCartClick={() => setIsCartSheetOpen(true)} />
     </>
   );
 }
