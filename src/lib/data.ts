@@ -210,11 +210,13 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
                 .map((s: any) => [s.name, s])
         );
 
+        // Get all unique section names by combining the explicit `menu_sections` and inferred sections from foods.
         const allKnownSectionNames = new Set([
-            ...definedSectionsMap.keys(),
-            ...foodItemsBySection.keys()
+            ...Array.from(definedSectionsMap.keys()),
+            ...Array.from(foodItemsBySection.keys())
         ]);
         
+        // Use the combined list of names to build the final categories, ensuring none are missed.
         const allSections = Array.from(allKnownSectionNames).map((sectionName): MenuCategory => {
             const definedSection = definedSectionsMap.get(sectionName);
             const products = foodItemsBySection.get(sectionName) || [];
@@ -373,4 +375,6 @@ export async function getOnboardedClients() {
     return [];
   }
 }
+    
+
     
