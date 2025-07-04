@@ -398,7 +398,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             isAddToCartDisabled={isAddToCartDisabled}
             mode={modalMode}
             specialInstructions={modalSpecialInstructions}
-            setSpecialInstructions={setSpecialInstructions}
+            setSpecialInstructions={setModalSpecialInstructions}
         />
       )}
       <StorefrontViewCartButton cartItems={cartItems} onCartClick={() => setIsCartSheetOpen(true)} />
