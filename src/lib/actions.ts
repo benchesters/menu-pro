@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -2463,10 +2464,10 @@ export async function translateAllSectionsAction(restaurantId: number) {
         if (!restaurant) return { error: 'Restaurant not found.' };
 
         const sections = restaurant.menu.menu_sections || [];
-        const toTranslate = sections.filter((s: MenuSection) => s.name && !s.name_th);
+        const toTranslate = sections.filter((s: MenuSection) => s.name);
         
         if (toTranslate.length === 0) {
-            return { success: true, count: 0, message: 'All sections already have Thai names.' };
+            return { success: true, count: 0, message: 'There are no sections with English names to translate.' };
         }
         
         const originalSections = JSON.parse(JSON.stringify(toTranslate));
