@@ -40,6 +40,10 @@
     "en": "Adjustment Type",
     "th": "ประเภทการปรับ"
   },
+  "AI_TRANSLATE": {
+    "en": "AI Translate",
+    "th": "แปลด้วย AI"
+  },
   "ALL_ITEMS": {
     "en": "All Items",
     "th": "รายการทั้งหมด"
@@ -276,13 +280,13 @@
     "en": "Hide Descriptions",
     "th": "ซ่อนคำอธิบาย"
   },
-  "IMPORT_MENU": {
-    "en": "Import Menu",
-    "th": "นำเข้าเมนู"
-  },
   "IMPORT_GROUPS": {
     "en": "Import Groups",
     "th": "นำเข้ากลุ่ม"
+  },
+  "IMPORT_MENU": {
+    "en": "Import Menu",
+    "th": "นำเข้าเมนู"
   },
   "IMPORT_URLS": {
     "en": "Import URLs",
@@ -351,6 +355,10 @@
   "NO_ITEMS_IN_SECTION": {
     "en": "No items in this section.",
     "th": "ไม่มีรายการในหมวดหมู่นี้"
+  },
+  "NO_ITEMS_TO_TRANSLATE": {
+    "en": "No items with missing translations were selected.",
+    "th": "ไม่มีรายการที่เลือกซึ่งมีคำแปลที่ขาดหายไป"
   },
   "OPENING_TIMES": {
     "en": "Opening Times",
@@ -519,6 +527,18 @@
   "TRANSLATIONS_CSV_URL": {
     "en": "Translations CSV URL",
     "th": "URL ของ CSV การแปล"
+  },
+  "TRANSLATION_ERROR": {
+    "en": "Translation Failed",
+    "th": "การแปลล้มเหลว"
+  },
+  "TRANSLATION_SUCCESS": {
+    "en": "Translation successful",
+    "th": "การแปลสำเร็จ"
+  },
+  "TRANSLATION_SUCCESS_DESC": {
+    "en": "Translated missing fields for {count} items.",
+    "th": "แปลฟิลด์ที่ขาดหายไปสำหรับ {count} รายการแล้ว"
   },
   "TRASH": {
     "en": "Trash",

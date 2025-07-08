@@ -1,4 +1,3 @@
-
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -15,6 +14,8 @@ import { cookies } from 'next/headers';
 import { sessionOptions, type SessionData } from './session';
 import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
+import { unstable_noStore as noStore } from 'next/cache';
+import { translateText } from '@/ai/flows/translate-text-flow';
 
 
 // --- IMAGE HANDLING HELPERS ---
@@ -2185,5 +2186,108 @@ export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSc
     } catch (e: any) {
         console.error(e);
         return { error: 'An unexpected error occurred. Please try again later.' };
+    }
+}
+
+export async function bulkTranslateItemsAction(restaurantId: number, itemIds: string[]) {
+    noStore();
+    if (!itemIds || itemIds.length === 0) {
+        return { error: 'No items selected for translation.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+
+        const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
+        if (!restaurant) return { error: 'Restaurant not found.' };
+
+        const numericItemIds = itemIds.map(id => parseInt(id, 10));
+        const selectedItems = restaurant.menu.foods.filter((item: any) => numericItemIds.includes(item.id));
+
+        const toTranslateToTh: { id: number, name: string, description: string }[] = [];
+        const toTranslateToEn: { id: number, name_th: string, description_th: string }[] = [];
+
+        for (const item of selectedItems) {
+            const needsThTranslation = (item.food_name && !item.food_name_th) || (item.description && !item.description_th);
+            const needsEnTranslation = (item.food_name_th && !item.food_name) || (item.description_th && !item.description);
+
+            if (needsThTranslation) {
+                toTranslateToTh.push({
+                    id: item.id,
+                    name: item.food_name || '',
+                    description: item.description || ''
+                });
+            } else if (needsEnTranslation) {
+                toTranslateToEn.push({
+                    id: item.id,
+                    name_th: item.food_name_th || '',
+                    description_th: item.description_th || ''
+                });
+            }
+        }
+        
+        if (toTranslateToTh.length === 0 && toTranslateToEn.length === 0) {
+            return { success: true, message: 'No items with missing translations were selected.', count: 0 };
+        }
+        
+        const bulkOps: any[] = [];
+        let translatedCount = 0;
+
+        // Translate to Thai
+        if (toTranslateToTh.length > 0) {
+            const texts = toTranslateToTh.flatMap(item => [item.name, item.description]);
+            const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
+
+            if (translations && translations.length === texts.length) {
+                for (let i = 0; i < toTranslateToTh.length; i++) {
+                    const item = toTranslateToTh[i];
+                    const translatedName = translations[i * 2];
+                    const translatedDescription = translations[i * 2 + 1];
+
+                    bulkOps.push({
+                        updateOne: {
+                            filter: { id: restaurantId, "menu.foods.id": item.id },
+                            update: { $set: { "menu.foods.$.food_name_th": translatedName, "menu.foods.$.description_th": translatedDescription } }
+                        }
+                    });
+                }
+                translatedCount += toTranslateToTh.length;
+            }
+        }
+        
+        // Translate to English
+        if (toTranslateToEn.length > 0) {
+            const texts = toTranslateToEn.flatMap(item => [item.name_th, item.description_th]);
+            const { translations } = await translateText({ texts, targetLanguage: 'English' });
+
+            if (translations && translations.length === texts.length) {
+                for (let i = 0; i < toTranslateToEn.length; i++) {
+                    const item = toTranslateToEn[i];
+                    const translatedName = translations[i * 2];
+                    const translatedDescription = translations[i * 2 + 1];
+
+                    bulkOps.push({
+                        updateOne: {
+                            filter: { id: restaurantId, "menu.foods.id": item.id },
+                            update: { $set: { "menu.foods.$.food_name": translatedName, "menu.foods.$.description": translatedDescription } }
+                        }
+                    });
+                }
+                 translatedCount += toTranslateToEn.length;
+            }
+        }
+        
+        if (bulkOps.length > 0) {
+            await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
+        }
+
+        revalidatePath('/');
+        return { success: true, count: translatedCount };
+
+    } catch (e: any) {
+        console.error(e);
+        return { error: e.message || 'An unexpected error occurred during translation.' };
     }
 }

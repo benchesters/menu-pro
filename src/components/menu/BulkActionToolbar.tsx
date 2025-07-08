@@ -1,10 +1,9 @@
-
 'use client';
 
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Trash2, Pencil, X, DollarSign, FolderInput } from 'lucide-react';
+import { Trash2, Pencil, X, DollarSign, FolderInput, Languages, Loader2 } from 'lucide-react';
 import { useTranslations } from '@/hooks/use-translations';
 
 interface BulkActionToolbarProps {
@@ -15,9 +14,11 @@ interface BulkActionToolbarProps {
   onEditPrices?: () => void;
   onEditInTable?: () => void;
   onMove?: () => void;
+  onTranslate?: () => void;
+  isTranslating?: boolean;
 }
 
-export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEdit, onEditPrices, onEditInTable, onMove }: BulkActionToolbarProps) {
+export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEdit, onEditPrices, onEditInTable, onMove, onTranslate, isTranslating }: BulkActionToolbarProps) {
   const { t } = useTranslations();
   if (selectedCount === 0) {
     return null;
@@ -35,6 +36,17 @@ export function BulkActionToolbar({ selectedCount, onClear, onDelete, onEdit, on
           <Separator orientation="vertical" className="h-6" />
 
           <div className="flex items-center gap-0">
+              {onTranslate && (
+                  <Tooltip>
+                      <TooltipTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onTranslate} disabled={isTranslating}>
+                               {isTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
+                              <span className="sr-only">{t('AI_TRANSLATE')}</span>
+                          </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t('AI_TRANSLATE')}</TooltipContent>
+                  </Tooltip>
+              )}
               {onEdit && (
                   <Tooltip>
                       <TooltipTrigger asChild>

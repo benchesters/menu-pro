@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useTransition, memo, useEffect } from 'react';
@@ -7,7 +6,7 @@ import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Search, X, Loader2, Trash2, Eye, EyeOff, Image as ImageIcon, ImageOff, List, ExternalLink } from 'lucide-react';
+import { Search, X, Loader2, Trash2, Eye, EyeOff, Image as ImageIcon, ImageOff, List, ExternalLink, Languages } from 'lucide-react';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
@@ -29,7 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { bulkDeleteItemsAction, bulkRestoreItemsAction } from '@/lib/actions';
+import { bulkDeleteItemsAction, bulkRestoreItemsAction, bulkTranslateItemsAction } from '@/lib/actions';
 import { BulkPriceEditorDialog } from './BulkPriceEditorDialog';
 import { BulkItemEditorDialog } from './BulkItemEditorDialog';
 import { BulkMoveDialog } from './BulkMoveDialog';
@@ -51,6 +50,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
     const allChoiceGroups = restaurantData.menu.toppings || [];
 
     const [isPending, startTransition] = useTransition();
+    const [isTranslating, startTranslateTransition] = useTransition();
     const [activeSectionId, setActiveSectionId] = useState('');
     const [inputValue, setInputValue] = useState('');
     const [filterQuery, setFilterQuery] = useState('');
@@ -184,6 +184,20 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
             setIsConfirmingDelete(false);
         });
     }
+
+    const handleBulkTranslate = () => {
+        if (selectedItemIds.length === 0) return;
+        startTranslateTransition(async () => {
+            const result = await bulkTranslateItemsAction(restaurantId, selectedItemIds);
+            if (result.error) {
+                toast({ variant: 'destructive', title: t('TRANSLATION_ERROR'), description: result.error });
+            } else if (result.count === 0) {
+                 toast({ title: t('NO_ITEMS_TO_TRANSLATE') });
+            } else {
+                toast({ title: t('TRANSLATION_SUCCESS'), description: t('TRANSLATION_SUCCESS_DESC', { count: result.count }) });
+            }
+        });
+    };
 
     const schedules = restaurantData.schedules || [];
     const firstSchedule = schedules.length > 0 ? schedules[0] : null;
@@ -339,7 +353,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     <MenuList 
                         items={itemsToDisplay} 
                         restaurantId={restaurantId} 
-                        sections={allSections} 
+                        sections={sections} 
                         language={language}
                         allChoiceGroups={allChoiceGroups}
                         selectedItemIds={selectedItemIds}
@@ -358,6 +372,8 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                 onEditPrices={() => setIsPriceEditorOpen(true)}
                 onEditInTable={() => setIsTableEditorOpen(true)}
                 onMove={() => setIsMoveDialogOpen(true)}
+                onTranslate={handleBulkTranslate}
+                isTranslating={isTranslating}
             />
             <OpeningTimesEditorDialog 
                 isOpen={isHoursEditorOpen}
