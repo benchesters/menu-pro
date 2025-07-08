@@ -353,7 +353,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     <MenuList 
                         items={itemsToDisplay} 
                         restaurantId={restaurantId} 
-                        sections={sections} 
+                        sections={allSections} 
                         language={language}
                         allChoiceGroups={allChoiceGroups}
                         selectedItemIds={selectedItemIds}
