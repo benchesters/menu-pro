@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -2462,31 +2463,59 @@ export async function translateAllSectionsAction(restaurantId: number, options?:
         const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.menu_sections': 1 } });
         if (!restaurant) return { error: 'Restaurant not found.' };
 
-        const sections = restaurant.menu.menu_sections || [];
+        const sections: MenuSection[] = restaurant.menu.menu_sections || [];
         
-        let toTranslate: MenuSection[];
-        let conflicts: MenuSection[] = [];
+        // This is the initial run, before the user sees the confirmation dialog.
+        if (!options?.overwriteNames) {
+            const toTranslate = sections.filter(s => s.name && !s.name_th);
+            const conflicts = sections.filter(s => s.name && s.name_th);
 
-        if (options?.overwriteNames) {
-            toTranslate = sections.filter((s: MenuSection) => s.name && options.overwriteNames!.includes(s.name));
-        } else {
-            toTranslate = sections.filter((s: MenuSection) => s.name && !s.name_th);
-            conflicts = sections.filter((s: MenuSection) => s.name && s.name_th);
+            // If there's nothing to translate immediately, just return the conflicts.
+            // The frontend will decide whether to show the conflict dialog or a "nothing to do" message.
+            if (toTranslate.length === 0) {
+                return { success: true, translatedCount: 0, conflicts };
+            }
+
+            // If there are items to translate, proceed.
+            const originalSections = JSON.parse(JSON.stringify(toTranslate));
+            const texts = toTranslate.map(s => s.name);
+            const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
+
+            if (!translations || translations.length !== texts.length) {
+                return { error: 'AI translation failed.', conflicts };
+            }
+
+            const bulkOps = toTranslate.map((section, index) => ({
+                updateOne: {
+                    filter: { id: restaurantId, "menu.menu_sections.name": section.name },
+                    update: { $set: { "menu.menu_sections.$.name_th": translations[index] } }
+                }
+            }));
+            
+            if (bulkOps.length > 0) {
+                await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
+            }
+            
+            revalidatePath('/');
+            // Return both the number of items just translated, AND any remaining conflicts.
+            return { success: true, translatedCount: bulkOps.length, conflicts, originalSections };
+        }
+
+        // This is the second run, after the user confirms the overwrite.
+        const sectionsToOverwrite = sections.filter(s => s.name && options.overwriteNames!.includes(s.name));
+        if (sectionsToOverwrite.length === 0) {
+            return { success: true, translatedCount: 0 };
         }
         
-        if (toTranslate.length === 0) {
-            return { success: true, translatedCount: 0, conflicts };
-        }
-        
-        const originalSections = JSON.parse(JSON.stringify(toTranslate));
-        const texts = toTranslate.map((s: MenuSection) => s.name);
+        const originalSections = JSON.parse(JSON.stringify(sectionsToOverwrite));
+        const texts = sectionsToOverwrite.map(s => s.name);
         const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
 
         if (!translations || translations.length !== texts.length) {
-            return { error: 'AI translation failed.', translatedCount: 0, conflicts };
+            return { error: 'AI translation failed to overwrite.' };
         }
 
-        const bulkOps = toTranslate.map((section: MenuSection, index: number) => ({
+        const bulkOps = sectionsToOverwrite.map((section, index) => ({
             updateOne: {
                 filter: { id: restaurantId, "menu.menu_sections.name": section.name },
                 update: { $set: { "menu.menu_sections.$.name_th": translations[index] } }
@@ -2496,13 +2525,13 @@ export async function translateAllSectionsAction(restaurantId: number, options?:
         if (bulkOps.length > 0) {
             await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
         }
-
+        
         revalidatePath('/');
-        return { success: true, translatedCount: bulkOps.length, conflicts: options?.overwriteNames ? [] : conflicts, originalSections };
+        return { success: true, translatedCount: bulkOps.length, originalSections };
 
     } catch (e: any) {
         console.error(e);
-        return { error: e.message || 'An unexpected error occurred during section translation.', translatedCount: 0, conflicts: [] };
+        return { error: e.message || 'An unexpected error occurred during section translation.' };
     }
 }
 

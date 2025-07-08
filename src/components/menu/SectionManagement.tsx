@@ -1,5 +1,7 @@
+
 'use client';
 import { useState, useTransition, memo } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
@@ -11,7 +13,6 @@ import { cn } from '@/lib/utils';
 import { HideSectionDialog } from './HideSectionDialog';
 import type { Language } from '@/hooks/use-language';
 import { useTranslations } from '@/hooks/use-translations';
-import { useRouter } from 'next/navigation';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -83,11 +84,14 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                 return;
             }
 
-            if (result.translatedCount && result.translatedCount > 0) {
-                 toast({ title: 'Translation Complete', description: `Successfully translated ${result.translatedCount} sections.` });
+            const translatedCount = result.translatedCount ?? 0;
+            const conflicts = result.conflicts ?? [];
+
+            if (translatedCount > 0) {
+                 toast({ title: 'Translation Complete', description: `Successfully translated ${translatedCount} sections.` });
                  if (result.originalSections) {
                     setUndoAction({
-                        description: `Translated ${result.translatedCount} sections.`,
+                        description: `Translated ${translatedCount} sections.`,
                         execute: async () => {
                            await restoreAllSectionTranslationsAction(restaurantId, result.originalSections!);
                            router.refresh();
@@ -96,24 +100,26 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                 }
             }
             
-            if (result.conflicts && result.conflicts.length > 0) {
-                setSectionsInConflict(result.conflicts);
-            } else if (!overwriteNames) {
-                // If no conflicts and it was not an overwrite call, check if anything was done at all.
-                if ((result.translatedCount ?? 0) === 0) {
-                    toast({ title: 'Nothing to Translate', description: 'All sections already have Thai translations.' });
-                }
+            if (conflicts.length > 0) {
+                setSectionsInConflict(conflicts);
+            }
+            
+            if (translatedCount === 0 && conflicts.length === 0) {
+                toast({ title: 'Nothing to Translate', description: 'All sections already have Thai translations.' });
             }
 
-            router.refresh();
+            // Only refresh if not showing the conflict dialog, as confirming the dialog will trigger a new action and refresh
+            if (conflicts.length === 0) {
+                router.refresh();
+            }
         });
     }
 
     const handleConfirmOverwrite = () => {
         if (sectionsInConflict) {
             const namesToOverwrite = sectionsInConflict.map(s => s.name);
-            handleTranslateSections(namesToOverwrite);
             setSectionsInConflict(null);
+            handleTranslateSections(namesToOverwrite);
         }
     }
 
