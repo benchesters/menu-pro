@@ -57,6 +57,7 @@ export interface MenuCategory {
 
 export interface MenuSection {
   name: string;
+  name_th?: string;
   visible: boolean;
   hide_reason?: {
     reason: string;

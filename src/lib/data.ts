@@ -225,7 +225,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             return {
                 id: sectionName,
                 name: sectionName,
-                name_th: definedSection?.name_th || sectionName,
+                name_th: definedSection?.name_th || '',
                 products: products,
                 visible: definedSection ? (definedSection.visible ?? true) : true,
             };
@@ -274,6 +274,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       .filter(Boolean)
       .map((s: any) => ({
         name: s.name,
+        name_th: s.name_th,
         visible: s.visible ?? true,
         hide_reason: s.hide_reason
           ? {
