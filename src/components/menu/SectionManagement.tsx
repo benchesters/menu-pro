@@ -78,7 +78,6 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
     
     const handleTranslateSections = () => {
         startTranslateTransition(async () => {
-            // Step 1: Check for conflicts
             const checkResult = await translateAllSectionsAction(restaurantId, { mode: 'check' });
             
             if (checkResult.error) {
@@ -87,12 +86,9 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
             }
     
             if (checkResult.conflicts && checkResult.conflicts.length > 0) {
-                // Step 2: Conflicts found, prompt user
                 setSectionsInConflict(checkResult.conflicts);
             } else {
-                // Step 3: No conflicts, proceed to translate empty fields
                 const translateResult = await translateAllSectionsAction(restaurantId, { mode: 'translate' });
-                
                 if (translateResult.error) {
                     toast({ variant: 'destructive', title: 'Translation Failed', description: translateResult.error });
                 } else if (translateResult.translatedCount && translateResult.translatedCount > 0) {
@@ -172,9 +168,9 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                                             <span className="text-sm font-medium">{section.name}</span>
                                         }
                                         {(language === 'th' || language === 'both') &&
-                                            <span className={cn("text-sm font-medium", language === 'both' && !section.name_th && 'text-muted-foreground/70')}>
-                                                {section.name_th || section.name}
-                                            </span>
+                                             <div className={cn('text-sm font-medium', !section.name_th && 'text-muted-foreground italic')}>
+                                                {section.name_th || '(Not translated)'}
+                                            </div>
                                         }
                                     </div>
                                     <span className="text-xs text-muted-foreground">({section.products.length})</span>
@@ -222,8 +218,8 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                                             <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through')}>{section.name}</div>
                                         }
                                         {(language === 'th' || language === 'both') &&
-                                            <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through', language === 'both' && !section.name_th ? 'text-muted-foreground/70' : '')}>
-                                                {section.name_th || section.name}
+                                            <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through', !section.name_th && 'text-muted-foreground italic')}>
+                                                {section.name_th || (language === 'both' ? '(Not translated)' : section.name)}
                                             </div>
                                         }
                                     </div>
