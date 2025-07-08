@@ -7,7 +7,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { Settings, Eye, Languages, Loader2 } from 'lucide-react';
-import type { MenuCategory } from '@/lib/types';
+import type { MenuCategory, MenuSection } from '@/lib/types';
 import { updateSectionVisibilityAction, translateAllSectionsAction, restoreAllSectionTranslationsAction } from '@/lib/actions';
 import { cn } from '@/lib/utils';
 import { HideSectionDialog } from './HideSectionDialog';
@@ -43,7 +43,7 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
     const { t } = useTranslations();
-    const [sectionsInConflict, setSectionsInConflict] = useState<MenuCategory[] | null>(null);
+    const [sectionsInConflict, setSectionsInConflict] = useState<MenuSection[] | null>(null);
     
     const handleVisibilityChange = (sectionName: string, visible: boolean, reason?: string, notes?: string) => {
         const oldVisibility = !visible;
@@ -102,13 +102,10 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
             
             if (conflicts.length > 0) {
                 setSectionsInConflict(conflicts);
-            }
-            
-            if (translatedCount === 0 && conflicts.length === 0) {
+            } else if (translatedCount === 0) {
                 toast({ title: 'Nothing to Translate', description: 'All sections already have Thai translations.' });
             }
 
-            // Only refresh if not showing the conflict dialog, as confirming the dialog will trigger a new action and refresh
             if (conflicts.length === 0) {
                 router.refresh();
             }
@@ -232,7 +229,7 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                         <AlertDialogDescription>
                             The following sections already have Thai translations. Do you want to overwrite them with new AI translations?
                             <ul className="mt-2 list-disc list-inside bg-muted p-2 rounded-md max-h-40 overflow-y-auto">
-                                {sectionsInConflict?.map(s => <li key={s.id}>{s.name}</li>)}
+                                {sectionsInConflict?.map(s => <li key={s.name}>{s.name}</li>)}
                             </ul>
                         </AlertDialogDescription>
                     </AlertDialogHeader>
