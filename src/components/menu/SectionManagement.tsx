@@ -12,6 +12,17 @@ import { HideSectionDialog } from './HideSectionDialog';
 import type { Language } from '@/hooks/use-language';
 import { useTranslations } from '@/hooks/use-translations';
 import { useRouter } from 'next/navigation';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { buttonVariants } from '../ui/button';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
@@ -32,6 +43,7 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
     const { t } = useTranslations();
+    const [sectionsInConflict, setSectionsInConflict] = useState<MenuCategory[] | null>(null);
     
     const handleVisibilityChange = (sectionName: string, visible: boolean, reason?: string, notes?: string) => {
         const oldVisibility = !visible;
@@ -63,27 +75,47 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
         }
     };
     
-    const handleTranslateSections = () => {
+    const handleTranslateSections = (overwriteNames?: string[]) => {
         startTranslateTransition(async () => {
-            const result = await translateAllSectionsAction(restaurantId);
+            const result = await translateAllSectionsAction(restaurantId, { overwriteNames });
+            
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Translation Failed', description: result.error });
-            } else if (result.count === 0) {
-                toast({ title: 'Nothing to Translate', description: 'All sections already have Thai translations.' });
-            } else {
-                toast({ title: 'Translation Complete', description: `Successfully translated ${result.count} sections.` });
-                if (result.originalSections) {
+                return;
+            }
+
+            if (result.translatedCount && result.translatedCount > 0) {
+                 toast({ title: 'Translation Complete', description: `Successfully translated ${result.translatedCount} sections.` });
+                 if (result.originalSections) {
                     setUndoAction({
-                        description: `Translated ${result.count} sections.`,
+                        description: `Translated ${result.translatedCount} sections.`,
                         execute: async () => {
                            await restoreAllSectionTranslationsAction(restaurantId, result.originalSections!);
                            router.refresh();
                         }
                     });
                 }
-                router.refresh();
             }
+            
+            if (result.conflicts && result.conflicts.length > 0) {
+                setSectionsInConflict(result.conflicts);
+            } else if (!overwriteNames) {
+                // If no conflicts and it was not an overwrite call, check if anything was done at all.
+                if ((result.translatedCount ?? 0) === 0) {
+                    toast({ title: 'Nothing to Translate', description: 'All sections already have Thai translations.' });
+                }
+            }
+
+            router.refresh();
         });
+    }
+
+    const handleConfirmOverwrite = () => {
+        if (sectionsInConflict) {
+            const namesToOverwrite = sectionsInConflict.map(s => s.name);
+            handleTranslateSections(namesToOverwrite);
+            setSectionsInConflict(null);
+        }
     }
 
     return (
@@ -93,7 +125,7 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                     {mode === 'list' ? t('SECTIONS') : t('MANAGE_VISIBILITY')}
                 </h3>
                  <div className="flex items-center gap-1">
-                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleTranslateSections} disabled={isTranslating}>
+                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleTranslateSections()} disabled={isTranslating}>
                         {isTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
                     </Button>
                     <Button variant={mode === 'visibility' ? 'secondary' : 'ghost'} size="icon" className="h-7 w-7" onClick={() => setMode(prev => prev === 'list' ? 'visibility' : 'list')}>
@@ -176,10 +208,32 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                     isPending={isPending}
                 />
             )}
+             <AlertDialog open={!!sectionsInConflict} onOpenChange={(open) => !open && setSectionsInConflict(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Overwrite Existing Translations?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            The following sections already have Thai translations. Do you want to overwrite them with new AI translations?
+                            <ul className="mt-2 list-disc list-inside bg-muted p-2 rounded-md max-h-40 overflow-y-auto">
+                                {sectionsInConflict?.map(s => <li key={s.id}>{s.name}</li>)}
+                            </ul>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setSectionsInConflict(null)}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            className={buttonVariants({ variant: "destructive" })}
+                            onClick={handleConfirmOverwrite}
+                            disabled={isTranslating}
+                        >
+                            {isTranslating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Overwrite
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 });
 
 SectionManagement.displayName = 'SectionManagement';
-
-    

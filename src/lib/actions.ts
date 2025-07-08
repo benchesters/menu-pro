@@ -1,4 +1,3 @@
-
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -8,7 +7,7 @@ import { ObjectId } from 'mongodb';
 import { getRestaurants, searchRestaurants, getRestaurantHeaderData } from './data';
 import fs from 'fs/promises';
 import path from 'path';
-import type { ToppingOption, MenuItem as MenuItemType, ToppingGroup, MenuSection } from './types';
+import type { ToppingOption, MenuItem as MenuItemType, ToppingGroup, MenuSection, MenuCategory } from './types';
 import { parse } from 'papaparse';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
@@ -2453,7 +2452,7 @@ export async function bulkRestoreChoiceGroupTranslationsAction(restaurantId: num
     }
 }
 
-export async function translateAllSectionsAction(restaurantId: number) {
+export async function translateAllSectionsAction(restaurantId: number, options?: { overwriteNames?: string[] }) {
     noStore();
     try {
         const mongo = await clientPromise;
@@ -2464,19 +2463,27 @@ export async function translateAllSectionsAction(restaurantId: number) {
         if (!restaurant) return { error: 'Restaurant not found.' };
 
         const sections = restaurant.menu.menu_sections || [];
-        const toTranslate = sections.filter((s: MenuSection) => s.name);
+        
+        let toTranslate: MenuSection[];
+        let conflicts: MenuSection[] = [];
+
+        if (options?.overwriteNames) {
+            toTranslate = sections.filter((s: MenuSection) => s.name && options.overwriteNames!.includes(s.name));
+        } else {
+            toTranslate = sections.filter((s: MenuSection) => s.name && !s.name_th);
+            conflicts = sections.filter((s: MenuSection) => s.name && s.name_th);
+        }
         
         if (toTranslate.length === 0) {
-            return { success: true, count: 0, message: 'There are no sections with English names to translate.' };
+            return { success: true, translatedCount: 0, conflicts };
         }
         
         const originalSections = JSON.parse(JSON.stringify(toTranslate));
-
         const texts = toTranslate.map((s: MenuSection) => s.name);
         const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
 
         if (!translations || translations.length !== texts.length) {
-            return { error: 'AI translation failed.' };
+            return { error: 'AI translation failed.', translatedCount: 0, conflicts };
         }
 
         const bulkOps = toTranslate.map((section: MenuSection, index: number) => ({
@@ -2491,13 +2498,14 @@ export async function translateAllSectionsAction(restaurantId: number) {
         }
 
         revalidatePath('/');
-        return { success: true, count: bulkOps.length, originalSections };
+        return { success: true, translatedCount: bulkOps.length, conflicts: options?.overwriteNames ? [] : conflicts, originalSections };
 
     } catch (e: any) {
         console.error(e);
-        return { error: e.message || 'An unexpected error occurred during section translation.' };
+        return { error: e.message || 'An unexpected error occurred during section translation.', translatedCount: 0, conflicts: [] };
     }
 }
+
 
 export async function restoreAllSectionTranslationsAction(restaurantId: number, originalSections: MenuSection[]) {
      if (!originalSections || originalSections.length === 0) {
