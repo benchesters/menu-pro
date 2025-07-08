@@ -7,7 +7,7 @@ import { MenuList } from '@/components/menu/MenuList';
 import { SectionManagement } from '@/components/menu/SectionManagement';
 import { Input } from '@/components/ui/input';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Search, X, Loader2, Trash2, Eye, EyeOff, Image as ImageIcon, ImageOff, List } from 'lucide-react';
+import { Search, X, Loader2, Trash2, Eye, EyeOff, Image as ImageIcon, ImageOff, List, ExternalLink } from 'lucide-react';
 import { AddItemDialog } from '@/components/menu/AddItemDialog';
 import { ExportDialog } from '@/components/menu/ExportDialog';
 import { useLanguage } from '@/hooks/use-language';
@@ -35,6 +35,7 @@ import { BulkItemEditorDialog } from './BulkItemEditorDialog';
 import { BulkMoveDialog } from './BulkMoveDialog';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import Link from 'next/link';
 
 const VIEW_ALL_ID = '__view_all__';
 
@@ -238,6 +239,21 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                             <TooltipContent><p>{showImages ? 'Hide Images' : 'Show Images'}</p></TooltipContent>
                         </Tooltip>
                     </div>
+                    {restaurantData.clientDetails?.isLive && (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="outline" size="icon" className="h-12 w-12">
+                                    <Link href={`/${restaurantId}`} target="_blank" rel="noopener noreferrer">
+                                        <ExternalLink className="h-5 w-5" />
+                                        <span className="sr-only">{t('VIEW_STOREFRONT')}</span>
+                                    </Link>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>{t('VIEW_STOREFRONT')}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    )}
                     <ImportDialog
                         restaurantId={restaurantId}
                         allSections={allSections.map(s => s.name)}

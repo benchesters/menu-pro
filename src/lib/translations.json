@@ -276,9 +276,9 @@
     "en": "Hide Descriptions",
     "th": "ซ่อนคำอธิบาย"
   },
-  "IMPORT_CSV": {
-    "en": "Import CSV",
-    "th": "นำเข้า CSV"
+  "IMPORT_MENU": {
+    "en": "Import Menu",
+    "th": "นำเข้าเมนู"
   },
   "IMPORT_GROUPS": {
     "en": "Import Groups",
@@ -547,6 +547,10 @@
   "VIEW_ALL": {
     "en": "View All",
     "th": "ดูทั้งหมด"
+  },
+  "VIEW_STOREFRONT": {
+    "en": "View Storefront",
+    "th": "ดูหน้าร้าน"
   },
   "VISIBLE": {
     "en": "VISIBLE",

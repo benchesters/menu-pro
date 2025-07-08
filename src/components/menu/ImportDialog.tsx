@@ -318,160 +318,167 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
 
   return (
     <>
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="icon" className="h-12 w-12">
-            <Upload className="h-5 w-5" />
-            <span className="sr-only">{t('IMPORT_CSV')}</span>
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Import Menu</DialogTitle>
-          <DialogDescription>
-             Import items via Google Sheets URL or CSV file. Choice groups must be separated by a pipe (|).
-             <div className="flex items-center gap-4 mt-2">
-                <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
-                    <Download className="mr-1.5 h-3 w-3" /> Download Template
-                </Button>
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <span className="text-sm text-primary underline-offset-4 hover:underline flex items-center cursor-help">
-                                <HelpCircle className="mr-1.5 h-3 w-3" /> CSV Fields
-                            </span>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-xs">
-                            <p className="font-semibold">Required Fields:</p>
-                            <p className="text-muted-foreground font-mono text-xs">item_name, section, price</p>
-                            <br />
-                            <p className="font-semibold">Optional Fields:</p>
-                            <p className="text-muted-foreground font-mono text-xs">variation_name, item_name_th, item_description, item_description_th, image_url, choice_groups</p>
-                        </TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
-            </div>
-          </DialogDescription>
-        </DialogHeader>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="icon" className="h-12 w-12">
+                  <Upload className="h-5 w-5" />
+                  <span className="sr-only">{t('IMPORT_MENU')}</span>
+              </Button>
+            </DialogTrigger>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>{t('IMPORT_MENU')}</p>
+          </TooltipContent>
+        </Tooltip>
 
-        <Tabs defaultValue="url" className="w-full pt-4">
-            <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="url"><Link className="mr-2" /> From URL</TabsTrigger>
-                <TabsTrigger value="file"><FileUp className="mr-2" /> Upload File</TabsTrigger>
-            </TabsList>
-            <TabsContent value="url" className="pt-4">
-                <div className="space-y-2">
-                    <label htmlFor="csv-url" className="text-sm font-medium">Menu Items - Published CSV URL</label>
-                    <div className="flex gap-2">
-                        <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
-                        <Button onClick={handleSaveUrl} variant="outline" size="icon" disabled={isSavingUrl || isFetching || isPending || !url.trim() || url === (menuImportUrl || '')}>
-                            {isSavingUrl ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4" />}
-                            <span className="sr-only">Save URL</span>
-                        </Button>
-                    </div>
-                    <Button onClick={handleUrlFetch} disabled={isFetching || isPending || isSavingUrl} className="w-full">
-                        {isFetching ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Load Data'}
-                    </Button>
-                </div>
-            </TabsContent>
-            <TabsContent value="file" className="pt-4">
-                 <div className="space-y-2">
-                    <label htmlFor="csv-file" className="text-sm font-medium">Menu Items - CSV File</label>
-                    <Input id="csv-file" type="file" accept=".csv" onChange={handleFileChange} ref={fileInputRef} />
-                </div>
-            </TabsContent>
-        </Tabs>
-          
-        <Separator />
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('IMPORT_MENU')}</DialogTitle>
+            <DialogDescription>
+              Import items via Google Sheets URL or CSV file. Choice groups must be separated by a pipe (|).
+              <div className="flex items-center gap-4 mt-2">
+                  <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
+                      <Download className="mr-1.5 h-3 w-3" /> Download Template
+                  </Button>
+                  <TooltipProvider>
+                      <Tooltip>
+                          <TooltipTrigger asChild>
+                              <span className="text-sm text-primary underline-offset-4 hover:underline flex items-center cursor-help">
+                                  <HelpCircle className="mr-1.5 h-3 w-3" /> Required Fields
+                              </span>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-xs">
+                              <p className="font-semibold">Required Fields:</p>
+                              <p className="text-muted-foreground font-mono text-xs">item_name, section, price</p>
+                              <br />
+                              <p className="font-semibold">Optional Fields:</p>
+                              <p className="text-muted-foreground font-mono text-xs">variation_name, item_name_th, item_description, item_description_th, image_url, choice_groups</p>
+                          </TooltipContent>
+                      </Tooltip>
+                  </TooltipProvider>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="space-y-4">
-            <div className="rounded-lg border p-3">
-                <Label className="font-semibold">Duplicate Handling</Label>
-                <p className="text-sm text-muted-foreground pb-2">If an item in your file has the same name as an existing item.</p>
-                <RadioGroup value={duplicateHandling} onValueChange={(value) => setDuplicateHandling(value as DuplicateHandling)} className="mt-2 space-y-1">
-                    <div>
-                        <RadioGroupItem value="overwrite" id="overwrite" className="peer sr-only" />
-                        <Label htmlFor="overwrite" className="flex items-center justify-between rounded-md border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
-                            <span>Overwrite existing items</span>
-                        </Label>
-                    </div>
-                    <div>
-                        <RadioGroupItem value="skip" id="skip" className="peer sr-only" />
-                        <Label htmlFor="skip" className="flex items-center justify-between rounded-md border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
-                           <span>Skip duplicate items</span>
-                        </Label>
-                    </div>
-                </RadioGroup>
-            </div>
-             <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
-                <div className="flex flex-col space-y-1">
-                    <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">Wipe and Replace</Label>
-                    <p className="text-sm text-yellow-800/80">Delete all current menu items and replace them with the imported data.</p>
-                </div>
-                <Switch id="wipe-data-switch" checked={wipeData} onCheckedChange={handleWipeToggle} className="flex-shrink-0" aria-label="Wipe and replace all existing menu items"/>
-            </div>
-        </div>
+          <Tabs defaultValue="url" className="w-full pt-4">
+              <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="url"><Link className="mr-2" /> From URL</TabsTrigger>
+                  <TabsTrigger value="file"><FileUp className="mr-2" /> Upload File</TabsTrigger>
+              </TabsList>
+              <TabsContent value="url" className="pt-4">
+                  <div className="space-y-2">
+                      <label htmlFor="csv-url" className="text-sm font-medium">Menu Items - Published CSV URL</label>
+                      <div className="flex gap-2">
+                          <Input id="csv-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value={url} onChange={(e) => setUrl(e.target.value)} />
+                          <Button onClick={handleSaveUrl} variant="outline" size="icon" disabled={isSavingUrl || isFetching || isPending || !url.trim() || url === (menuImportUrl || '')}>
+                              {isSavingUrl ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4" />}
+                              <span className="sr-only">Save URL</span>
+                          </Button>
+                      </div>
+                      <Button onClick={handleUrlFetch} disabled={isFetching || isPending || isSavingUrl} className="w-full">
+                          {isFetching ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Load Data'}
+                      </Button>
+                  </div>
+              </TabsContent>
+              <TabsContent value="file" className="pt-4">
+                  <div className="space-y-2">
+                      <label htmlFor="csv-file" className="text-sm font-medium">Menu Items - CSV File</label>
+                      <Input id="csv-file" type="file" accept=".csv" onChange={handleFileChange} ref={fileInputRef} />
+                  </div>
+              </TabsContent>
+          </Tabs>
+            
+          <Separator />
 
-        {error && (
-            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
-                <AlertCircle className="h-4 w-4" />
-                <span>{error}</span>
-            </div>
-        )}
-        {!error && isReadyToImport && (
-            <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
-                <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                {isPending ? (
-                    <span>Importing... this may take a moment.</span>
-                ) : wipeData ? (
-                <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong>.</span>
-                ) : (
-                <span>Data processed successfully. Found <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong> to import.</span>
-                )}
-            </div>
-        )}
+          <div className="space-y-4">
+              <div className="rounded-lg border p-3">
+                  <Label className="font-semibold">Duplicate Handling</Label>
+                  <p className="text-sm text-muted-foreground pb-2">If an item in your file has the same name as an existing item.</p>
+                  <RadioGroup value={duplicateHandling} onValueChange={(value) => setDuplicateHandling(value as DuplicateHandling)} className="mt-2 space-y-1">
+                      <div>
+                          <RadioGroupItem value="overwrite" id="overwrite" className="peer sr-only" />
+                          <Label htmlFor="overwrite" className="flex items-center justify-between rounded-md border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
+                              <span>Overwrite existing items</span>
+                          </Label>
+                      </div>
+                      <div>
+                          <RadioGroupItem value="skip" id="skip" className="peer sr-only" />
+                          <Label htmlFor="skip" className="flex items-center justify-between rounded-md border-2 border-muted bg-popover p-3 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
+                            <span>Skip duplicate items</span>
+                          </Label>
+                      </div>
+                  </RadioGroup>
+              </div>
+              <div className="flex items-center justify-between space-x-2 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3">
+                  <div className="flex flex-col space-y-1">
+                      <Label htmlFor="wipe-data-switch" className="font-semibold text-yellow-900">Wipe and Replace</Label>
+                      <p className="text-sm text-yellow-800/80">Delete all current menu items and replace them with the imported data.</p>
+                  </div>
+                  <Switch id="wipe-data-switch" checked={wipeData} onCheckedChange={handleWipeToggle} className="flex-shrink-0" aria-label="Wipe and replace all existing menu items"/>
+              </div>
+          </div>
 
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
-          <Button onClick={handleImport} disabled={isPending || isFetching || !isReadyToImport || !!error}>
-            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isPending ? 'Processing...' : (wipeData ? 'Wipe & Import' : 'Import Menu')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-    <AlertDialog open={showWipeConfirm} onOpenChange={setShowWipeConfirm}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <div className="flex items-center space-x-2">
-                    <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center flex-shrink-0">
-                        <Trash2 className="w-6 h-6 text-destructive" />
-                    </div>
-                    <div className="flex-1">
-                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                        <AlertDialogDescription className="pt-1">
-                            This action cannot be undone. This will permanently remove all existing menu items and replace them with the content from your file.
-                        </AlertDialogDescription>
-                    </div>
-                </div>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel onClick={() => {
-                    setShowWipeConfirm(false);
-                    setWipeData(false);
-                }}>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                    className={buttonVariants({ variant: "destructive" })}
-                    onClick={() => {
-                        setWipeData(true);
-                        setShowWipeConfirm(false);
-                    }}
-                >
-                    Yes, Wipe and Replace
-                </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
+          {error && (
+              <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4" />
+                  <span>{error}</span>
+              </div>
+          )}
+          {!error && isReadyToImport && (
+              <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
+                  <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                  {isPending ? (
+                      <span>Importing... this may take a moment.</span>
+                  ) : wipeData ? (
+                  <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong>.</span>
+                  ) : (
+                  <span>Data processed successfully. Found <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong> to import.</span>
+                  )}
+              </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
+            <Button onClick={handleImport} disabled={isPending || isFetching || !isReadyToImport || !!error}>
+              {isPending ? 'Processing...' : (wipeData ? 'Wipe & Import' : 'Import Menu')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={showWipeConfirm} onOpenChange={setShowWipeConfirm}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <div className="flex items-center space-x-2">
+                      <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center flex-shrink-0">
+                          <Trash2 className="w-6 h-6 text-destructive" />
+                      </div>
+                      <div className="flex-1">
+                          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                          <AlertDialogDescription className="pt-1">
+                              This action cannot be undone. This will permanently remove all existing menu items and replace them with the content from your file.
+                          </AlertDialogDescription>
+                      </div>
+                  </div>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                  <AlertDialogCancel onClick={() => {
+                      setShowWipeConfirm(false);
+                      setWipeData(false);
+                  }}>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                      className={buttonVariants({ variant: "destructive" })}
+                      onClick={() => {
+                          setWipeData(true);
+                          setShowWipeConfirm(false);
+                      }}
+                  >
+                      Yes, Wipe and Replace
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

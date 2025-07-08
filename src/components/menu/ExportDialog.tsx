@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -218,12 +219,19 @@ export function ExportDialog({ sections, allChoiceGroups, restaurantName }: Expo
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="icon" className="h-12 w-12">
-            <Download className="h-5 w-5" />
-            <span className="sr-only">{t('EXPORT_MENU')}</span>
-        </Button>
-      </DialogTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DialogTrigger asChild>
+            <Button variant="outline" size="icon" className="h-12 w-12">
+                <Download className="h-5 w-5" />
+                <span className="sr-only">{t('EXPORT_MENU')}</span>
+            </Button>
+          </DialogTrigger>
+        </TooltipTrigger>
+        <TooltipContent>
+            <p>{t('EXPORT_MENU')}</p>
+        </TooltipContent>
+      </Tooltip>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('EXPORT_MENU')} to CSV</DialogTitle>
