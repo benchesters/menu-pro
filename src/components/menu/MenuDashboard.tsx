@@ -28,7 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { bulkDeleteItemsAction, bulkRestoreItemsAction, bulkTranslateItemsAction } from '@/lib/actions';
+import { bulkDeleteItemsAction, bulkRestoreItemsAction, bulkTranslateItemsAction, bulkRestoreItemTranslationsAction } from '@/lib/actions';
 import { BulkPriceEditorDialog } from './BulkPriceEditorDialog';
 import { BulkItemEditorDialog } from './BulkItemEditorDialog';
 import { BulkMoveDialog } from './BulkMoveDialog';
@@ -189,12 +189,21 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
         if (selectedItemIds.length === 0) return;
         startTranslateTransition(async () => {
             const result = await bulkTranslateItemsAction(restaurantId, selectedItemIds);
+            
             if (result.error) {
                 toast({ variant: 'destructive', title: t('TRANSLATION_ERROR'), description: result.error });
             } else if (result.count === 0) {
                  toast({ title: t('NO_ITEMS_TO_TRANSLATE') });
             } else {
                 toast({ title: t('TRANSLATION_SUCCESS'), description: t('TRANSLATION_SUCCESS_DESC', { count: result.count }) });
+                if (result.originalItems && result.originalItems.length > 0) {
+                    setUndoAction({
+                        description: `Translated ${result.count} items.`,
+                        execute: async () => {
+                            await bulkRestoreItemTranslationsAction(restaurantId, result.originalItems!);
+                        }
+                    });
+                }
             }
         });
     };
@@ -353,7 +362,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                     <MenuList 
                         items={itemsToDisplay} 
                         restaurantId={restaurantId} 
-                        sections={allSections} 
+                        sections={allSections}
                         language={language}
                         allChoiceGroups={allChoiceGroups}
                         selectedItemIds={selectedItemIds}

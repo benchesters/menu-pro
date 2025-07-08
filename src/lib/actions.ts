@@ -2206,6 +2206,14 @@ export async function bulkTranslateItemsAction(restaurantId: number, itemIds: st
         const numericItemIds = itemIds.map(id => parseInt(id, 10));
         const selectedItems = restaurant.menu.foods.filter((item: any) => numericItemIds.includes(item.id));
 
+        const originalItemsForUndo = selectedItems.map((item: any) => ({
+            id: item.id,
+            food_name: item.food_name,
+            description: item.description,
+            food_name_th: item.food_name_th,
+            description_th: item.description_th,
+        }));
+
         const toTranslateToTh: { id: number, name: string, description: string }[] = [];
         const toTranslateToEn: { id: number, name_th: string, description_th: string }[] = [];
 
@@ -2284,10 +2292,49 @@ export async function bulkTranslateItemsAction(restaurantId: number, itemIds: st
         }
 
         revalidatePath('/');
-        return { success: true, count: translatedCount };
+        return { success: true, count: translatedCount, originalItems: originalItemsForUndo };
 
     } catch (e: any) {
         console.error(e);
         return { error: e.message || 'An unexpected error occurred during translation.' };
+    }
+}
+
+export async function bulkRestoreItemTranslationsAction(
+    restaurantId: number,
+    originalItems: { id: number; food_name: string; description: string; food_name_th: string; description_th: string }[]
+) {
+    if (!originalItems || originalItems.length === 0) {
+        return { error: 'No items to restore.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+
+        const bulkOps = originalItems.map(item => ({
+            updateOne: {
+                filter: { id: restaurantId, "menu.foods.id": item.id },
+                update: {
+                    $set: {
+                        "menu.foods.$.food_name": item.food_name,
+                        "menu.foods.$.description": item.description,
+                        "menu.foods.$.food_name_th": item.food_name_th,
+                        "menu.foods.$.description_th": item.description_th,
+                    }
+                }
+            }
+        }));
+
+        if (bulkOps.length > 0) {
+            await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
+        }
+        
+        revalidatePath('/');
+        return { success: true };
+
+    } catch (e: any) {
+        console.error(e);
+        return { error: 'Failed to restore item translations.' };
     }
 }
