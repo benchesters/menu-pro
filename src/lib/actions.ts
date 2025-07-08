@@ -2453,9 +2453,8 @@ export async function bulkRestoreChoiceGroupTranslationsAction(restaurantId: num
     }
 }
 
-export async function translateAllSectionsAction(restaurantId: number, options: { mode: 'check' | 'translate', overwriteNames?: string[] }) {
+export async function translateAllSectionsAction(restaurantId: number) {
     noStore();
-    const { mode, overwriteNames = [] } = options;
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
@@ -2464,54 +2463,43 @@ export async function translateAllSectionsAction(restaurantId: number, options: 
         const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.menu_sections': 1 } });
         if (!restaurant) return { error: 'Restaurant not found.' };
 
-        const sections: MenuSection[] = restaurant.menu.menu_sections || [];
+        const allSections: MenuSection[] = restaurant.menu.menu_sections || [];
+        
+        // A section needs translation if its Thai name is missing, empty, or just a copy of the English name.
+        const sectionsToTranslate = allSections.filter(s => 
+            s.name && (!s.name_th || s.name_th.trim() === '' || s.name_th.trim().toLowerCase() === s.name.trim().toLowerCase())
+        );
 
-        // Mode 'check': Just find conflicts and return them.
-        if (mode === 'check') {
-            const conflicts = sections.filter(s => s.name && s.name_th && s.name_th.trim() !== '');
-            return { success: true, conflicts };
+        if (sectionsToTranslate.length === 0) {
+            return { success: true, translatedCount: 0, message: 'All sections already have distinct Thai translations.' };
         }
         
-        // Mode 'translate': Do the actual translation.
-        if (mode === 'translate') {
-            const sectionsToTranslate = sections.filter(s => {
-                const isAnOverwriteTarget = overwriteNames.includes(s.name);
-                const isEmpty = !s.name_th || s.name_th.trim() === '';
-                return s.name && (isAnOverwriteTarget || isEmpty);
-            });
-
-            if (sectionsToTranslate.length === 0) {
-                return { success: true, translatedCount: 0, originalSections: [] };
-            }
-
-            const originalSections = JSON.parse(JSON.stringify(sectionsToTranslate));
+        // Save the state of ALL sections for the undo action.
+        const originalSections = JSON.parse(JSON.stringify(allSections));
             
-            const textsToTranslate = sectionsToTranslate.map(s => s.name);
-            const { translations } = await translateText({ texts: textsToTranslate, targetLanguage: 'Thai' });
+        const textsToTranslate = sectionsToTranslate.map(s => s.name);
+        const { translations } = await translateText({ texts: textsToTranslate, targetLanguage: 'Thai' });
 
-            if (!translations || translations.length !== textsToTranslate.length) {
-                return { error: 'AI translation failed.' };
-            }
-
-            const translationMap = new Map(sectionsToTranslate.map((s, i) => [s.name, translations[i]]));
-            
-            const newSections = sections.map(s => {
-                if (translationMap.has(s.name)) {
-                    return { ...s, name_th: translationMap.get(s.name) };
-                }
-                return s;
-            });
-
-            await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": newSections } });
-
-            revalidatePath('/');
-            return { success: true, translatedCount: sectionsToTranslate.length, originalSections };
+        if (!translations || translations.length !== textsToTranslate.length) {
+            return { error: 'AI translation failed to return the expected number of translations.' };
         }
+
+        const translationMap = new Map(sectionsToTranslate.map((s, i) => [s.name, translations[i]]));
         
-        return { error: 'Invalid mode specified.' };
+        const newSections = allSections.map(s => {
+            if (translationMap.has(s.name)) {
+                return { ...s, name_th: translationMap.get(s.name) };
+            }
+            return s;
+        });
+
+        await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": newSections } });
+
+        revalidatePath('/');
+        return { success: true, translatedCount: sectionsToTranslate.length, originalSections };
     } catch (e: any) {
         console.error(e);
-        return { error: e.message || 'An unexpected error occurred.' };
+        return { error: e.message || 'An unexpected error occurred during section translation.' };
     }
 }
 
@@ -2524,24 +2512,10 @@ export async function restoreAllSectionTranslationsAction(restaurantId: number, 
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const restaurantsCollection = db.collection('restaurants');
-
-        const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.menu_sections': 1 } });
-        if (!restaurant) {
-          return { error: 'Restaurant not found for undo.' };
-        }
-
-        const originalSectionMap = new Map(originalSections.map(s => [s.name, s.name_th]));
-
-        const sectionsToRestore = restaurant.menu.menu_sections.map((section: any) => {
-            if (originalSectionMap.has(section.name)) {
-                return { ...section, name_th: originalSectionMap.get(section.name) || '' };
-            }
-            return section;
-        });
-
-        await db.collection('restaurants').updateOne(
+        
+        await restaurantsCollection.updateOne(
           { id: restaurantId },
-          { $set: { "menu.menu_sections": sectionsToRestore } }
+          { $set: { "menu.menu_sections": originalSections } }
         );
         
         revalidatePath('/');
