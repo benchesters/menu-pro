@@ -2453,8 +2453,9 @@ export async function bulkRestoreChoiceGroupTranslationsAction(restaurantId: num
     }
 }
 
-export async function translateAllSectionsAction(restaurantId: number, options?: { overwriteNames?: string[] }) {
+export async function translateAllSectionsAction(restaurantId: number, options: { mode: 'check' | 'translate', overwriteNames?: string[] }) {
     noStore();
+    const { mode, overwriteNames = [] } = options;
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
@@ -2465,22 +2466,35 @@ export async function translateAllSectionsAction(restaurantId: number, options?:
 
         const sections: MenuSection[] = restaurant.menu.menu_sections || [];
 
-        // This is the "Overwrite" run, after user confirmed the dialog. It's a specific, targeted action.
-        if (options?.overwriteNames && options.overwriteNames.length > 0) {
-            const sectionsToOverwrite = sections.filter(s => options.overwriteNames!.includes(s.name));
-            if (sectionsToOverwrite.length === 0) {
-                return { success: true, translatedCount: 0, conflicts: [] };
+        // Mode 'check': Just find conflicts and return them.
+        if (mode === 'check') {
+            const conflicts = sections.filter(s => s.name && s.name_th && s.name_th.trim() !== '');
+            return { success: true, conflicts };
+        }
+        
+        // Mode 'translate': Do the actual translation.
+        if (mode === 'translate') {
+            const sectionsToTranslate = sections.filter(s => {
+                const isAnOverwriteTarget = overwriteNames.includes(s.name);
+                const isEmpty = !s.name_th || s.name_th.trim() === '';
+                return s.name && (isAnOverwriteTarget || isEmpty);
+            });
+
+            if (sectionsToTranslate.length === 0) {
+                return { success: true, translatedCount: 0, originalSections: [] };
             }
 
-            const originalSections = JSON.parse(JSON.stringify(sectionsToOverwrite));
-            const textsToTranslate = sectionsToOverwrite.map(s => s.name);
+            const originalSections = JSON.parse(JSON.stringify(sectionsToTranslate));
+            
+            const textsToTranslate = sectionsToTranslate.map(s => s.name);
             const { translations } = await translateText({ texts: textsToTranslate, targetLanguage: 'Thai' });
 
             if (!translations || translations.length !== textsToTranslate.length) {
-                return { error: 'AI translation failed during overwrite.' };
+                return { error: 'AI translation failed.' };
             }
+
+            const translationMap = new Map(sectionsToTranslate.map((s, i) => [s.name, translations[i]]));
             
-            const translationMap = new Map(sectionsToOverwrite.map((s, i) => [s.name, translations[i]]));
             const newSections = sections.map(s => {
                 if (translationMap.has(s.name)) {
                     return { ...s, name_th: translationMap.get(s.name) };
@@ -2489,51 +2503,15 @@ export async function translateAllSectionsAction(restaurantId: number, options?:
             });
 
             await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": newSections } });
+
             revalidatePath('/');
-            return { success: true, translatedCount: sectionsToOverwrite.length, originalSections, conflicts: [] };
-        }
-
-        // This is the "Initial" run. It now has a clear priority:
-        // 1. Check for conflicts. If found, stop and report them.
-        // 2. If no conflicts, check for empty fields to translate.
-        
-        const conflicts = sections.filter(s => s.name && s.name_th);
-        if (conflicts.length > 0) {
-            // There are conflicts. Stop and prompt the user. Do not translate anything yet.
-            return { success: true, translatedCount: 0, conflicts };
+            return { success: true, translatedCount: sectionsToTranslate.length, originalSections };
         }
         
-        // No conflicts found, so let's translate anything that's empty.
-        const toTranslate = sections.filter(s => s.name && !s.name_th);
-        if (toTranslate.length === 0) {
-            // Nothing to do at all.
-            return { success: true, translatedCount: 0, conflicts: [] };
-        }
-
-        const originalSections = JSON.parse(JSON.stringify(toTranslate));
-        const texts = toTranslate.map(s => s.name);
-        const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
-
-        if (!translations || translations.length !== texts.length) {
-            return { error: 'AI translation failed for new items.' };
-        }
-
-        const translationMap = new Map(toTranslate.map((s, i) => [s.name, translations[i]]));
-        const newSections = sections.map(s => {
-            if (translationMap.has(s.name)) {
-                return { ...s, name_th: translationMap.get(s.name) };
-            }
-            return s;
-        });
-
-        await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": newSections } });
-
-        revalidatePath('/');
-        return { success: true, translatedCount: toTranslate.length, originalSections, conflicts: [] };
-
+        return { error: 'Invalid mode specified.' };
     } catch (e: any) {
         console.error(e);
-        return { error: e.message || 'An unexpected error occurred during section translation.' };
+        return { error: e.message || 'An unexpected error occurred.' };
     }
 }
 

@@ -23,6 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ScrollArea } from '../ui/scroll-area';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
@@ -75,39 +76,40 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
         }
     };
     
-    const handleTranslateSections = (overwriteNames?: string[]) => {
+    const handleTranslateSections = () => {
         startTranslateTransition(async () => {
-            const result = await translateAllSectionsAction(restaurantId, { overwriteNames });
+            // Step 1: Check for conflicts
+            const checkResult = await translateAllSectionsAction(restaurantId, { mode: 'check' });
             
-            if (result.error) {
-                toast({ variant: 'destructive', title: 'Translation Failed', description: result.error });
+            if (checkResult.error) {
+                toast({ variant: 'destructive', title: 'Error', description: checkResult.error });
                 return;
             }
-
-            const translatedCount = result.translatedCount ?? 0;
-            const conflicts = result.conflicts ?? [];
-
-            if (translatedCount > 0) {
-                 toast({ title: 'Translation Complete', description: `Successfully translated ${translatedCount} sections.` });
-                 if (result.originalSections) {
-                    setUndoAction({
-                        description: `Translated ${translatedCount} sections.`,
-                        execute: async () => {
-                           await restoreAllSectionTranslationsAction(restaurantId, result.originalSections!);
-                           router.refresh();
-                        }
-                    });
+    
+            if (checkResult.conflicts && checkResult.conflicts.length > 0) {
+                // Step 2: Conflicts found, prompt user
+                setSectionsInConflict(checkResult.conflicts);
+            } else {
+                // Step 3: No conflicts, proceed to translate empty fields
+                const translateResult = await translateAllSectionsAction(restaurantId, { mode: 'translate' });
+                
+                if (translateResult.error) {
+                    toast({ variant: 'destructive', title: 'Translation Failed', description: translateResult.error });
+                } else if (translateResult.translatedCount && translateResult.translatedCount > 0) {
+                    toast({ title: 'Translation Complete', description: `Successfully translated ${translateResult.translatedCount} sections.` });
+                     if (translateResult.originalSections) {
+                        setUndoAction({
+                            description: `Translated ${translateResult.translatedCount} sections.`,
+                            execute: async () => {
+                               await restoreAllSectionTranslationsAction(restaurantId, translateResult.originalSections!);
+                               router.refresh();
+                            }
+                        });
+                    }
+                    router.refresh();
+                } else {
+                    toast({ title: 'Nothing to Translate', description: 'All sections already have Thai translations.' });
                 }
-            }
-            
-            if (conflicts.length > 0) {
-                setSectionsInConflict(conflicts);
-            } else if (translatedCount === 0 && !overwriteNames) {
-                toast({ title: 'Nothing to Translate', description: 'All sections already have Thai translations.' });
-            }
-
-            if (conflicts.length === 0) {
-                router.refresh();
             }
         });
     }
@@ -116,7 +118,26 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
         if (sectionsInConflict) {
             const namesToOverwrite = sectionsInConflict.map(s => s.name);
             setSectionsInConflict(null);
-            handleTranslateSections(namesToOverwrite);
+            
+            startTranslateTransition(async () => {
+                const result = await translateAllSectionsAction(restaurantId, { mode: 'translate', overwriteNames: namesToOverwrite });
+                
+                if (result.error) {
+                    toast({ variant: 'destructive', title: 'Translation Failed', description: result.error });
+                } else {
+                    toast({ title: 'Translation Complete', description: `Successfully translated ${result.translatedCount} sections.` });
+                    if (result.originalSections) {
+                        setUndoAction({
+                            description: `Translated ${result.translatedCount} sections.`,
+                            execute: async () => {
+                                await restoreAllSectionTranslationsAction(restaurantId, result.originalSections!);
+                                router.refresh();
+                            }
+                        });
+                    }
+                    router.refresh();
+                }
+            });
         }
     }
 
@@ -127,7 +148,7 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                     {mode === 'list' ? t('SECTIONS') : t('MANAGE_VISIBILITY')}
                 </h3>
                  <div className="flex items-center gap-1">
-                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleTranslateSections()} disabled={isTranslating}>
+                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleTranslateSections} disabled={isTranslating}>
                         {isTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
                     </Button>
                     <Button variant={mode === 'visibility' ? 'secondary' : 'ghost'} size="icon" className="h-7 w-7" onClick={() => setMode(prev => prev === 'list' ? 'visibility' : 'list')}>
@@ -230,11 +251,11 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                             The following sections already have Thai translations. Do you want to overwrite them with new AI translations?
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <div className="max-h-40 overflow-y-auto rounded-md border bg-muted p-4">
-                        <ul className="list-disc list-inside space-y-1">
+                    <ScrollArea className="max-h-40 rounded-md border bg-muted">
+                        <ul className="list-disc list-inside space-y-1 p-4">
                             {sectionsInConflict?.map(s => <li key={s.name} className="text-sm">{s.name}</li>)}
                         </ul>
-                    </div>
+                    </ScrollArea>
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => setSectionsInConflict(null)}>Cancel</AlertDialogCancel>
                         <AlertDialogAction
@@ -253,5 +274,3 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
 });
 
 SectionManagement.displayName = 'SectionManagement';
-
-    
