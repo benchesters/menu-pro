@@ -8,6 +8,7 @@ import { Plus, Minus } from 'lucide-react';
 import { foodHasOptions } from '@/lib/storefront-utils';
 import { cn } from '@/lib/utils';
 import { useState, useEffect, useRef } from 'react';
+import { useLanguage } from '@/hooks/use-language';
 
 interface StorefrontItemProps {
   item: MenuItem;
@@ -23,6 +24,7 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, adjustQua
   const [showStepper, setShowStepper] = useState(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const wasQuantityRef = useRef(quantity);
+  const { language } = useLanguage();
 
   const startTimer = () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -98,11 +100,14 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, adjustQua
     ? `฿${item.variations[0].price.toFixed(2)}`
     : '';
 
+  const displayName = language === 'th' && item.name_th ? item.name_th : item.name;
+  const displayDescription = language === 'th' && item.description_th ? item.description_th : item.description;
+
   return (
     <div className="product-tile" onClick={handleContainerClick} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
       <div className="product-info">
-        <h2 className="text-lg font-bold">{item.name}</h2>
-        {item.description && <p className="text-sm text-muted-foreground line-clamp-2">{item.description}</p>}
+        <h2 className="text-lg font-bold">{displayName}</h2>
+        {displayDescription && <p className="text-sm text-muted-foreground line-clamp-2">{displayDescription}</p>}
         <p className="price mt-2">
           {hasOptions ? 'from ' : ''}{displayPrice}
         </p>

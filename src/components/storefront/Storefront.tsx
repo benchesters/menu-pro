@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { Restaurant, MenuItem, ToppingGroup, ProductVariation, CartItem } from '@/lib/types';
+import type { Restaurant, MenuItem, ToppingGroup, ProductVariation, CartItem, MenuCategory } from '@/lib/types';
 import { StorefrontCategorySlider } from './StorefrontCategorySlider';
 import { StorefrontItem } from './StorefrontItem';
 import { StorefrontCart } from './StorefrontCart';
@@ -16,6 +16,7 @@ import { TopBar } from './TopBar';
 import { cn } from '@/lib/utils';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { useLanguage } from '@/hooks/use-language';
 
 interface StorefrontProps {
   restaurant: Restaurant;
@@ -35,6 +36,8 @@ export function Storefront({ restaurant }: StorefrontProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('');
+  
+  const { language } = useLanguage();
 
   const categorizedFoods = useMemo(() => categorizeFoods(restaurant.menu.menu_categories || []), [restaurant.menu.menu_categories]);
   const allItems = useMemo(() => restaurant.menu.menu_categories.flatMap(cat => cat.products), [restaurant.menu.menu_categories]);
@@ -42,7 +45,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
 
   useEffect(() => {
     if (categorizedFoods.length > 0 && !searchQuery) {
-      setActiveSection(categorizedFoods[0][0]);
+      setActiveSection(categorizedFoods[0].id);
     }
   }, [categorizedFoods, searchQuery]);
   
@@ -54,12 +57,12 @@ export function Storefront({ restaurant }: StorefrontProps) {
       const scrollPosition = window.scrollY;
       const offset = 150; 
       
-      for (const [category] of categorizedFoods) {
-        const section = document.getElementById(category);
+      for (const category of categorizedFoods) {
+        const section = document.getElementById(category.id);
         if (section) {
           const { offsetTop, offsetHeight } = section;
           if (scrollPosition >= offsetTop - offset && scrollPosition < offsetTop + offsetHeight - offset) {
-            setActiveSection(category);
+            setActiveSection(category.id);
             break;
           }
         }
@@ -75,7 +78,9 @@ export function Storefront({ restaurant }: StorefrontProps) {
     return allItems.filter(
       (item) =>
         item.name.toLowerCase().includes(lowerCaseQuery) ||
-        item.description.toLowerCase().includes(lowerCaseQuery)
+        (item.name_th && item.name_th.toLowerCase().includes(lowerCaseQuery)) ||
+        item.description.toLowerCase().includes(lowerCaseQuery) ||
+        (item.description_th && item.description_th.toLowerCase().includes(lowerCaseQuery))
     );
   }, [searchQuery, allItems]);
   
@@ -170,6 +175,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
         uniqueId,
         id: modalItem.id,
         name: modalItem.name,
+        name_th: modalItem.name_th,
         quantity: modalQuantity,
         totalPrice: basePrice + additionalPrice,
         variationId: modalVariation.id,
@@ -200,6 +206,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
         uniqueId,
         id: item.id,
         name: item.name,
+        name_th: item.name_th,
         quantity: 1,
         totalPrice: variation.price,
         variationId: variation.id,
@@ -264,7 +271,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
     <>
       <Sheet open={isCartSheetOpen} onOpenChange={setIsCartSheetOpen}>
         <SheetContent side="bottom" className="h-screen flex flex-col p-0 lg:hidden">
-            <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} />
+            <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} toppingGroups={restaurant.menu.toppings || []}/>
         </SheetContent>
       </Sheet>
 
@@ -294,8 +301,8 @@ export function Storefront({ restaurant }: StorefrontProps) {
 
       <div className="font-body">
         <header className="pt-4 sm:pt-6 lg:pt-8 px-4 sm:px-6 lg:px-8 max-w-screen-xl mx-auto">
-            <h1 className="text-4xl font-extrabold font-headline mb-2">{restaurant.restaurant_name}</h1>
-            {restaurant.cuisine && <p className="text-lg text-muted-foreground">{restaurant.cuisine}</p>}
+            <h1 className="text-4xl font-extrabold font-headline mb-2">{language === 'th' && restaurant.restaurant_name_th ? restaurant.restaurant_name_th : restaurant.restaurant_name}</h1>
+            {restaurant.cuisine && <p className="text-lg text-muted-foreground">{language === 'th' && restaurant.cuisine_th ? restaurant.cuisine_th : restaurant.cuisine}</p>}
             <div className="flex items-center space-x-4 text-muted-foreground mt-4">
                 <div className="flex items-center gap-2">
                     <Clock className="h-5 w-5 text-primary" />
@@ -362,11 +369,11 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     </div>
                 ) : (
                     <div className="space-y-8">
-                    {categorizedFoods.map(([category, items]) => (
-                        <section key={category} id={category}>
-                        <h2 className="section-header mb-4">{category}</h2>
+                    {categorizedFoods.map((category) => (
+                        <section key={category.id} id={category.id}>
+                        <h2 className="section-header mb-4">{language === 'th' && category.name_th ? category.name_th : category.name}</h2>
                         <div className="grid md:grid-cols-2 gap-4">
-                            {items.map(item => (
+                            {category.products.map(item => (
                             <StorefrontItem key={item.id} item={item} onOpenModal={handleOpenModal} onAddItemDirectly={handleAddItemDirectly} adjustQuantity={adjustQuantity} quantity={itemQuantities.get(item.id) || 0} simpleItemUniqueId={simpleItemUniqueIds.get(item.id)} />
                             ))}
                         </div>
@@ -377,7 +384,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             </main>
             <aside className="w-full lg:w-96 lg:sticky self-start top-0 max-h-[calc(100vh-56px-4rem)] flex flex-col">
                 <div className="bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] h-full flex flex-col">
-                    <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} />
+                    <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} toppingGroups={restaurant.menu.toppings || []} />
                 </div>
             </aside>
         </div>
@@ -393,7 +400,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             selectedVariation={modalVariation}
             setSelectedVariation={setModalVariation}
             selections={modalSelections}
-            setSelections={setModalSelections}
+            setSelections={setSelections}
             toppingGroups={restaurant.menu.toppings || []}
             isAddToCartDisabled={isAddToCartDisabled}
             mode={modalMode}

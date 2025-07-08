@@ -1,22 +1,44 @@
+
 'use client';
 
 import { Button } from '@/components/ui/button';
-import type { CartItem } from '@/lib/types';
+import type { CartItem, ToppingGroup } from '@/lib/types';
 import { Plus, Minus } from 'lucide-react';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/hooks/use-language';
 
 interface StorefrontCartProps {
   cartItems: CartItem[];
   adjustQuantity: (uniqueId: string, change: number) => void;
   onEditItem: (cartItem: CartItem) => void;
+  toppingGroups: ToppingGroup[];
 }
 
-export function StorefrontCart({ cartItems, adjustQuantity, onEditItem }: StorefrontCartProps) {
+export function StorefrontCart({ cartItems, adjustQuantity, onEditItem, toppingGroups }: StorefrontCartProps) {
     const [deliveryOption, setDeliveryOption] = useState<'delivery' | 'pickup'>('delivery');
+    const { language } = useLanguage();
     const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
     const totalPrice = cartItems.reduce((sum, item) => sum + item.totalPrice * item.quantity, 0);
+
+    const groupNameMap = useMemo(() => {
+        const map = new Map<string, string>();
+        toppingGroups.forEach(group => {
+            if (group.name && group.name_th) map.set(group.name, group.name_th);
+        });
+        return map;
+    }, [toppingGroups]);
+
+    const optionNameMap = useMemo(() => {
+        const map = new Map<string, string>();
+        toppingGroups.forEach(group => {
+            group.options.forEach(option => {
+                if (option.name && option.name_th) map.set(option.name, option.name_th);
+            });
+        });
+        return map;
+    }, [toppingGroups]);
 
     return (
         <div className="flex flex-col h-full bg-card text-card-foreground">
@@ -48,7 +70,9 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem }: Storef
                 </div>
                 ) : (
                 <div className="space-y-4">
-                    {cartItems.map((item) => (
+                    {cartItems.map((item) => {
+                       const displayName = language === 'th' && item.name_th ? item.name_th : item.name;
+                       return (
                        <div key={item.uniqueId} className="py-2 border-b border-dashed last:border-none flex items-start gap-3">
                             <div className="flex-shrink-0 mt-1">
                                 <Image 
@@ -62,13 +86,17 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem }: Storef
                             </div>
                             <div className="flex-1">
                                 <div className="cursor-pointer" onClick={() => onEditItem(item)}>
-                                    <p className="font-semibold leading-tight">{item.name}</p>
+                                    <p className="font-semibold leading-tight">{displayName}</p>
                                     <p className="text-sm text-muted-foreground">{item.variationName}</p>
-                                    {Object.entries(item.selectedChoices).map(([group, options]) => (
-                                        <p key={group} className="text-sm text-muted-foreground">
-                                            {group}: {options.join(', ')}
-                                        </p>
-                                    ))}
+                                    {Object.entries(item.selectedChoices).map(([groupName, optionNames]) => {
+                                        const displayGroupName = language === 'th' ? groupNameMap.get(groupName) || groupName : groupName;
+                                        const displayOptionNames = optionNames.map(optName => language === 'th' ? optionNameMap.get(optName) || optName : optName).join(', ');
+                                        return (
+                                            <p key={groupName} className="text-sm text-muted-foreground">
+                                                {displayGroupName}: {displayOptionNames}
+                                            </p>
+                                        )
+                                    })}
                                     {item.specialInstructions && (
                                         <p className="text-sm text-muted-foreground font-medium mt-1 italic">"{item.specialInstructions}"</p>
                                     )}
@@ -87,7 +115,7 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem }: Storef
                                 </div>
                             </div>
                         </div>
-                    ))}
+                    )})}
                 </div>
                 )}
             </div>

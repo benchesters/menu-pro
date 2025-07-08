@@ -5,9 +5,11 @@ import React, { useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { MenuCategory } from '@/lib/types';
+import { useLanguage } from '@/hooks/use-language';
 
 interface StorefrontCategorySliderProps {
-  categorizedFoods: [string, any[]][];
+  categorizedFoods: MenuCategory[];
   activeSection: string;
   onSectionSelect: (category: string) => void;
 }
@@ -15,6 +17,7 @@ interface StorefrontCategorySliderProps {
 export function StorefrontCategorySlider({ categorizedFoods, activeSection, onSectionSelect }: StorefrontCategorySliderProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const categoryRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const { language } = useLanguage();
 
   const scrollCategories = (direction: 'left' | 'right') => {
     if (scrollContainerRef.current) {
@@ -53,20 +56,21 @@ export function StorefrontCategorySlider({ categorizedFoods, activeSection, onSe
         <ChevronLeft className="h-5 w-5" />
       </Button>
       <div ref={scrollContainerRef} className="flex items-stretch space-x-2 overflow-x-auto scrollbar-hide lg:px-10 h-full">
-        {categorizedFoods.map(([category, foods]) => {
-            const isActive = activeSection === category;
+        {categorizedFoods.map((category) => {
+            const isActive = activeSection === category.id;
+            const displayName = language === 'th' && category.name_th ? category.name_th : category.name;
             return (
                 <Button
-                    key={category}
+                    key={category.id}
                     ref={(el) => {
-                        if (el) categoryRefs.current.set(category, el);
-                        else categoryRefs.current.delete(category);
+                        if (el) categoryRefs.current.set(category.id, el);
+                        else categoryRefs.current.delete(category.id);
                     }}
                     variant="ghost"
-                    onClick={(e) => handleCategoryClick(e, category)}
+                    onClick={(e) => handleCategoryClick(e, category.id)}
                     className="group relative rounded-none text-sm whitespace-nowrap px-4 transition-colors duration-200 h-full flex-shrink-0"
                 >
-                    {category} ({foods.length})
+                    {displayName} ({category.products.length})
                      <div
                         className={cn(
                             "absolute bottom-0 h-[3px] bg-foreground transition-all ease-in-out",

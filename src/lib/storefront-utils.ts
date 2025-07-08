@@ -1,18 +1,10 @@
 
 import type { MenuItem, MenuCategory, ToppingGroup, ProductVariation } from '@/lib/types';
 
-export function categorizeFoods(menuCategories: MenuCategory[]): [string, MenuItem[]][] {
+export function categorizeFoods(menuCategories: MenuCategory[]): MenuCategory[] {
     if (!menuCategories) return [];
     
-    const categoryMap = new Map<string, MenuItem[]>();
-    
-    menuCategories.forEach(category => {
-        if (category.visible && category.products.length > 0) {
-            categoryMap.set(category.name, category.products);
-        }
-    });
-
-    return Array.from(categoryMap.entries());
+    return menuCategories.filter(category => category.visible && category.products.length > 0);
 }
 
 export function getLowestPrice(variations: ProductVariation[]): number {

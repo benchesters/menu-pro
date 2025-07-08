@@ -19,6 +19,7 @@ import { Plus, Minus, X } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { getLowestPrice } from '@/lib/storefront-utils';
+import { useLanguage } from '@/hooks/use-language';
 
 interface StorefrontItemModalProps {
   item: MenuItem;
@@ -47,6 +48,7 @@ export function StorefrontItemModal({
   const scrollRef = useRef<HTMLDivElement>(null);
   const groupRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
+  const { language } = useLanguage();
   
   const relevantToppingGroups = useMemo(() => {
     if (!selectedVariation) return [];
@@ -140,6 +142,9 @@ export function StorefrontItemModal({
     return "Free";
   }
 
+  const displayName = language === 'th' && item.name_th ? item.name_th : item.name;
+  const displayDescription = language === 'th' && item.description_th ? item.description_th : item.description;
+
   if (!isOpen) return null;
 
   return (
@@ -151,7 +156,7 @@ export function StorefrontItemModal({
                 isScrolled ? 'max-h-20 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
             )}
         >
-            <h2 className="text-lg font-bold p-4 truncate">{item.name}</h2>
+            <h2 className="text-lg font-bold p-4 truncate">{displayName}</h2>
              <DialogClose className="absolute top-1/2 -translate-y-1/2 right-4 z-20 rounded-full bg-black/50 text-white hover:bg-black/70 p-1.5 transition-colors">
                 <X className="h-5 w-5" />
                 <span className="sr-only">Close</span>
@@ -170,8 +175,8 @@ export function StorefrontItemModal({
             </div>
             
             <div className="p-4 sm:p-6 bg-background">
-                <h1 className="text-3xl font-bold font-headline">{item.name}</h1>
-                <p className="mt-2 text-muted-foreground text-base">{item.description}</p>
+                <h1 className="text-3xl font-bold font-headline">{displayName}</h1>
+                <p className="mt-2 text-muted-foreground text-base">{displayDescription}</p>
             </div>
 
             <div className="p-4 sm:p-6 space-y-4 bg-background">
@@ -209,6 +214,8 @@ export function StorefrontItemModal({
                     const subtitle = isRadio
                         ? 'Select 1'
                         : `Select up to ${group.quantity_maximum || 'any'}${group.quantity_minimum > 1 ? ` (min ${group.quantity_minimum})` : ''}`;
+                    
+                    const displayGroupName = language === 'th' && group.name_th ? group.name_th : group.name;
 
                     return (
                         <div 
@@ -219,7 +226,7 @@ export function StorefrontItemModal({
                             )}
                         >
                             <div className="flex justify-between items-center mb-1">
-                                <h3 className="font-bold text-xl leading-tight">{group.name}</h3>
+                                <h3 className="font-bold text-xl leading-tight">{displayGroupName}</h3>
                                 { isRequired ? (
                                     isSatisfied ? (
                                         <Badge variant="secondary" className="bg-green-100 text-green-800 font-medium">Completed</Badge>
@@ -238,20 +245,24 @@ export function StorefrontItemModal({
                                     onValueChange={(val) => handleSelection(group.id, val, 1, group.quantity_minimum, index)}
                                     className="space-y-1"
                                 >
-                                    {group.options.map((option, optIndex) => (
+                                    {group.options.map((option, optIndex) => {
+                                      const displayOptionName = language === 'th' && option.name_th ? option.name_th : option.name;
+                                      return (
                                         <React.Fragment key={option.id}>
                                             {optIndex > 0 && <div className="border-b border-dotted border-primary/40 my-1"></div>}
                                             <Label className="flex items-center p-3 cursor-pointer rounded-lg">
                                                 <RadioGroupItem value={option.name} id={`opt-${option.id}`} className={cn(groupSelections.includes(option.name) && "border-primary")} />
-                                                <span className="text-base font-medium ml-3 flex-1">{option.name}</span>
+                                                <span className="text-base font-medium ml-3 flex-1">{displayOptionName}</span>
                                                 <span className="font-semibold font-price text-base">{optionPriceDisplay(option.price)}</span>
                                             </Label>
                                         </React.Fragment>
-                                    ))}
+                                    )})}
                                 </RadioGroup>
                             ) : (
                                 <div className="space-y-1">
-                                    {group.options.map((option, optIndex) => (
+                                    {group.options.map((option, optIndex) => {
+                                      const displayOptionName = language === 'th' && option.name_th ? option.name_th : option.name;
+                                      return (
                                         <React.Fragment key={option.id}>
                                             {optIndex > 0 && <div className="border-b border-dotted border-primary/40 my-1"></div>}
                                             <Label className="flex items-center p-3 cursor-pointer rounded-lg">
@@ -261,11 +272,11 @@ export function StorefrontItemModal({
                                                     onCheckedChange={() => handleSelection(group.id, option.name, group.quantity_maximum, group.quantity_minimum, index)}
                                                     className="mr-3 h-5 w-5 rounded-md border-primary/50 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                                                 />
-                                                <span className="text-base font-medium flex-1">{option.name}</span>
+                                                <span className="text-base font-medium flex-1">{displayOptionName}</span>
                                                 <span className="text-base font-semibold font-price">{optionPriceDisplay(option.price)}</span>
                                             </Label>
                                         </React.Fragment>
-                                    ))}
+                                    )})}
                                 </div>
                             )}
                         </div>

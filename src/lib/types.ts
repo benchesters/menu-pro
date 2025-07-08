@@ -130,6 +130,7 @@ export interface CartItem {
   uniqueId: string; // A unique identifier for this specific combination of item, variation, choices and instructions
   id: string;
   name: string;
+  name_th: string;
   quantity: number;
   totalPrice: number; // Price of one unit with selected options
   variationId: number;
