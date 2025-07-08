@@ -102,7 +102,7 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
             
             if (conflicts.length > 0) {
                 setSectionsInConflict(conflicts);
-            } else if (translatedCount === 0) {
+            } else if (translatedCount === 0 && !overwriteNames) {
                 toast({ title: 'Nothing to Translate', description: 'All sections already have Thai translations.' });
             }
 
@@ -201,7 +201,7 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                                             <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through')}>{section.name}</div>
                                         }
                                         {(language === 'th' || language === 'both') &&
-                                            <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through', language === 'both' && !section.name_th && 'text-muted-foreground/70')}>
+                                            <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through', language === 'both' && !section.name_th ? 'text-muted-foreground/70' : '')}>
                                                 {section.name_th || section.name}
                                             </div>
                                         }
@@ -228,11 +228,13 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                         <AlertDialogTitle>Overwrite Existing Translations?</AlertDialogTitle>
                         <AlertDialogDescription>
                             The following sections already have Thai translations. Do you want to overwrite them with new AI translations?
-                            <ul className="mt-2 list-disc list-inside bg-muted p-2 rounded-md max-h-40 overflow-y-auto">
-                                {sectionsInConflict?.map(s => <li key={s.name}>{s.name}</li>)}
-                            </ul>
                         </AlertDialogDescription>
                     </AlertDialogHeader>
+                    <div className="max-h-40 overflow-y-auto rounded-md border bg-muted p-4">
+                        <ul className="list-disc list-inside space-y-1">
+                            {sectionsInConflict?.map(s => <li key={s.name} className="text-sm">{s.name}</li>)}
+                        </ul>
+                    </div>
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => setSectionsInConflict(null)}>Cancel</AlertDialogCancel>
                         <AlertDialogAction
@@ -251,3 +253,5 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
 });
 
 SectionManagement.displayName = 'SectionManagement';
+
+    
