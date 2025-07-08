@@ -1,17 +1,17 @@
-
 'use client';
 import { useState, useTransition, memo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { Settings, Eye } from 'lucide-react';
+import { Settings, Eye, Languages, Loader2 } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
-import { updateSectionVisibilityAction } from '@/lib/actions';
+import { updateSectionVisibilityAction, translateAllSectionsAction, restoreAllSectionTranslationsAction } from '@/lib/actions';
 import { cn } from '@/lib/utils';
 import { HideSectionDialog } from './HideSectionDialog';
 import type { Language } from '@/hooks/use-language';
 import { useTranslations } from '@/hooks/use-translations';
+import { useRouter } from 'next/navigation';
 
 interface SectionManagementProps {
     sections: MenuCategory[];
@@ -24,9 +24,11 @@ interface SectionManagementProps {
 }
 
 export const SectionManagement = memo(({ sections, activeSectionId, onSectionSelect, restaurantId, language, isSearching = false, viewAllId }: SectionManagementProps) => {
+    const router = useRouter();
     const [mode, setMode] = useState<'list' | 'visibility'>('list');
     const [hidingSection, setHidingSection] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
+    const [isTranslating, startTranslateTransition] = useTransition();
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
     const { t } = useTranslations();
@@ -60,6 +62,29 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
             setHidingSection(sectionName);
         }
     };
+    
+    const handleTranslateSections = () => {
+        startTranslateTransition(async () => {
+            const result = await translateAllSectionsAction(restaurantId);
+            if (result.error) {
+                toast({ variant: 'destructive', title: 'Translation Failed', description: result.error });
+            } else if (result.count === 0) {
+                toast({ title: 'Nothing to Translate', description: 'All sections already have Thai translations.' });
+            } else {
+                toast({ title: 'Translation Complete', description: `Successfully translated ${result.count} sections.` });
+                if (result.originalSections) {
+                    setUndoAction({
+                        description: `Translated ${result.count} sections.`,
+                        execute: async () => {
+                           await restoreAllSectionTranslationsAction(restaurantId, result.originalSections!);
+                           router.refresh();
+                        }
+                    });
+                }
+                router.refresh();
+            }
+        });
+    }
 
     return (
         <div className={cn("border rounded-lg bg-white p-4 h-full transition-opacity", isSearching && "opacity-50 pointer-events-none")}>
@@ -68,6 +93,9 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                     {mode === 'list' ? t('SECTIONS') : t('MANAGE_VISIBILITY')}
                 </h3>
                  <div className="flex items-center gap-1">
+                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleTranslateSections} disabled={isTranslating}>
+                        {isTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
+                    </Button>
                     <Button variant={mode === 'visibility' ? 'secondary' : 'ghost'} size="icon" className="h-7 w-7" onClick={() => setMode(prev => prev === 'list' ? 'visibility' : 'list')}>
                         <Eye className="h-4 w-4" />
                     </Button>

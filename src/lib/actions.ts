@@ -7,7 +7,7 @@ import { ObjectId } from 'mongodb';
 import { getRestaurants, searchRestaurants, getRestaurantHeaderData } from './data';
 import fs from 'fs/promises';
 import path from 'path';
-import type { ToppingOption, MenuItem as MenuItemType } from './types';
+import type { ToppingOption, MenuItem as MenuItemType, ToppingGroup, MenuSection } from './types';
 import { parse } from 'papaparse';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
@@ -2336,5 +2336,192 @@ export async function bulkRestoreItemTranslationsAction(
     } catch (e: any) {
         console.error(e);
         return { error: 'Failed to restore item translations.' };
+    }
+}
+
+export async function bulkTranslateChoiceGroupsAction(restaurantId: number, groupIds: number[]) {
+    noStore();
+    if (!groupIds || groupIds.length === 0) {
+        return { error: 'No choice groups selected for translation.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+
+        const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+        if (!restaurant) return { error: 'Restaurant not found.' };
+
+        const allGroups = Object.values(restaurant.menu.toppings || {}) as ToppingGroup[];
+        const selectedGroups = allGroups.filter(group => groupIds.includes(group.id));
+
+        const originalGroupsForUndo = JSON.parse(JSON.stringify(selectedGroups));
+
+        let textsToTranslate: string[] = [];
+        let textMapping: { type: 'groupName' | 'groupDesc' | 'optionName'; groupId: number; optionId?: number }[] = [];
+
+        for (const group of selectedGroups) {
+            if (group.name && !group.name_th) {
+                textsToTranslate.push(group.name);
+                textMapping.push({ type: 'groupName', groupId: group.id });
+            }
+            if (group.description && !group.description_th) {
+                textsToTranslate.push(group.description);
+                textMapping.push({ type: 'groupDesc', groupId: group.id });
+            }
+            for (const option of group.options) {
+                if (option.name && !option.name_th) {
+                    textsToTranslate.push(option.name);
+                    textMapping.push({ type: 'optionName', groupId: group.id, optionId: option.id });
+                }
+            }
+        }
+
+        if (textsToTranslate.length === 0) {
+            return { success: true, message: 'No fields with missing translations were found.', count: 0 };
+        }
+
+        const { translations } = await translateText({ texts: textsToTranslate, targetLanguage: 'Thai' });
+
+        if (!translations || translations.length !== textsToTranslate.length) {
+            return { error: 'AI translation failed to return the expected number of translations.' };
+        }
+
+        const updatePayload: { [key: string]: any } = {};
+        const arrayFilters: any[] = [];
+        let filterCounter = 0;
+
+        for (let i = 0; i < translations.length; i++) {
+            const mapping = textMapping[i];
+            const translatedText = translations[i];
+
+            if (mapping.type === 'groupName') {
+                updatePayload[`menu.toppings.${mapping.groupId}.name_th`] = translatedText;
+            } else if (mapping.type === 'groupDesc') {
+                updatePayload[`menu.toppings.${mapping.groupId}.description_th`] = translatedText;
+            } else if (mapping.type === 'optionName' && mapping.optionId !== undefined) {
+                const filterName = `opt${filterCounter++}`;
+                updatePayload[`menu.toppings.${mapping.groupId}.options.$[${filterName}].name_th`] = translatedText;
+                arrayFilters.push({ [`${filterName}.id`]: mapping.optionId });
+            }
+        }
+        
+        if (Object.keys(updatePayload).length > 0) {
+             const updateOp: any = { $set: updatePayload };
+             if (arrayFilters.length > 0) {
+                updateOp.arrayFilters = arrayFilters;
+             }
+            await restaurantsCollection.updateOne({ id: restaurantId }, updateOp);
+        }
+
+        revalidatePath('/');
+        return { success: true, count: selectedGroups.length, originalGroups: originalGroupsForUndo };
+
+    } catch (e: any) {
+        console.error(e);
+        return { error: e.message || 'An unexpected error occurred during choice group translation.' };
+    }
+}
+
+
+export async function bulkRestoreChoiceGroupTranslationsAction(restaurantId: number, originalGroups: ToppingGroup[]) {
+    if (!originalGroups || originalGroups.length === 0) {
+        return { error: 'No groups to restore.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const updatePayload: { [key: string]: any } = {};
+        for(const group of originalGroups) {
+            updatePayload[`menu.toppings.${group.id}`] = group;
+        }
+
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: updatePayload }
+        );
+        
+        revalidatePath('/');
+        return { success: true };
+
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore choice group translations.' };
+    }
+}
+
+export async function translateAllSectionsAction(restaurantId: number) {
+    noStore();
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+
+        const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.menu_sections': 1 } });
+        if (!restaurant) return { error: 'Restaurant not found.' };
+
+        const sections = restaurant.menu.menu_sections || [];
+        const toTranslate = sections.filter((s: MenuSection) => s.name && !s.name_th);
+        
+        if (toTranslate.length === 0) {
+            return { success: true, count: 0, message: 'All sections already have Thai names.' };
+        }
+        
+        const originalSections = JSON.parse(JSON.stringify(toTranslate));
+
+        const texts = toTranslate.map((s: MenuSection) => s.name);
+        const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
+
+        if (!translations || translations.length !== texts.length) {
+            return { error: 'AI translation failed.' };
+        }
+
+        const bulkOps = toTranslate.map((section: MenuSection, index: number) => ({
+            updateOne: {
+                filter: { id: restaurantId, "menu.menu_sections.name": section.name },
+                update: { $set: { "menu.menu_sections.$.name_th": translations[index] } }
+            }
+        }));
+
+        if (bulkOps.length > 0) {
+            await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
+        }
+
+        revalidatePath('/');
+        return { success: true, count: bulkOps.length, originalSections };
+
+    } catch (e: any) {
+        console.error(e);
+        return { error: e.message || 'An unexpected error occurred during section translation.' };
+    }
+}
+
+export async function restoreAllSectionTranslationsAction(restaurantId: number, originalSections: MenuSection[]) {
+     if (!originalSections || originalSections.length === 0) {
+        return { error: 'No sections to restore.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const bulkOps = originalSections.map(section => ({
+            updateOne: {
+                filter: { id: restaurantId, "menu.menu_sections.name": section.name },
+                update: { $set: { "menu.menu_sections.$.name_th": section.name_th || '' } }
+            }
+        }));
+        
+        if (bulkOps.length > 0) {
+             await db.collection('restaurants').bulkWrite(bulkOps, { ordered: false });
+        }
+        
+        revalidatePath('/');
+        return { success: true };
+
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore section translations.' };
     }
 }

@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useTransition, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -8,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Plus, Edit, Search, Trash2, Loader2, DollarSign, Pencil } from 'lucide-react';
+import { Plus, Edit, Search, Trash2, Loader2, DollarSign, Pencil, Languages } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { EditableField } from '@/components/menu/EditableField';
@@ -23,6 +22,8 @@ import {
     addChoiceGroupOptionAction,
     bulkDeleteChoiceGroupOptionsAction,
     bulkRestoreChoiceGroupOptionsAction,
+    bulkTranslateChoiceGroupsAction,
+    bulkRestoreChoiceGroupTranslationsAction,
 } from '@/lib/actions';
 import { ChoiceGroupEditorDrawer } from './ChoiceGroupEditorDrawer';
 import {
@@ -63,6 +64,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [groupToEdit, setGroupToEdit] = useState<ToppingGroup | null>(null);
     const [isPending, startTransition] = useTransition();
+    const [isTranslating, startTranslateTransition] = useTransition();
     const { toast } = useToast();
     const { setUndoAction } = useUndo();
 
@@ -329,6 +331,31 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         });
     };
 
+    const handleBulkTranslate = () => {
+        if (selectedGroupIds.length === 0) return;
+        startTranslateTransition(async () => {
+            const result = await bulkTranslateChoiceGroupsAction(restaurantData.id, selectedGroupIds);
+            
+            if (result.error) {
+                toast({ variant: 'destructive', title: t('TRANSLATION_ERROR'), description: result.error });
+            } else if (result.count === 0) {
+                 toast({ title: t('NO_ITEMS_TO_TRANSLATE') });
+            } else {
+                toast({ title: t('TRANSLATION_SUCCESS'), description: `Translated ${result.count} groups and their options.` });
+                if (result.originalGroups) {
+                    setUndoAction({
+                        description: `Translated ${result.count} groups.`,
+                        execute: async () => {
+                            await bulkRestoreChoiceGroupTranslationsAction(restaurantData.id, result.originalGroups!);
+                            router.refresh();
+                        }
+                    });
+                }
+            }
+            router.refresh();
+        });
+    };
+
     const handleAddGroupClick = () => {
         setGroupToEdit(null);
         setIsDrawerOpen(true);
@@ -586,6 +613,8 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 selectedCount={selectedGroupIds.length}
                 onDelete={() => setIsConfirmingDelete(true)}
                 onClear={() => setSelectedGroupIds([])}
+                onTranslate={handleBulkTranslate}
+                isTranslating={isTranslating}
             />
             <BulkActionToolbar
                 selectedCount={selectedOptionIds.length}
