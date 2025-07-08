@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useTransition, memo } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -145,12 +144,14 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                                 <div className="flex items-center gap-2">
                                     <Eye className="h-4 w-4 text-muted-foreground" />
                                     <div className="flex flex-col">
-                                        {language === 'en' && <span className="text-sm font-medium">{section.name}</span>}
-                                        {language === 'th' && <span className="text-sm font-medium">{section.name_th || section.name}</span>}
-                                        {language === 'both' && <>
+                                        {(language === 'en' || language === 'both') &&
                                             <span className="text-sm font-medium">{section.name}</span>
-                                            {section.name_th && <span className="text-sm font-medium">{section.name_th}</span>}
-                                        </>}
+                                        }
+                                        {(language === 'th' || language === 'both') &&
+                                            <span className={cn("text-sm font-medium", language === 'both' && !section.name_th && 'text-muted-foreground/70')}>
+                                                {section.name_th || section.name}
+                                            </span>
+                                        }
                                     </div>
                                     <span className="text-xs text-muted-foreground">({section.products.length})</span>
                                 </div>
@@ -193,12 +194,14 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                                 >
                                     <span className={cn('h-2 w-2 rounded-full mr-3 self-center', section.visible ? 'bg-green-500' : 'bg-red-500')}></span>
                                     <div className="flex-1 text-left min-w-0">
-                                        {language === 'en' && <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through')}>{section.name}</div>}
-                                        {language === 'th' && <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through')}>{section.name_th || section.name}</div>}
-                                        {language === 'both' && <>
+                                        {(language === 'en' || language === 'both') &&
                                             <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through')}>{section.name}</div>
-                                            {section.name_th && <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through')}>{section.name_th}</div>}
-                                        </>}
+                                        }
+                                        {(language === 'th' || language === 'both') &&
+                                            <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through', language === 'both' && !section.name_th && 'text-muted-foreground/70')}>
+                                                {section.name_th || section.name}
+                                            </div>
+                                        }
                                     </div>
                                     <span className="text-muted-foreground text-xs self-center">{section.products.length}</span>
                                 </Button>
