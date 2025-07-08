@@ -2465,18 +2465,14 @@ export async function translateAllSectionsAction(restaurantId: number, options?:
 
         const sections: MenuSection[] = restaurant.menu.menu_sections || [];
         
-        // This is the initial run, before the user sees the confirmation dialog.
-        if (!options?.overwriteNames) {
+        if (!options?.overwriteNames) { // Initial run
             const toTranslate = sections.filter(s => s.name && !s.name_th);
             const conflicts = sections.filter(s => s.name && s.name_th);
 
-            // If there's nothing to translate immediately, just return the conflicts.
-            // The frontend will decide whether to show the conflict dialog or a "nothing to do" message.
             if (toTranslate.length === 0) {
                 return { success: true, translatedCount: 0, conflicts };
             }
 
-            // If there are items to translate, proceed.
             const originalSections = JSON.parse(JSON.stringify(toTranslate));
             const texts = toTranslate.map(s => s.name);
             const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
@@ -2485,49 +2481,53 @@ export async function translateAllSectionsAction(restaurantId: number, options?:
                 return { error: 'AI translation failed.', conflicts };
             }
 
-            const bulkOps = toTranslate.map((section, index) => ({
-                updateOne: {
-                    filter: { id: restaurantId, "menu.menu_sections.name": section.name },
-                    update: { $set: { "menu.menu_sections.$.name_th": translations[index] } }
+            const translationMap = new Map(toTranslate.map((section, index) => [section.name, translations[index]]));
+
+            const newSections = sections.map(section => {
+                if (translationMap.has(section.name)) {
+                    return { ...section, name_th: translationMap.get(section.name) };
                 }
-            }));
-            
-            if (bulkOps.length > 0) {
-                await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
-            }
+                return section;
+            });
+
+            await restaurantsCollection.updateOne(
+                { id: restaurantId },
+                { $set: { "menu.menu_sections": newSections } }
+            );
             
             revalidatePath('/');
-            // Return both the number of items just translated, AND any remaining conflicts.
-            return { success: true, translatedCount: bulkOps.length, conflicts, originalSections };
-        }
-
-        // This is the second run, after the user confirms the overwrite.
-        const sectionsToOverwrite = sections.filter(s => s.name && options.overwriteNames!.includes(s.name));
-        if (sectionsToOverwrite.length === 0) {
-            return { success: true, translatedCount: 0 };
-        }
-        
-        const originalSections = JSON.parse(JSON.stringify(sectionsToOverwrite));
-        const texts = sectionsToOverwrite.map(s => s.name);
-        const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
-
-        if (!translations || translations.length !== texts.length) {
-            return { error: 'AI translation failed to overwrite.' };
-        }
-
-        const bulkOps = sectionsToOverwrite.map((section, index) => ({
-            updateOne: {
-                filter: { id: restaurantId, "menu.menu_sections.name": section.name },
-                update: { $set: { "menu.menu_sections.$.name_th": translations[index] } }
+            return { success: true, translatedCount: toTranslate.length, conflicts, originalSections };
+        } else { // Overwrite run
+            const sectionsToOverwrite = sections.filter(s => s.name && options.overwriteNames!.includes(s.name));
+            if (sectionsToOverwrite.length === 0) {
+                return { success: true, translatedCount: 0 };
             }
-        }));
+            
+            const originalSections = JSON.parse(JSON.stringify(sectionsToOverwrite));
+            const texts = sectionsToOverwrite.map(s => s.name);
+            const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
 
-        if (bulkOps.length > 0) {
-            await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
+            if (!translations || translations.length !== texts.length) {
+                return { error: 'AI translation failed to overwrite.' };
+            }
+
+            const translationMap = new Map(sectionsToOverwrite.map((section, index) => [section.name, translations[index]]));
+
+            const newSections = sections.map(section => {
+                if (translationMap.has(section.name)) {
+                    return { ...section, name_th: translationMap.get(section.name) };
+                }
+                return section;
+            });
+
+            await restaurantsCollection.updateOne(
+                { id: restaurantId },
+                { $set: { "menu.menu_sections": newSections } }
+            );
+            
+            revalidatePath('/');
+            return { success: true, translatedCount: sectionsToOverwrite.length, originalSections };
         }
-        
-        revalidatePath('/');
-        return { success: true, translatedCount: bulkOps.length, originalSections };
 
     } catch (e: any) {
         console.error(e);
