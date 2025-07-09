@@ -2453,7 +2453,10 @@ export async function bulkRestoreChoiceGroupTranslationsAction(restaurantId: num
     }
 }
 
-export async function translateAllSectionsAction(restaurantId: number) {
+export async function translateAllSectionsAction(
+    restaurantId: number,
+    overwriteRequest?: { sections: string[] }
+) {
     noStore();
     try {
         const mongo = await clientPromise;
@@ -2464,39 +2467,76 @@ export async function translateAllSectionsAction(restaurantId: number) {
         if (!restaurant) return { error: 'Restaurant not found.' };
 
         const allSections: MenuSection[] = restaurant.menu.menu_sections || [];
-        
-        // A section needs translation if its Thai name is missing, empty, or just a copy of the English name.
-        const sectionsToTranslate = allSections.filter(s => 
-            s.name && (!s.name_th || s.name_th.trim() === '' || s.name_th.trim().toLowerCase() === s.name.trim().toLowerCase())
-        );
 
-        if (sectionsToTranslate.length === 0) {
-            return { success: true, translatedCount: 0, message: 'All sections already have distinct Thai translations.' };
-        }
-        
-        // Save the state of ALL sections for the undo action.
-        const originalSections = JSON.parse(JSON.stringify(allSections));
+        // If this is an overwrite request from the dialog
+        if (overwriteRequest && overwriteRequest.sections.length > 0) {
+            const sectionsToTranslate = allSections.filter(s => overwriteRequest.sections.includes(s.name));
             
-        const textsToTranslate = sectionsToTranslate.map(s => s.name);
-        const { translations } = await translateText({ texts: textsToTranslate, targetLanguage: 'Thai' });
+            if (sectionsToTranslate.length === 0) {
+                 return { success: true, overwrittenCount: 0 };
+            }
 
-        if (!translations || translations.length !== textsToTranslate.length) {
-            return { error: 'AI translation failed to return the expected number of translations.' };
+            const originalSectionsForUndo = JSON.parse(JSON.stringify(allSections));
+            const textsToTranslate = sectionsToTranslate.map(s => s.name);
+            const { translations } = await translateText({ texts: textsToTranslate, targetLanguage: 'Thai' });
+
+            if (!translations || translations.length !== textsToTranslate.length) {
+                return { error: 'AI translation failed to return expected number of translations.' };
+            }
+
+            const translationMap = new Map(sectionsToTranslate.map((s, i) => [s.name, translations[i]]));
+            
+            const newSections = allSections.map(s => {
+                if (translationMap.has(s.name)) {
+                    return { ...s, name_th: translationMap.get(s.name) };
+                }
+                return s;
+            });
+
+            await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": newSections } });
+
+            revalidatePath('/');
+            return { success: true, overwrittenCount: sectionsToTranslate.length, originalSections: originalSectionsForUndo };
         }
 
-        const translationMap = new Map(sectionsToTranslate.map((s, i) => [s.name, translations[i]]));
-        
-        const newSections = allSections.map(s => {
-            if (translationMap.has(s.name)) {
-                return { ...s, name_th: translationMap.get(s.name) };
+        // This is the initial "check" call
+        const sectionsToTranslateImmediately = allSections.filter(s => s.name && (!s.name_th || s.name_th.trim() === ''));
+        const sectionsWithExistingTranslations = allSections.filter(s => s.name && s.name_th && s.name_th.trim() !== '');
+
+        let translatedCount = 0;
+        let finalSections = [...allSections];
+        let originalSectionsForUndo = JSON.parse(JSON.stringify(allSections));
+
+        if (sectionsToTranslateImmediately.length > 0) {
+            const texts = sectionsToTranslateImmediately.map(s => s.name);
+            const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
+
+            if (translations && translations.length === texts.length) {
+                const translationMap = new Map(sectionsToTranslateImmediately.map((s, i) => [s.name, translations[i]]));
+                finalSections = finalSections.map(s => {
+                    if (translationMap.has(s.name)) {
+                        return { ...s, name_th: translationMap.get(s.name) };
+                    }
+                    return s;
+                });
+                await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": finalSections } });
+                translatedCount = sectionsToTranslateImmediately.length;
+                revalidatePath('/');
             }
-            return s;
-        });
+        }
+        
+        const conflicts = sectionsWithExistingTranslations.map(s => ({ name: s.name, current_th: s.name_th || '' }));
 
-        await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": newSections } });
+        if (translatedCount > 0) {
+             return { success: true, translatedCount, conflicts, originalSections: originalSectionsForUndo };
+        }
 
-        revalidatePath('/');
-        return { success: true, translatedCount: sectionsToTranslate.length, originalSections };
+        if (conflicts.length > 0) {
+            return { success: true, translatedCount: 0, conflicts };
+        }
+
+        return { success: true, translatedCount: 0, message: 'All sections are already translated.' };
+
     } catch (e: any) {
         console.error(e);
         return { error: e.message || 'An unexpected error occurred during section translation.' };
