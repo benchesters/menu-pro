@@ -148,90 +148,73 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             ? allFoods.filter((food: any) => food && food.deletedAt)
             : allFoods.filter((food: any) => food && !food.deletedAt);
 
-        const foodItemsBySection = new Map<string, MenuItem[]>();
-        const processedIds = new Set<string>();
+        const sectionsMap = new Map<string, { name: string; name_th: string; visible: boolean; products: MenuItem[] }>();
 
-        for (const item of foodsToProcess) {
-            if (!item || !item.section || item.id == null) {
-              continue; 
+        // 1. Seed the map from menu_sections, which is the source of truth for visibility and explicit names.
+        (restaurantDoc.menu?.menu_sections || []).forEach((s: any) => {
+            if (s && s.name) {
+                sectionsMap.set(s.name, {
+                    name: s.name,
+                    name_th: s.name_th || '',
+                    visible: s.visible ?? true,
+                    products: []
+                });
             }
-            
+        });
+
+        // 2. Iterate through all food items to populate products and fill in missing section data.
+        const processedIds = new Set<string>();
+        foodsToProcess.forEach((item: Product) => {
+            if (!item || !item.section || item.id == null) {
+              return; 
+            }
             const itemIdStr = String(item.id);
             if (processedIds.has(itemIdStr)) {
-                continue; // Skip duplicate ID
+                return; // Skip duplicate ID
             }
             processedIds.add(itemIdStr);
-            
-            const sectionName = item.section;
-            
-            const variations: ProductVariation[] = (item.variations || [])
-                .filter(Boolean)
-                .map((v: any) => ({
-                    id: v.id,
-                    name: v.name || 'Regular',
-                    price: v.price ?? 0,
-                    code: v.code || '',
-                    remote_code: v.remote_code || '',
-                    container_price: v.container_price ?? 0,
-                    price_before_discount: v.price_before_discount ?? 0,
-                    topping_ids: v.topping_ids || [],
-                    topping_properties: v.topping_properties || [],
-                    unit_pricing: v.unit_pricing || null,
-                    total_price: v.total_price ?? 0,
-                    dietary_attributes: v.dietary_attributes || {},
-            }));
 
+            const sectionName = item.section;
+            if (!sectionsMap.has(sectionName)) {
+                sectionsMap.set(sectionName, {
+                    name: sectionName,
+                    name_th: item.section_th || '',
+                    visible: true,
+                    products: []
+                });
+            } else {
+                const section = sectionsMap.get(sectionName)!;
+                if (!section.name_th && item.section_th) {
+                    section.name_th = item.section_th;
+                }
+            }
+            
+            const variations: ProductVariation[] = (item.variations || []).filter(Boolean).map((v: any) => ({
+                id: v.id, name: v.name || 'Regular', price: v.price ?? 0,
+                code: v.code || '', remote_code: v.remote_code || '', container_price: v.container_price ?? 0,
+                price_before_discount: v.price_before_discount ?? 0, topping_ids: v.topping_ids || [],
+                topping_properties: v.topping_properties || [], unit_pricing: v.unit_pricing || null,
+                total_price: v.total_price ?? 0, dietary_attributes: v.dietary_attributes || {},
+            }));
             const allToppingIds = variations.flatMap(v => v.topping_ids || []);
             const uniqueToppingIds = [...new Set(allToppingIds)];
 
             const menuItem: MenuItem = {
-              id: String(item.id),
-              name: item.food_name || '',
-              name_th: item.food_name_th || '',
-              description: item.description || '',
-              description_th: item.description_th || '',
-              price: variations[0]?.price ?? 0,
-              variations: variations,
-              imageUrl: item.food_image_url || '',
-              restaurantId: restaurantDoc.id,
-              sectionId: sectionName,
-              topping_ids: uniqueToppingIds,
-              deletedAt: item.deletedAt,
+              id: String(item.id), name: item.food_name || '', name_th: item.food_name_th || '',
+              description: item.description || '', description_th: item.description_th || '',
+              price: variations[0]?.price ?? 0, variations: variations,
+              imageUrl: item.food_image_url || '', restaurantId: restaurantDoc.id,
+              sectionId: sectionName, topping_ids: uniqueToppingIds, deletedAt: item.deletedAt,
             };
-            
-            if (!foodItemsBySection.has(sectionName)) {
-              foodItemsBySection.set(sectionName, []);
-            }
-            foodItemsBySection.get(sectionName)!.push(menuItem);
-        }
-        
-        const definedSectionsMap = new Map(
-            (restaurantDoc.menu?.menu_sections || [])
-                .filter(Boolean)
-                .map((s: any) => [s.name, s])
-        );
 
-        // Get all unique section names by combining the explicit `menu_sections` and inferred sections from foods.
-        const allKnownSectionNames = new Set([
-            ...Array.from(definedSectionsMap.keys()),
-            ...Array.from(foodItemsBySection.keys())
-        ]);
-        
-        // Use the combined list of names to build the final categories, ensuring none are missed.
-        const allSections = Array.from(allKnownSectionNames).map((sectionName): MenuCategory => {
-            const definedSection = definedSectionsMap.get(sectionName);
-            const products = foodItemsBySection.get(sectionName) || [];
-            
-            return {
-                id: sectionName,
-                name: sectionName,
-                name_th: definedSection?.name_th || '',
-                products: products,
-                visible: definedSection ? (definedSection.visible ?? true) : true,
-            };
+            sectionsMap.get(sectionName)!.products.push(menuItem);
         });
-        
-        transformedMenuCategories = allSections;
+
+        // 3. Convert the map back to an array
+        transformedMenuCategories = Array.from(sectionsMap.entries()).map(([sectionName, sectionData]) => ({
+            id: sectionName,
+            ...sectionData
+        }));
     }
 
     let transformedToppings: ToppingGroup[] = [];
