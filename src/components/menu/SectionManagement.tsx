@@ -119,8 +119,8 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                                             <span className="text-sm font-medium">{section.name}</span>
                                         }
                                         {(language === 'th' || language === 'both') &&
-                                             <div className={cn('text-sm font-medium', !section.name_th && 'text-muted-foreground italic')}>
-                                                {section.name_th || '(Not translated)'}
+                                            <div className="text-sm font-medium">
+                                                {section.name_th ? section.name_th : (language === 'both' ? <span className="text-muted-foreground italic">(Not translated)</span> : section.name)}
                                             </div>
                                         }
                                     </div>
@@ -173,7 +173,7 @@ export const SectionManagement = memo(({ sections, activeSectionId, onSectionSel
                                         }
                                         {showTh &&
                                             <div className={cn('text-sm whitespace-normal', !section.visible && 'line-through')}>
-                                                {section.name_th || (language === 'both' ? <span className="text-muted-foreground italic">(Not translated)</span> : section.name)}
+                                                {section.name_th ? section.name_th : (language === 'both' ? <span className="text-muted-foreground italic">(Not translated)</span> : section.name)}
                                             </div>
                                         }
                                     </div>

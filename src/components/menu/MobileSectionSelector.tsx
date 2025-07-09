@@ -100,7 +100,11 @@ export function MobileSectionSelector({ sections, activeSectionId, onSectionSele
                             <span className={cn('h-2 w-2 rounded-full mr-3 self-center', section.visible ? 'bg-green-500' : 'bg-red-500')}></span>
                             <div className="flex-1 text-left min-w-0">
                                 {showEn && <div className="text-sm whitespace-normal">{section.name}</div>}
-                                {showTh && <div className="text-sm whitespace-normal">{section.name_th}</div>}
+                                {showTh && 
+                                    <div className="text-sm whitespace-normal">
+                                        {section.name_th ? section.name_th : (language === 'both' ? <span className="text-muted-foreground italic">(Not translated)</span> : section.name)}
+                                    </div>
+                                }
                             </div>
                             <span className="text-muted-foreground text-xs self-center ml-2">{section.products.length}</span>
                         </Button>

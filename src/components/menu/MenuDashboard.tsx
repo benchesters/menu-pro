@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useTransition, memo, useEffect } from 'react';
@@ -310,7 +311,7 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                         <div className="flex justify-between items-start">
                             <div>
                                 {(language === 'en' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name}</h2>}
-                                {(language === 'th' || language === 'both') && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name_th}</h2>}
+                                {(language === 'th' || language === 'both') && restaurantData.restaurant_name_th && <h2 className="text-lg font-semibold">{restaurantData.restaurant_name_th}</h2>}
                                 <p className="text-sm text-muted-foreground">{scheduleTime} <Button variant="link" className="p-0 h-auto text-primary font-semibold" onClick={() => setIsHoursEditorOpen(true)}>{t('EDIT_HOURS')}</Button></p>
                             </div>
                         </div>
@@ -342,7 +343,8 @@ export function MenuDashboard({ restaurantData }: MenuDashboardProps) {
                                 ) : (
                                     <>
                                         {(language === 'en' || language === 'both') && <h3 className="text-lg font-bold">{activeSection?.name}</h3>}
-                                        {(language === 'th' || language === 'both') && <h3 className="text-lg font-bold">{activeSection?.name_th}</h3>}
+                                        {language === 'th' && <h3 className="text-lg font-bold">{activeSection?.name_th || activeSection?.name}</h3>}
+                                        {language === 'both' && activeSection?.name_th && <h3 className="text-lg font-bold">{activeSection?.name_th}</h3>}
                                     </>
                                 )}
                             </div>
