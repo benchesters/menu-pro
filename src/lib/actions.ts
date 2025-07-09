@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import clientPromise from './mongodb';
 import { ObjectId } from 'mongodb';
-import { getRestaurants, searchRestaurants, getRestaurantHeaderData } from './data';
+import { getRestaurants, searchRestaurants, getRestaurantHeaderData, getRestaurantData } from './data';
 import fs from 'fs/promises';
 import path from 'path';
 import type { ToppingOption, MenuItem as MenuItemType, ToppingGroup, MenuSection, MenuCategory } from './types';
@@ -2462,77 +2462,97 @@ export async function translateAllSectionsAction(
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const restaurantsCollection = db.collection('restaurants');
-
-        const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.menu_sections': 1 } });
+        
+        // Use the consistent data helper
+        const restaurant = await getRestaurantData(restaurantId, { includeMenu: true });
         if (!restaurant) return { error: 'Restaurant not found.' };
 
-        const allSections: MenuSection[] = restaurant.menu.menu_sections || [];
+        const allCategories = restaurant.menu.menu_categories || [];
 
-        // If this is an overwrite request from the dialog
-        if (overwriteRequest && overwriteRequest.sections.length > 0) {
-            const sectionsToTranslate = allSections.filter(s => overwriteRequest.sections.includes(s.name));
-            
-            if (sectionsToTranslate.length === 0) {
-                 return { success: true, overwrittenCount: 0 };
+        // This is a confirmed overwrite request from the dialog
+        if (overwriteRequest) {
+            const sectionsToOverwrite = allCategories.filter(s => overwriteRequest.sections.includes(s.name));
+            if (sectionsToOverwrite.length === 0) {
+                return { success: true, overwrittenCount: 0 };
             }
 
-            const originalSectionsForUndo = JSON.parse(JSON.stringify(allSections));
-            const textsToTranslate = sectionsToTranslate.map(s => s.name);
+            const originalSectionsForUndo = JSON.parse(JSON.stringify(restaurant.menu.menu_sections || []));
+            const textsToTranslate = sectionsToOverwrite.map(s => s.name);
             const { translations } = await translateText({ texts: textsToTranslate, targetLanguage: 'Thai' });
 
             if (!translations || translations.length !== textsToTranslate.length) {
-                return { error: 'AI translation failed to return expected number of translations.' };
+                return { error: 'AI translation failed during overwrite.' };
             }
 
-            const translationMap = new Map(sectionsToTranslate.map((s, i) => [s.name, translations[i]]));
+            const translationMap = new Map(sectionsToOverwrite.map((s, i) => [s.name, translations[i]]));
             
-            const newSections = allSections.map(s => {
+            // We update the source of truth: `menu.menu_sections`
+            const existingMenuSections = restaurant.menu.menu_sections || [];
+            const updatedSections = existingMenuSections.map(s => {
                 if (translationMap.has(s.name)) {
                     return { ...s, name_th: translationMap.get(s.name) };
                 }
                 return s;
             });
 
-            await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": newSections } });
+            // Add new sections if they didn't exist in menu_sections before
+            for (const [name, name_th] of translationMap.entries()) {
+                if (!updatedSections.some(s => s.name === name)) {
+                    updatedSections.push({ name, name_th, visible: true });
+                }
+            }
+
+            await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": updatedSections } });
 
             revalidatePath('/');
-            return { success: true, overwrittenCount: sectionsToTranslate.length, originalSections: originalSectionsForUndo };
+            return { success: true, overwrittenCount: sectionsToOverwrite.length, originalSections: originalSectionsForUndo };
         }
 
-        // This is the initial "check" call
-        const sectionsToTranslateImmediately = allSections.filter(s => s.name && (!s.name_th || s.name_th.trim() === ''));
-        const sectionsWithExistingTranslations = allSections.filter(s => s.name && s.name_th && s.name_th.trim() !== '');
+        // This is the initial click.
+        // A section needs translation if its `name_th` is empty or doesn't exist.
+        const sectionsToTranslateImmediately = allCategories.filter(s => !s.name_th);
+        
+        // A conflict exists if `name_th` has any text in it.
+        const sectionsWithExistingTranslations = allCategories.filter(s => s.name_th);
 
         let translatedCount = 0;
-        let finalSections = [...allSections];
-        let originalSectionsForUndo = JSON.parse(JSON.stringify(allSections));
+        let originalSectionsForUndo = JSON.parse(JSON.stringify(restaurant.menu.menu_sections || []));
 
+        // Translate empty ones first
         if (sectionsToTranslateImmediately.length > 0) {
             const texts = sectionsToTranslateImmediately.map(s => s.name);
             const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
-
+            
             if (translations && translations.length === texts.length) {
                 const translationMap = new Map(sectionsToTranslateImmediately.map((s, i) => [s.name, translations[i]]));
-                finalSections = finalSections.map(s => {
-                    if (translationMap.has(s.name)) {
-                        return { ...s, name_th: translationMap.get(s.name) };
-                    }
-                    return s;
-                });
-                await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": finalSections } });
+                const existingMenuSections = restaurant.menu.menu_sections || [];
+                const updatedSections = existingMenuSections.map(s => {
+                      if (translationMap.has(s.name)) {
+                          return { ...s, name_th: translationMap.get(s.name) };
+                      }
+                      return s;
+                  });
+  
+                  for (const [name, name_th] of translationMap.entries()) {
+                      if (!updatedSections.some(s => s.name === name)) {
+                          updatedSections.push({ name, name_th, visible: true });
+                      }
+                  }
+                
+                await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": updatedSections } });
                 translatedCount = sectionsToTranslateImmediately.length;
                 revalidatePath('/');
             }
         }
-        
+
         const conflicts = sectionsWithExistingTranslations.map(s => ({ name: s.name, current_th: s.name_th || '' }));
 
-        if (translatedCount > 0) {
-             return { success: true, translatedCount, conflicts, originalSections: originalSectionsForUndo };
+        if (conflicts.length > 0) {
+            return { success: true, translatedCount, conflicts, originalSections: originalSectionsForUndo };
         }
 
-        if (conflicts.length > 0) {
-            return { success: true, translatedCount: 0, conflicts };
+        if (translatedCount > 0) {
+            return { success: true, translatedCount, conflicts: [], originalSections: originalSectionsForUndo };
         }
 
         return { success: true, translatedCount: 0, message: 'All sections are already translated.' };
@@ -2545,7 +2565,7 @@ export async function translateAllSectionsAction(
 
 
 export async function restoreAllSectionTranslationsAction(restaurantId: number, originalSections: MenuSection[]) {
-     if (!originalSections || originalSections.length === 0) {
+     if (!originalSections) {
         return { error: 'No sections to restore.' };
     }
     try {
