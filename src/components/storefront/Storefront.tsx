@@ -382,7 +382,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
                     </div>
                 )}
             </main>
-            <aside className="w-full lg:w-96 lg:sticky self-start top-0 max-h-[calc(100vh-56px-4rem)] flex flex-col">
+            <aside className="w-full lg:w-96 lg:sticky self-start top-0 max-h-[calc(100vh-56px-4rem)] hidden lg:flex flex-col">
                 <div className="bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] h-full flex flex-col">
                     <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} toppingGroups={restaurant.menu.toppings || []} />
                 </div>
@@ -400,7 +400,7 @@ export function Storefront({ restaurant }: StorefrontProps) {
             selectedVariation={modalVariation}
             setSelectedVariation={setModalVariation}
             selections={modalSelections}
-            setSelections={setSelections}
+            setSelections={setModalSelections}
             toppingGroups={restaurant.menu.toppings || []}
             isAddToCartDisabled={isAddToCartDisabled}
             mode={modalMode}
