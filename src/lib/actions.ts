@@ -2368,35 +2368,25 @@ export async function bulkTranslateChoiceGroupsAction(
 
         for (const group of selectedGroups) {
             if (group.name) {
-                if (!group.name_th) {
+                if (!group.name_th || (overwrite && group.name !== group.name_th)) {
                     textsToTranslate.push(group.name);
                     textMapping.push({ type: 'groupName', groupId: group.id });
-                } else if (overwrite) {
-                    textsToTranslate.push(group.name);
-                    textMapping.push({ type: 'groupName', groupId: group.id });
-                } else {
+                } else if (group.name_th && group.name_th !== group.name) {
                     conflicts.push({ name: group.name, current_th: group.name_th });
                 }
             }
 
-            if (group.description) {
-                if (!group.description_th) {
-                    textsToTranslate.push(group.description);
-                    textMapping.push({ type: 'groupDesc', groupId: group.id });
-                }
+            if (group.description && (!group.description_th || (overwrite && group.description !== group.description_th))) {
+                textsToTranslate.push(group.description);
+                textMapping.push({ type: 'groupDesc', groupId: group.id });
             }
 
             for (const option of group.options) {
-                if (option.name) {
-                    if (!option.name_th) {
-                        textsToTranslate.push(option.name);
-                        textMapping.push({ type: 'optionName', groupId: group.id, optionId: option.id });
-                    } else if (overwrite) {
-                         textsToTranslate.push(option.name);
-                         textMapping.push({ type: 'optionName', groupId: group.id, optionId: option.id });
-                    } else {
-                         conflicts.push({ name: `${group.name} > ${option.name}`, current_th: option.name_th });
-                    }
+                if (option.name && (!option.name_th || (overwrite && option.name !== option.name_th))) {
+                    textsToTranslate.push(option.name);
+                    textMapping.push({ type: 'optionName', groupId: group.id, optionId: option.id });
+                } else if (option.name_th && option.name_th !== option.name) {
+                    conflicts.push({ name: `${group.name} > ${option.name}`, current_th: option.name_th });
                 }
             }
         }
@@ -2415,28 +2405,39 @@ export async function bulkTranslateChoiceGroupsAction(
             return { error: 'AI translation failed to return the expected number of translations.' };
         }
 
-        const updatePayload: { [key: string]: any } = {};
-
+        const bulkOps: any[] = [];
+        
         for (let i = 0; i < translations.length; i++) {
             const mapping = textMapping[i];
             const translatedText = translations[i];
             const { groupId, optionId, type } = mapping;
 
             if (type === 'groupName') {
-                updatePayload[`menu.toppings.${groupId}.name_th`] = translatedText;
+                bulkOps.push({
+                    updateOne: {
+                        filter: { id: restaurantId },
+                        update: { $set: { [`menu.toppings.${groupId}.name_th`]: translatedText } }
+                    }
+                });
             } else if (type === 'groupDesc') {
-                updatePayload[`menu.toppings.${groupId}.description_th`] = translatedText;
+                 bulkOps.push({
+                    updateOne: {
+                        filter: { id: restaurantId },
+                        update: { $set: { [`menu.toppings.${groupId}.description_th`]: translatedText } }
+                    }
+                });
             } else if (type === 'optionName' && optionId !== undefined) {
-                 await db.collection('restaurants').updateOne(
-                    { id: restaurantId, [`menu.toppings.${groupId}.options.id`]: optionId },
-                    { $set: { [`menu.toppings.${groupId}.options.$.name_th`]: translatedText } }
-                );
+                 bulkOps.push({
+                    updateOne: {
+                        filter: { id: restaurantId, [`menu.toppings.${groupId}.options.id`]: optionId },
+                        update: { $set: { [`menu.toppings.${groupId}.options.$.name_th`]: translatedText } }
+                    }
+                });
             }
         }
         
-        // Handle group name/desc updates which can be done in one go
-        if (Object.keys(updatePayload).length > 0) {
-             await restaurantsCollection.updateOne({ id: restaurantId }, { $set: updatePayload });
+        if (bulkOps.length > 0) {
+             await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
         }
 
         revalidatePath('/');

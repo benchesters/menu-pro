@@ -374,6 +374,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     
     const handleConfirmOverwrite = () => {
         setIsConfirmingOverwrite(false);
+        const conflictsToSubmit = [...translationConflicts];
         setTranslationConflicts([]);
         handleBulkTranslate(true);
     };
@@ -390,6 +391,9 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
             setIsDrawerOpen(true);
         }
     };
+    
+    const showEn = language === 'en' || language === 'both';
+    const showTh = language === 'th' || language === 'both';
 
     return (
         <div>
@@ -456,9 +460,9 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                             className="flex-1 cursor-pointer min-w-0"
                                             onClick={() => setSelectedGroupId(group.id)}
                                         >
-                                            <div className={cn(selectedGroupId === group.id && 'text-primary')}>
-                                                <span className="truncate block">{group.name}</span>
-                                                <span className="block text-muted-foreground font-normal truncate">{group.name_th}</span>
+                                            <div className={cn('space-y-0.5', selectedGroupId === group.id && 'text-primary')}>
+                                                {showEn && <span className="truncate block leading-tight">{group.name}</span>}
+                                                {showTh && <span className="block text-muted-foreground font-normal truncate leading-tight">{group.name_th || (language === 'both' ? '' : group.name)}</span>}
                                             </div>
                                         </div>
                                     </div>
