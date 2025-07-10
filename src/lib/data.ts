@@ -154,9 +154,10 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             : allFoods.filter((food: any) => food && !food.deletedAt);
 
         const sectionsMap = new Map<string, { name: string; name_th: string; visible: boolean; products: MenuItem[] }>();
+        const menuSectionsSource = restaurantDoc.menu?.menu_sections || [];
 
         // 1. Seed the map from menu_sections, which is the source of truth for visibility and explicit names.
-        (restaurantDoc.menu?.menu_sections || []).forEach((s: any) => {
+        menuSectionsSource.forEach((s: any) => {
             if (s && s.name) {
                 sectionsMap.set(s.name, {
                     name: s.name,
@@ -181,7 +182,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
 
             const sectionName = item.section;
             if (!sectionsMap.has(sectionName)) {
-                sectionsMap.set(sectionName, {
+                 sectionsMap.set(sectionName, {
                     name: sectionName,
                     name_th: item.section_th || '',
                     visible: true,
