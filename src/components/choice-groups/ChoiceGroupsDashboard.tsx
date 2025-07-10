@@ -374,8 +374,6 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     
     const handleConfirmOverwrite = () => {
         setIsConfirmingOverwrite(false);
-        const conflictsToSubmit = [...translationConflicts];
-        setTranslationConflicts([]);
         handleBulkTranslate(true);
     };
 
@@ -507,16 +505,20 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                 <div className="flex flex-col wide:flex-row justify-between items-start gap-4">
                                     <div className="flex-1 pr-4">
                                         <div className="grid grid-cols-1 wide:grid-cols-2 gap-x-6 gap-y-2">
-                                            <div className="space-y-2">
-                                                <h4 className="font-semibold text-muted-foreground">English</h4>
-                                                <EditableField initialValue={selectedGroup.name} onSave={(value) => handleGroupSave('name', value as string)} label="Group Name (EN)" textClassName="text-xl font-bold" />
-                                                <EditableField initialValue={selectedGroup.description} onSave={(value) => handleGroupSave('description', value as string)} label="Group Description (EN)" textClassName="text-sm text-muted-foreground" as="textarea" />
-                                            </div>
-                                            <div className="space-y-2">
-                                                <h4 className="font-semibold text-muted-foreground">Thai</h4>
-                                                <EditableField initialValue={selectedGroup.name_th} onSave={(value) => handleGroupSave('name_th', value as string)} label="Group Name (TH)" textClassName="text-xl font-bold" />
-                                                <EditableField initialValue={selectedGroup.description_th} onSave={(value) => handleGroupSave('description_th', value as string)} label="Group Description (TH)" textClassName="text-sm text-muted-foreground" as="textarea" />
-                                            </div>
+                                            {showEn && (
+                                                <div className="space-y-2">
+                                                    <h4 className="font-semibold text-muted-foreground">English</h4>
+                                                    <EditableField initialValue={selectedGroup.name} onSave={(value) => handleGroupSave('name', value as string)} label="Group Name (EN)" textClassName="text-xl font-bold" />
+                                                    <EditableField initialValue={selectedGroup.description} onSave={(value) => handleGroupSave('description', value as string)} label="Group Description (EN)" textClassName="text-sm text-muted-foreground" as="textarea" />
+                                                </div>
+                                            )}
+                                            {showTh && (
+                                                <div className="space-y-2">
+                                                    <h4 className="font-semibold text-muted-foreground">Thai</h4>
+                                                    <EditableField initialValue={selectedGroup.name_th} onSave={(value) => handleGroupSave('name_th', value as string)} label="Group Name (TH)" textClassName="text-xl font-bold" />
+                                                    <EditableField initialValue={selectedGroup.description_th} onSave={(value) => handleGroupSave('description_th', value as string)} label="Group Description (TH)" textClassName="text-sm text-muted-foreground" as="textarea" />
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                     <Button variant="outline" onClick={handleEditGroupClick} className="w-full wide:w-auto">
@@ -550,8 +552,8 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                                         aria-label="Select all options"
                                                     />
                                                 </TableHead>
-                                                <TableHead>{t('NAME_EN')}</TableHead>
-                                                <TableHead>{t('NAME_TH')}</TableHead>
+                                                {showEn && <TableHead>{t('NAME_EN')}</TableHead>}
+                                                {showTh && <TableHead>{t('NAME_TH')}</TableHead>}
                                                 <TableHead className="text-right">{t('PRICE')}</TableHead>
                                                 <TableHead className="w-12"><span className="sr-only">{t('ACTIONS')}</span></TableHead>
                                             </TableRow>
@@ -569,12 +571,12 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                                                             aria-label={`Select option ${option.name}`}
                                                         />
                                                     </TableCell>
-                                                    <TableCell>
+                                                    {showEn && <TableCell>
                                                         <EditableField initialValue={option.name} onSave={(value) => handleOptionSave(option.id, 'name', value as string)} label="Option Name (EN)" textClassName="font-medium" />
-                                                    </TableCell>
-                                                    <TableCell>
+                                                    </TableCell>}
+                                                    {showTh && <TableCell>
                                                         <EditableField initialValue={option.name_th} onSave={(value) => handleOptionSave(option.id, 'name_th', value as string)} label="Option Name (TH)" textClassName="text-muted-foreground" />
-                                                    </TableCell>
+                                                    </TableCell>}
                                                     <TableCell className="text-right">
                                                          <EditableField initialValue={option.price} onSave={(value) => handleOptionSave(option.id, 'price', value as number)} label="Option Price" inputType="number" textClassName="text-right px-2" isCurrency={true} />
                                                     </TableCell>

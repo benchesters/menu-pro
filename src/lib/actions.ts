@@ -2367,25 +2367,26 @@ export async function bulkTranslateChoiceGroupsAction(
         let conflicts: { name: string; current_th: string }[] = [];
 
         for (const group of selectedGroups) {
-            if (group.name) {
-                if (!group.name_th || (overwrite && group.name !== group.name_th)) {
-                    textsToTranslate.push(group.name);
-                    textMapping.push({ type: 'groupName', groupId: group.id });
-                } else if (group.name_th && group.name_th !== group.name) {
-                    conflicts.push({ name: group.name, current_th: group.name_th });
-                }
+            // Check group name for translation
+            if (group.name && (!group.name_th || (overwrite && group.name !== group.name_th))) {
+                textsToTranslate.push(group.name);
+                textMapping.push({ type: 'groupName', groupId: group.id });
+            } else if (group.name_th && !overwrite) {
+                conflicts.push({ name: group.name, current_th: group.name_th });
             }
-
+            
+            // Check group description for translation
             if (group.description && (!group.description_th || (overwrite && group.description !== group.description_th))) {
                 textsToTranslate.push(group.description);
                 textMapping.push({ type: 'groupDesc', groupId: group.id });
             }
 
+            // Check options for translation
             for (const option of group.options) {
                 if (option.name && (!option.name_th || (overwrite && option.name !== option.name_th))) {
                     textsToTranslate.push(option.name);
                     textMapping.push({ type: 'optionName', groupId: group.id, optionId: option.id });
-                } else if (option.name_th && option.name_th !== option.name) {
+                } else if (option.name_th && !overwrite) {
                     conflicts.push({ name: `${group.name} > ${option.name}`, current_th: option.name_th });
                 }
             }
