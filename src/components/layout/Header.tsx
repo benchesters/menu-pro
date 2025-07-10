@@ -9,7 +9,7 @@ import { useLanguage } from '@/hooks/use-language';
 import { useState, useTransition, useEffect, useCallback } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown, LogOut, CircleUserRound, ExternalLink } from 'lucide-react';
+import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown, LogOut, CircleUserRound, ExternalLink, Copy } from 'lucide-react';
 import Link from 'next/link';
 import {
   AlertDialog,
@@ -34,6 +34,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import _debounce from 'lodash/debounce';
 import { LogoutButton } from '../auth/LogoutButton';
+import { cn } from '@/lib/utils';
 
 interface HeaderProps {
     restaurants: Pick<Restaurant, 'id' | 'restaurant_name'> & { clientDetails?: { isLive?: boolean } }[];
@@ -161,6 +162,14 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
         });
     }
 
+    const handleCopyToClipboard = () => {
+        navigator.clipboard.writeText(currentRestaurantId);
+        toast({
+            title: "Copied to clipboard!",
+            description: `Restaurant ID: ${currentRestaurantId}`,
+        });
+    }
+
     const allPageOptions = [
         { value: 'admin', label: 'Dashboard', adminOnly: true },
         { value: 'menu', label: t('MENU_MANAGEMENT'), adminOnly: false },
@@ -179,53 +188,65 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
     const currentPage = pageOptions.find(p => p.value === currentView) || pageOptions[0];
 
     const restaurantSearchCombobox = (
-         <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-                <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className="w-[250px] justify-between"
-                >
-                    <span className="truncate">
-                        {isLoadingDetails ? "Loading..." : (currentRestaurantDetails ? currentRestaurantDetails.restaurant_name : "Select restaurant...")}
-                    </span>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                <Command
-                  filter={() => 1}
-                >
-                    <CommandInput 
-                        placeholder="Search restaurants..."
-                        value={searchQuery}
-                        onValueChange={setSearchQuery}
-                    />
-                    <CommandList>
-                        {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
-                        {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
-                        <CommandGroup>
-                            {searchResults.map((restaurant) => (
-                                <CommandItem
-                                    key={restaurant.id}
-                                    value={restaurant.restaurant_name}
-                                    onSelect={() => handleRestaurantChange(restaurant.id)}
-                                    className="flex flex-col items-start px-2 py-1.5 cursor-pointer"
-                                >
-                                    <div className="font-medium">{restaurant.restaurant_name}</div>
-                                    {(restaurant.street_address && restaurant.street_address !== 'No address provided') && (
-                                        <div className="text-xs text-muted-foreground mt-1">
-                                            {restaurant.street_address}{restaurant.city && restaurant.city !== 'No city provided' ? `, ${restaurant.city}` : ''}
-                                        </div>
-                                    )}
-                                </CommandItem>
-                            ))}
-                        </CommandGroup>
-                    </CommandList>
-                </Command>
-            </PopoverContent>
-        </Popover>
+        <div>
+            <Popover open={open} onOpenChange={setOpen}>
+                <PopoverTrigger asChild>
+                    <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={open}
+                        className="w-[250px] justify-between"
+                    >
+                        <span className="truncate">
+                            {isLoadingDetails ? "Loading..." : (currentRestaurantDetails ? currentRestaurantDetails.restaurant_name : "Select restaurant...")}
+                        </span>
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                    <Command
+                    filter={() => 1}
+                    >
+                        <CommandInput 
+                            placeholder="Search restaurants..."
+                            value={searchQuery}
+                            onValueChange={setSearchQuery}
+                        />
+                        <CommandList>
+                            {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
+                            {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
+                            <CommandGroup>
+                                {searchResults.map((restaurant) => (
+                                    <CommandItem
+                                        key={restaurant.id}
+                                        value={restaurant.restaurant_name}
+                                        onSelect={() => handleRestaurantChange(restaurant.id)}
+                                        className="flex flex-col items-start px-2 py-1.5 cursor-pointer"
+                                    >
+                                        <div className="font-medium">{restaurant.restaurant_name}</div>
+                                        {(restaurant.street_address && restaurant.street_address !== 'No address provided') && (
+                                            <div className="text-xs text-muted-foreground mt-1">
+                                                {restaurant.street_address}{restaurant.city && restaurant.city !== 'No city provided' ? `, ${restaurant.city}` : ''}
+                                            </div>
+                                        )}
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
+                </PopoverContent>
+            </Popover>
+            <button 
+                onClick={handleCopyToClipboard}
+                className={cn(
+                    "mt-1 text-xs text-muted-foreground font-mono flex items-center gap-1 hover:text-primary transition-colors",
+                    "focus:outline-none focus:ring-1 focus:ring-ring rounded-sm p-0.5 -m-0.5"
+                )}
+            >
+                ID: {currentRestaurantId}
+                <Copy className="h-3 w-3" />
+            </button>
+        </div>
     );
 
     const pageSelectorDropdown = (
@@ -290,12 +311,27 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                 </TooltipProvider>
 
                 {restaurants.length > 1 ? (
-                    <>
-                        <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>
+                     <div className="flex items-start gap-4">
+                        <div className="text-right">
+                            <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>
+                        </div>
                         {restaurantSearchCombobox}
-                    </>
+                    </div>
                 ) : (
-                    restaurants.length === 1 && <span className="font-semibold">{restaurants[0].restaurant_name}</span>
+                    restaurants.length === 1 && 
+                    <div className="text-right">
+                        <span className="font-semibold">{restaurants[0].restaurant_name}</span>
+                        <button 
+                            onClick={handleCopyToClipboard}
+                            className={cn(
+                                "mt-1 text-xs text-muted-foreground font-mono flex items-center gap-1 hover:text-primary transition-colors w-full justify-end",
+                                "focus:outline-none focus:ring-1 focus:ring-ring rounded-sm p-0.5 -m-0.5"
+                            )}
+                        >
+                            ID: {currentRestaurantId}
+                            <Copy className="h-3 w-3" />
+                        </button>
+                    </div>
                 )}
             </div>
             {isLoggedIn && username && (
