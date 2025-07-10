@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import type { CartItem, ToppingGroup } from '@/lib/types';
 import { Plus, Minus } from 'lucide-react';
 import Image from 'next/image';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/use-language';
 
@@ -19,6 +19,12 @@ interface StorefrontCartProps {
 export function StorefrontCart({ cartItems, adjustQuantity, onEditItem, toppingGroups }: StorefrontCartProps) {
     const [deliveryOption, setDeliveryOption] = useState<'delivery' | 'pickup'>('delivery');
     const { language } = useLanguage();
+    const [isClient, setIsClient] = useState(false);
+
+    useEffect(() => {
+        setIsClient(true);
+    }, []);
+
     const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
     const totalPrice = cartItems.reduce((sum, item) => sum + item.totalPrice * item.quantity, 0);
 
@@ -43,7 +49,7 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem, toppingG
     return (
         <div className="flex flex-col h-full bg-card text-card-foreground">
             <div className="p-4 border-b text-center">
-                <h2 className="text-xl font-bold">Your Cart ({totalItems})</h2>
+                <h2 className="text-xl font-bold">Your Cart ({isClient ? totalItems : 0})</h2>
             </div>
             <div className="p-4 border-b">
                 <div className="flex items-center gap-2">
