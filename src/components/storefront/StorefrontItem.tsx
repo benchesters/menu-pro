@@ -76,7 +76,11 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, adjustQua
 
   const handleAddClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onOpenModal(item);
+    if (hasOptions) {
+        onOpenModal(item);
+    } else {
+        onAddItemDirectly(item);
+    }
   };
 
   const handleIncrement = (e: React.MouseEvent) => {
@@ -112,23 +116,28 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, adjustQua
       );
     }
 
-    if (hasOptions || quantity === 0) {
+    if (quantity === 0) {
       return (
         <Button
           size="icon"
-          className={cn(
-            "h-9 w-9 rounded-full shadow-lg",
-            quantity > 0
-              ? "bg-primary text-primary-foreground hover:bg-primary/90"
-              : "bg-card text-card-foreground border border-input hover:bg-muted"
-          )}
+          className="h-9 w-9 rounded-full shadow-lg bg-card text-card-foreground border border-input hover:bg-muted"
           onClick={handleAddClick}
         >
-          {quantity > 0 ? <span className="font-bold">{quantity}</span> : <Plus className="h-5 w-5" />}
+          <Plus className="h-5 w-5" />
         </Button>
       );
     }
     
+    // Has quantity, but has options, so show the badge that opens the modal
+    if (hasOptions) {
+      return (
+          <div className="quantity-badge" onClick={(e) => { e.stopPropagation(); onOpenModal(item); }}>
+              {quantity}
+          </div>
+      );
+    }
+
+    // Has quantity and no options, show the stepper
     if (showStepper) {
         return (
             <div className="flex items-center h-9 bg-card border rounded-full shadow-lg p-0.5" onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
@@ -143,6 +152,7 @@ export function StorefrontItem({ item, onOpenModal, onAddItemDirectly, adjustQua
         );
     }
     
+    // Has quantity, no options, stepper is hidden -> show the badge
     return (
         <div className="quantity-badge" onClick={(e) => { e.stopPropagation(); setShowStepper(true); startTimer(); }}>
             {quantity}
