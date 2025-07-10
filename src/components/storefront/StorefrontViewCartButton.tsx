@@ -13,7 +13,12 @@ interface StorefrontViewCartButtonProps {
 
 export function StorefrontViewCartButton({ cartItems, onCartClick }: StorefrontViewCartButtonProps) {
     const [showBackToTop, setShowBackToTop] = useState(false);
+    const [isClient, setIsClient] = useState(false);
     const lastScrollY = useRef(0);
+
+    useEffect(() => {
+        setIsClient(true);
+    }, []);
     
     const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
     const totalPrice = cartItems.reduce((sum, item) => sum + (item.totalPrice * item.quantity), 0);
@@ -40,7 +45,7 @@ export function StorefrontViewCartButton({ cartItems, onCartClick }: StorefrontV
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    if (totalItems === 0) return null;
+    if (!isClient || totalItems === 0) return null;
 
     return (
         <div className="lg:hidden fixed bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-sm border-t z-40">
