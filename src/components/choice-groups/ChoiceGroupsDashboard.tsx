@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useTransition, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -45,6 +46,7 @@ import { BulkActionToolbar } from '../menu/BulkActionToolbar';
 import { BulkOptionPriceEditorDialog } from './BulkOptionPriceEditorDialog';
 import { BulkOptionEditorDialog } from './BulkOptionEditorDialog';
 import { useTranslations } from '@/hooks/use-translations';
+import { OverwriteConfirmDialog } from '../menu/OverwriteConfirmDialog';
 
 interface ChoiceGroupsDashboardProps {
     restaurantData: Restaurant;
@@ -77,6 +79,9 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
     const [isConfirmingOptionDelete, setIsConfirmingOptionDelete] = useState(false);
     const [isPriceEditorOpen, setIsPriceEditorOpen] = useState(false);
     const [isTableEditorOpen, setIsTableEditorOpen] = useState(false);
+
+    const [translationConflicts, setTranslationConflicts] = useState<any[]>([]);
+    const [isConfirmingOverwrite, setIsConfirmingOverwrite] = useState(false);
     
     useEffect(() => {
         if (selectedGroupId) {
@@ -331,30 +336,48 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
         });
     };
 
-    const handleBulkTranslate = () => {
+    const handleBulkTranslate = async (overwrite: boolean = false) => {
         if (selectedGroupIds.length === 0) return;
         startTranslateTransition(async () => {
-            const result = await bulkTranslateChoiceGroupsAction(restaurantData.id, selectedGroupIds);
-            
+            const result = await bulkTranslateChoiceGroupsAction(restaurantData.id, selectedGroupIds, overwrite);
+
             if (result.error) {
                 toast({ variant: 'destructive', title: t('TRANSLATION_ERROR'), description: result.error });
-            } else if (result.count === 0) {
-                 toast({ title: t('NO_ITEMS_TO_TRANSLATE') });
-            } else {
-                toast({ title: t('TRANSLATION_SUCCESS'), description: `Translated ${result.count} groups and their options.` });
-                if (result.originalGroups) {
-                    setUndoAction({
-                        description: `Translated ${result.count} groups.`,
-                        execute: async () => {
-                            await bulkRestoreChoiceGroupTranslationsAction(restaurantData.id, result.originalGroups!);
-                            router.refresh();
-                        }
-                    });
-                }
+                return;
+            }
+
+            if (result.conflicts && result.conflicts.length > 0 && !overwrite) {
+                setTranslationConflicts(result.conflicts);
+                setIsConfirmingOverwrite(true);
+            }
+
+            if (result.count > 0) {
+                 toast({ title: t('TRANSLATION_SUCCESS'), description: `Translated ${result.count} groups and their options.` });
+            }
+            
+            if (result.count === 0 && (!result.conflicts || result.conflicts.length === 0)) {
+                toast({ title: t('NO_ITEMS_TO_TRANSLATE'), description: 'Selected groups seem to be fully translated.' });
+            }
+
+            if (result.originalGroups) {
+                setUndoAction({
+                    description: `Translated ${result.count} groups.`,
+                    execute: async () => {
+                        await bulkRestoreChoiceGroupTranslationsAction(restaurantData.id, result.originalGroups!);
+                        router.refresh();
+                    }
+                });
             }
             router.refresh();
         });
     };
+    
+    const handleConfirmOverwrite = () => {
+        setIsConfirmingOverwrite(false);
+        setTranslationConflicts([]);
+        handleBulkTranslate(true);
+    };
+
 
     const handleAddGroupClick = () => {
         setGroupToEdit(null);
@@ -613,7 +636,7 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 selectedCount={selectedGroupIds.length}
                 onDelete={() => setIsConfirmingDelete(true)}
                 onClear={() => setSelectedGroupIds([])}
-                onTranslate={handleBulkTranslate}
+                onTranslate={() => handleBulkTranslate()}
                 isTranslating={isTranslating}
             />
             <BulkActionToolbar
@@ -682,6 +705,13 @@ export function ChoiceGroupsDashboard({ restaurantData }: ChoiceGroupsDashboardP
                 groupId={selectedGroup.id}
                 options={selectedOptions}
             />}
+            <OverwriteConfirmDialog
+                isOpen={isConfirmingOverwrite}
+                onOpenChange={setIsConfirmingOverwrite}
+                conflicts={translationConflicts}
+                onConfirm={handleConfirmOverwrite}
+                isPending={isTranslating}
+            />
         </div>
     )
 }
