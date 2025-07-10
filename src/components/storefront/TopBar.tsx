@@ -1,7 +1,7 @@
 
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,12 @@ interface TopBarProps {
 
 export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) {
   const { language, setLanguage } = useLanguage();
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   return (
     <>
       <header className="bg-white shadow-sm py-3 px-4 z-30">
@@ -44,14 +50,14 @@ export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) 
                    <svg className="transition-transform duration-200 group-data-[state=open]:rotate-180" width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="hsl(var(--primary))"><path fillRule="evenodd" clipRule="evenodd" d="M18.5303 9.26347C18.7966 9.52971 18.8208 9.94638 18.603 10.24L18.5304 10.3241L12.3286 16.5269C12.1728 16.6827 11.9204 16.6832 11.764 16.528L5.47165 10.2823C5.17767 9.9905 5.1759 9.51563 5.4677 9.22165C5.73297 8.95439 6.14955 8.92864 6.44397 9.1454L6.52835 9.2177L11.7602 14.4093C11.9165 14.5645 12.169 14.564 12.3248 14.4083L17.4696 9.26356C17.7359 8.99727 18.1525 8.97303 18.4462 9.19086L18.5303 9.26347Z"/></svg>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent id="userMenu" className="animate-slide-up mt-2 shadow-lg border-gray-100 text-popover-foreground py-4 w-56">
-                <DropdownMenuItem className="py-2 px-4 text-sm font-semibold gap-2">
+              <DropdownMenuContent id="userMenu" className="animate-slide-up mt-2 shadow-lg border-gray-100 text-[14px] text-[#39434d] py-4 w-56">
+                <DropdownMenuItem className="py-2 px-4 font-semibold gap-2">
                     <svg aria-hidden="true" focusable="false" className="fl-interaction-secondary" width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fillRule="evenodd" clipRule="evenodd" d="M12 11.5C13.933 11.5 15.5 9.933 15.5 8C15.5 6.067 13.933 4.5 12 4.5C10.067 4.5 8.50001 6.067 8.50001 8C8.50001 9.933 10.067 11.5 12 11.5ZM10.0566 14.2045C10.679 14.071 11.33 14.0001 12 14C12.0003 14 12.0007 14 12.001 14C12.6709 14 13.3218 14.0708 13.9442 14.2042C17.1008 14.881 19.5251 17.1688 19.9907 20.0041C20.0802 20.5491 19.6241 21 19.0718 21H4.93021C4.37792 21 3.92177 20.5491 4.01127 20.0041C4.47684 17.1692 6.90063 14.8815 10.0566 14.2045ZM10.1743 12.6562C8.31584 11.9269 7.00001 10.1171 7.00001 8C7.00001 5.23858 9.23858 3 12 3C14.7614 3 17 5.23858 17 8C17 10.1169 15.6845 11.9265 13.8263 12.656C13.2609 12.8779 12.6452 12.9999 12.001 13C12.0007 13 12.0003 13 12 13C11.3557 13 10.7399 12.8781 10.1743 12.6562ZM18.3216 19.5C17.5644 17.2951 15.1351 15.5 12.001 15.5C8.86687 15.5 6.43759 17.2951 5.6804 19.5H18.3216Z" fill="currentColor"></path></svg> Profile
                 </DropdownMenuItem>
-                <DropdownMenuItem className="py-2 px-4 text-sm font-semibold gap-2">
+                <DropdownMenuItem className="py-2 px-4 font-semibold gap-2">
                     <svg aria-hidden="true" focusable="false" className="fl-interaction-secondary" width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M13.1 14H13V14.01H7.65C7.28 14.06 7 14.37 7 14.75C7 15.13 7.28 15.44 7.65 15.49H13.1C13.47 15.44 13.75 15.13 13.75 14.75C13.75 14.37 13.47 14.06 13.1 14Z" fill="currentColor"></path><path d="M16.1 14H16V14.01H15.65C15.28 14.06 15 14.37 15 14.75C15 15.13 15.28 15.44 15.65 15.49H16.1C16.47 15.44 16.75 15.13 16.75 14.75C16.75 14.37 16.47 14.06 16.1 14Z" fill="currentColor"></path><path d="M16.33 10.49H16.23V10.5H7.66C7.29 10.55 7 10.86 7 11.24C7 11.62 7.28 11.93 7.66 11.98H16.33C16.7 11.93 16.99 11.62 16.99 11.24C16.99 10.86 16.71 10.55 16.33 10.49Z" fill="currentColor"></path><path d="M16.33 6.97998H16.23V6.99998H7.66C7.29 7.05998 7 7.34998 7 7.72998C7 8.10998 7.28 8.41998 7.66 8.46998H16.33C16.7 8.41998 16.99 8.10998 16.99 7.72998C16.99 7.34998 16.71 7.03998 16.33 6.97998Z" fill="currentColor"></path><path fillRule="evenodd" clipRule="evenodd" d="M16.62 19.3C16.45 19.21 16.24 19.25 16.12 19.4L14.91 20.86C14.77 21.02 14.53 21.05 14.36 20.92L12.24 19.33C12.1 19.22 11.9 19.22 11.76 19.33L9.64 20.92C9.47 21.05 9.23 21.02 9.09 20.86L7.88 19.4C7.76 19.25 7.55 19.21 7.38 19.3L4.59 20.82C4.4 20.93 4.15 20.85 4.05 20.66C4.02 20.6 4 20.54 4 20.47V5C4 3.9 4.9 3 6 3H18C19.1 3 20 3.9 20 5V20.47C20 20.69 19.82 20.87 19.6 20.87C19.53 20.87 19.47 20.85 19.41 20.82L16.62 19.3ZM17.3218 17.9743C16.5429 17.5619 15.5472 17.7284 14.9597 18.4493L14.4254 19.094L13.1485 18.1364C12.4718 17.6179 11.5282 17.6179 10.8515 18.1364L9.57461 19.094L9.0403 18.4493C8.45283 17.7284 7.45715 17.5619 6.67817 17.9743L6.67025 17.9785L5.5 18.6161V5C5.5 4.72843 5.72843 4.5 6 4.5H18C18.2716 4.5 18.5 4.72843 18.5 5V18.6161L17.3297 17.9785L17.3218 17.9743Z" fill="currentColor"></path></svg> Orders
                 </DropdownMenuItem>
-                <DropdownMenuItem className="py-2 px-4 text-sm font-semibold gap-2">
+                <DropdownMenuItem className="py-2 px-4 font-semibold gap-2">
                     <svg aria-hidden="true" focusable="false" className="fl-interaction-secondary" width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fillRule="evenodd" clipRule="evenodd" d="M12 3C16.9706 3 21 7.02944 21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3ZM12 4.5C7.85786 4.5 4.5 7.85786 4.5 12C4.5 16.1421 7.85786 19.5 12 19.5C16.1421 19.5 19.5 16.1421 19.5 12C19.5 7.85786 16.1421 4.5 12 4.5ZM12 15C12.5523 15 13 15.4477 13 16C13 16.5523 12.5523 17 12 17C11.4477 17 11 16.5523 11 16C11 15.4477 11.4477 15 12 15ZM12 6.25C13.9177 6.25 15.4722 7.80457 15.4722 9.72222C15.4722 11.2377 14.5013 12.5264 13.1476 13.0003C13.0739 13.0261 12.999 13.0495 12.9231 13.0704C12.8214 13.0954 12.75 13.1866 12.75 13.2912V13.6C12.75 13.8209 12.5709 14 12.35 14H11.65C11.4291 14 11.25 13.8209 11.25 13.6V12.0877C11.2499 11.87 11.424 11.6922 11.6417 11.6877C12.0839 11.6785 12.3398 11.6666 12.4093 11.6519C13.3021 11.4635 13.9722 10.6711 13.9722 9.72222C13.9722 8.63299 13.0892 7.75 12 7.75C11.0695 7.75 10.2895 8.39439 10.0819 9.26125C10.0758 9.28688 10.0694 9.32477 10.0628 9.37491C10.0363 9.5737 9.86677 9.72222 9.66623 9.72222H8.95763C8.73673 9.72219 8.55766 9.54312 8.55766 9.32222C8.55766 9.30963 8.55826 9.29704 8.55945 9.2845C8.56595 9.21588 8.57223 9.16394 8.57831 9.12868C8.85991 7.49379 10.2847 6.25 12 6.25Z" fill="currentColor"></path></svg> Help Centre
                 </DropdownMenuItem>
                 <DropdownMenuItem className="py-2 px-4 text-sm font-semibold gap-2">
@@ -83,7 +89,7 @@ export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) 
             </button>
             <button onClick={onCartClick} className="flex items-center cart-hover relative lg:pointer-events-none" aria-label="Cart">
                 <svg aria-hidden="true" focusable="false" className="fl-none" width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fillRule="evenodd" clipRule="evenodd" d="M12.0021 2C14.5418 2 16.4241 3.6512 16.5538 6.15854H19.8491C20.4014 6.15854 20.8491 6.60625 20.8491 7.15854C20.8491 7.20585 20.8457 7.25311 20.8391 7.29996L19.1248 19.1414C19.0544 19.6341 18.6325 20 18.1348 20H5.86942C5.37176 20 4.94984 19.6341 4.87947 19.1414L3.16518 7.29996C3.08707 6.75322 3.46697 6.24669 4.0137 6.16859C4.06055 6.16189 4.10781 6.15854 4.15513 6.15854L7.36129 6.16397C7.49108 3.65663 9.46248 2 12.0021 2ZM17.5607 16.25H6.44235C6.22143 16.25 6.04235 16.4291 6.04235 16.65C6.04235 16.669 6.04369 16.6879 6.04638 16.7067L6.25397 18.1567C6.28217 18.3537 6.45092 18.5 6.64993 18.5H17.3533C17.5523 18.5 17.7211 18.3537 17.7492 18.1566L17.9567 16.7066C17.988 16.488 17.836 16.2853 17.6174 16.254C17.5986 16.2513 17.5797 16.25 17.5607 16.25ZM18.8109 7.65854H5.19233C4.97142 7.65854 4.79233 7.83762 4.79233 8.05854C4.79233 8.32251 4.79367 8.09637 4.79635 8.11511L5.71793 14.4066C5.74609 14.6036 5.91486 14.75 6.11391 14.75H17.8891C18.0882 14.75 18.2569 14.6036 18.2851 14.4066L19.2069 8.11513C19.2381 7.89643 19.0862 7.69381 18.8675 7.66256C18.8487 7.65988 18.8298 7.65854 18.8109 7.65854ZM12.0021 3.40323C10.4163 3.40323 9.15495 4.32251 8.91234 5.80175C8.88507 5.96802 8.98943 6.12701 9.15495 6.15854C9.17377 6.16212 9.19289 6.16392 9.21204 6.1639L14.7134 6.15847C14.8772 6.15843 15.0099 6.02566 15.0099 5.86189C15.0099 5.84361 14.9631 5.82209 15.0049 5.80742C14.655 4.32251 13.5918 3.40323 12.0021 3.40323Z" fill="currentColor"/></svg>
-                {cartItemCount > 0 && <span className="ml-1 text-sm font-semibold text-gray-800 z-10 relative">{cartItemCount}</span>}
+                {isClient && cartItemCount > 0 && <span className="ml-1 text-sm font-semibold text-gray-800 z-10 relative">{cartItemCount}</span>}
             </button>
           </div>
         </div>
