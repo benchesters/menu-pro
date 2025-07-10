@@ -9,19 +9,23 @@ async function getRestaurantsCollection() {
     return db.collection('restaurants');
 }
 
-export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
+export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'clientDetails'>[]> {
   noStore();
   try {
     const restaurantsCollection = await getRestaurantsCollection();
     // Only fetch the two specified restaurants to prevent a slow query on a large database.
     const restaurants = await restaurantsCollection.find({ id: { $in: [99999, 398123] } }, {
-      projection: { id: 1, restaurant_name: 1, _id: 0 }
+      projection: { id: 1, restaurant_name: 1, clientDetails: 1, _id: 0 }
     }).toArray();
 
     // Sort in the application to reduce database load.
     restaurants.sort((a, b) => (a.restaurant_name || '').localeCompare(b.restaurant_name || ''));
 
-    return restaurants.map(r => ({ id: r.id, restaurant_name: r.restaurant_name || 'Unnamed Restaurant' }));
+    return restaurants.map((r: any) => ({
+      id: r.id,
+      restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
+      clientDetails: r.clientDetails,
+    }));
   } catch (error) {
     console.error('Failed to fetch restaurants:', error);
     return [];
@@ -71,19 +75,20 @@ export async function searchRestaurants(query: string, limit: number = 200): Pro
 }
 
 
-export async function getRestaurantHeaderData(id: number): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'> | null> {
+export async function getRestaurantHeaderData(id: number): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city' | 'clientDetails'> | null> {
     noStore();
     try {
         const restaurantsCollection = await getRestaurantsCollection();
         const restaurant = await restaurantsCollection.findOne({ id: id }, {
-            projection: { id: 1, restaurant_name: 1, street_address: 1, city: 1, _id: 0 }
+            projection: { id: 1, restaurant_name: 1, street_address: 1, city: 1, clientDetails: 1, _id: 0 }
         });
         if (!restaurant) return null;
         return {
             id: restaurant.id,
             restaurant_name: restaurant.restaurant_name || 'Unnamed Restaurant',
             street_address: restaurant.street_address || 'No address',
-            city: restaurant.city || 'No city'
+            city: restaurant.city || 'No city',
+            clientDetails: restaurant.clientDetails
         };
     } catch (error) {
         console.error(`Failed to fetch header data for restaurant id ${id}:`, error);

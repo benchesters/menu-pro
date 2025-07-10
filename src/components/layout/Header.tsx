@@ -9,7 +9,8 @@ import { useLanguage } from '@/hooks/use-language';
 import { useState, useTransition, useEffect, useCallback } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown, LogOut, CircleUserRound } from 'lucide-react';
+import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown, LogOut, CircleUserRound, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,13 +36,13 @@ import _debounce from 'lodash/debounce';
 import { LogoutButton } from '../auth/LogoutButton';
 
 interface HeaderProps {
-    restaurants: Pick<Restaurant, 'id' | 'restaurant_name'>[];
+    restaurants: Pick<Restaurant, 'id' | 'restaurant_name'> & { clientDetails?: { isLive?: boolean } }[];
     isLoggedIn?: boolean;
     username?: string;
     role?: 'admin' | 'client';
 }
 
-type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name'> & Partial<Pick<Restaurant, 'street_address' | 'city'>>;
+type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name'> & Partial<Pick<Restaurant, 'street_address' | 'city' | 'clientDetails'>>;
 
 export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps) {
     const router = useRouter();
@@ -271,6 +272,21 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                         </TooltipTrigger>
                         <TooltipContent>{t('REFRESH_MENU_FROM_SHEETS')}</TooltipContent>
                     </Tooltip>
+                    {currentRestaurantDetails?.clientDetails?.isLive && (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="outline" size="icon">
+                                    <Link href={`/${currentRestaurantId}`} target="_blank" rel="noopener noreferrer">
+                                        <ExternalLink className="h-4 w-4" />
+                                        <span className="sr-only">{t('VIEW_STOREFRONT')}</span>
+                                    </Link>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>{t('VIEW_STOREFRONT')}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    )}
                 </TooltipProvider>
 
                 {restaurants.length > 1 ? (
