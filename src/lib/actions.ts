@@ -2616,4 +2616,95 @@ export async function restoreAllSectionTranslationsAction(restaurantId: number, 
     }
 }
 
+export async function bulkUpdateChoiceGroupOptionPricesAction(
+    restaurantId: number,
+    groupId: number,
+    optionIds: number[],
+    adjustment: { type: 'increase' | 'decrease'; valueType: 'fixed' | 'percentage'; amount: number }
+) {
+    if (!optionIds || optionIds.length === 0) {
+        return { error: 'No options selected.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
+        if (!restaurant) return { error: 'Restaurant not found.' };
+
+        const group = restaurant.menu.toppings?.[groupId];
+        if (!group) return { error: 'Choice group not found.' };
+
+        const originalOptions = JSON.parse(JSON.stringify(group.options.filter((opt: any) => optionIds.includes(opt.id))));
+
+        const updatedOptions = group.options.map((option: any) => {
+            if (optionIds.includes(option.id)) {
+                let newPrice = option.price;
+                if (adjustment.valueType === 'fixed') {
+                    newPrice = adjustment.type === 'increase' ? newPrice + adjustment.amount : newPrice - adjustment.amount;
+                } else { // percentage
+                    const multiplier = 1 + (adjustment.type === 'increase' ? adjustment.amount / 100 : -adjustment.amount / 100);
+                    newPrice *= multiplier;
+                }
+                option.price = Math.max(0, Math.round(newPrice * 100) / 100);
+            }
+            return option;
+        });
+
+        await db.collection('restaurants').updateOne(
+          { id: restaurantId },
+          { $set: { [`menu.toppings.${groupId}.options`]: updatedOptions } }
+        );
+
+        revalidatePath('/choice-groups');
+        return { success: true, originalOptions };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to bulk update option prices.' };
+    }
+}
+
+
+export async function bulkRestoreChoiceGroupOptionPricesAction(
+    restaurantId: number,
+    groupId: number,
+    originalOptions: ToppingOption[]
+) {
+     if (!originalOptions || originalOptions.length === 0) {
+        return { error: 'No options to restore.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
+        if (!restaurant) return { error: 'Restaurant not found for undo.' };
+
+        const group = restaurant.menu.toppings?.[groupId];
+        if (!group) return { error: 'Choice group not found for undo.' };
+
+        const originalOptionsMap = new Map(originalOptions.map(opt => [opt.id, opt]));
+
+        const restoredOptions = group.options.map((option: any) => {
+            if (originalOptionsMap.has(option.id)) {
+                return originalOptionsMap.get(option.id);
+            }
+            return option;
+        });
+
+        await db.collection('restaurants').updateOne(
+          { id: restaurantId },
+          { $set: { [`menu.toppings.${groupId}.options`]: restoredOptions } }
+        );
+        
+        revalidatePath('/choice-groups');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore option prices.' };
+    }
+}
     
+```
