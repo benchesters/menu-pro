@@ -2706,5 +2706,3 @@ export async function bulkRestoreChoiceGroupOptionPricesAction(
         return { error: 'Failed to restore option prices.' };
     }
 }
-    
-```
