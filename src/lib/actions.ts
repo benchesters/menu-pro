@@ -2362,80 +2362,80 @@ export async function bulkTranslateChoiceGroupsAction(
         const selectedGroups = allGroups.filter(group => groupIds.includes(group.id));
         const originalGroupsForUndo = JSON.parse(JSON.stringify(selectedGroups));
 
-        let textsToTranslate: string[] = [];
-        let textMapping: { type: 'groupName' | 'groupDesc' | 'optionName'; groupId: number; optionId?: number }[] = [];
-        let conflicts: { name: string; current_th: string }[] = [];
-
-        for (const group of selectedGroups) {
-            if (group.name && (!group.name_th || (overwrite && group.name !== group.name_th))) {
-                textsToTranslate.push(group.name);
-                textMapping.push({ type: 'groupName', groupId: group.id });
-            } else if (group.name_th && !overwrite) {
-                conflicts.push({ name: group.name, current_th: group.name_th });
-            }
-            
-            if (group.description && (!group.description_th || (overwrite && group.description !== group.description_th))) {
-                textsToTranslate.push(group.description);
-                textMapping.push({ type: 'groupDesc', groupId: group.id });
-            }
-
-            for (const option of group.options) {
-                if (option.name && (!option.name_th || (overwrite && option.name !== option.name_th))) {
-                    textsToTranslate.push(option.name);
-                    textMapping.push({ type: 'optionName', groupId: group.id, optionId: option.id });
-                } else if (option.name_th && !overwrite) {
-                    conflicts.push({ name: `${group.name} > ${option.name}`, current_th: option.name_th });
+        if (!overwrite) {
+            const conflicts: { name: string; current_th: string }[] = [];
+            for (const group of selectedGroups) {
+                if (group.name_th && group.name_th.trim() !== '') {
+                    conflicts.push({ name: group.name, current_th: group.name_th });
                 }
+                for (const option of group.options) {
+                    if (option.name_th && option.name_th.trim() !== '') {
+                        conflicts.push({ name: `${group.name} > ${option.name}`, current_th: option.name_th });
+                    }
+                }
+            }
+            if (conflicts.length > 0) {
+                return { success: true, count: 0, conflicts };
             }
         }
         
-        if (!overwrite && conflicts.length > 0) {
-            return { success: true, count: 0, conflicts };
+        const textsToTranslate: {
+          original: string;
+          type: 'groupName' | 'groupDesc' | 'optionName';
+          groupId: number;
+          optionId?: number;
+        }[] = [];
+
+        for (const group of selectedGroups) {
+            if (group.name && (!group.name_th || overwrite)) {
+                textsToTranslate.push({ original: group.name, type: 'groupName', groupId: group.id });
+            }
+            if (group.description && (!group.description_th || overwrite)) {
+                 textsToTranslate.push({ original: group.description, type: 'groupDesc', groupId: group.id });
+            }
+            for (const option of group.options) {
+                if (option.name && (!option.name_th || overwrite)) {
+                    textsToTranslate.push({ original: option.name, type: 'optionName', groupId: group.id, optionId: option.id });
+                }
+            }
         }
         
         if (textsToTranslate.length === 0) {
             return { success: true, message: 'No fields with missing translations were found.', count: 0 };
         }
 
-        const { translations } = await translateText({ texts: textsToTranslate, targetLanguage: 'Thai' });
+        const { translations } = await translateText({ texts: textsToTranslate.map(t => t.original), targetLanguage: 'Thai' });
 
         if (!translations || translations.length !== textsToTranslate.length) {
             return { error: 'AI translation failed to return the expected number of translations.' };
         }
 
-        const updatePayload: { [key: string]: any } = {};
+        const groupUpdates = new Map<number, ToppingGroup>();
         
-        for (let i = 0; i < translations.length; i++) {
-            const mapping = textMapping[i];
-            const translatedText = translations[i];
-            const { groupId, optionId, type } = mapping;
+        for (const group of selectedGroups) {
+            groupUpdates.set(group.id, JSON.parse(JSON.stringify(group)));
+        }
 
-            if (type === 'groupName') {
-                updatePayload[`menu.toppings.${groupId}.name_th`] = translatedText;
-            } else if (type === 'groupDesc') {
-                updatePayload[`menu.toppings.${groupId}.description_th`] = translatedText;
-            } else if (type === 'optionName' && optionId !== undefined) {
-                const groupToUpdate = selectedGroups.find(g => g.id === groupId);
-                if (groupToUpdate) {
-                    const optionToUpdate = groupToUpdate.options.find(o => o.id === optionId);
-                    if (optionToUpdate) {
-                        optionToUpdate.name_th = translatedText;
-                    }
+        translations.forEach((translatedText, index) => {
+            const mapping = textsToTranslate[index];
+            const group = groupUpdates.get(mapping.groupId);
+            if (!group) return;
+
+            if (mapping.type === 'groupName') {
+                group.name_th = translatedText;
+            } else if (mapping.type === 'groupDesc') {
+                group.description_th = translatedText;
+            } else if (mapping.type === 'optionName' && mapping.optionId !== undefined) {
+                const option = group.options.find(o => o.id === mapping.optionId);
+                if (option) {
+                    option.name_th = translatedText;
                 }
             }
-        }
+        });
         
-        // After finding all text translations, construct the final update payload
-        // This is necessary because option updates need to set the whole options array.
-        for (const group of selectedGroups) {
-             const key = `menu.toppings.${group.id}`;
-             // Ensure we don't overwrite other fields by fetching the latest group data
-             // and applying only our changes.
-             const existingGroupData = restaurant.menu.toppings?.[group.id] || {};
-             const newGroupData = { ...existingGroupData, ...updatePayload[key], options: group.options };
-             if(updatePayload[key]?.name_th) newGroupData.name_th = updatePayload[key].name_th;
-             if(updatePayload[key]?.description_th) newGroupData.description_th = updatePayload[key].description_th;
-             updatePayload[key] = newGroupData;
+        const updatePayload: { [key: string]: any } = {};
+        for(const [groupId, updatedGroup] of groupUpdates.entries()) {
+            updatePayload[`menu.toppings.${groupId}`] = updatedGroup;
         }
 
         if (Object.keys(updatePayload).length > 0) {
@@ -2447,6 +2447,9 @@ export async function bulkTranslateChoiceGroupsAction(
 
     } catch (e: any) {
         console.error(e);
+        if (e instanceof Error && e.message.includes('conflict')) {
+            return { error: `Database path conflict detected. This is a bug. Error: ${e.message}`};
+        }
         return { error: e.message || 'An unexpected error occurred during choice group translation.' };
     }
 }
@@ -2612,3 +2615,5 @@ export async function restoreAllSectionTranslationsAction(restaurantId: number, 
         return { error: 'Failed to restore section translations.' };
     }
 }
+
+    
