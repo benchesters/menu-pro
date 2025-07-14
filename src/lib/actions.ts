@@ -1573,10 +1573,15 @@ async function parseCsvFromUrl(url: string): Promise<any[]> {
 
 // This helper function centralizes the logic for transforming raw CSV data into the structured format required by the importer.
 function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
-    if (!rawData || rawData.length === 0) {
+    if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
         return { error: 'CSV file is empty or invalid.' };
     }
+
+    const requiredHeaders = ['item_name', 'section', 'price'];
     const headers = Object.keys(rawData[0]);
+    if (!requiredHeaders.every(h => headers.includes(h))) {
+        return { error: `CSV is missing required headers. Required: ${requiredHeaders.join(', ')}.` };
+    }
     
     // This logic handles CSVs where each variation is its own row.
     const itemsMap = new Map<string, MenuItemImportData>();
