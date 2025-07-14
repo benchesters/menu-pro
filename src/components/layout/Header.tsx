@@ -37,13 +37,13 @@ import { LogoutButton } from '../auth/LogoutButton';
 import { cn } from '@/lib/utils';
 
 interface HeaderProps {
-    restaurants: Pick<Restaurant, 'id' | 'restaurant_name'> & { clientDetails?: { isLive?: boolean } }[];
+    restaurants: Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl'> & { clientDetails?: { isLive?: boolean } }[];
     isLoggedIn?: boolean;
     username?: string;
     role?: 'admin' | 'client';
 }
 
-type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name'> & Partial<Pick<Restaurant, 'street_address' | 'city' | 'clientDetails'>>;
+type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl'> & Partial<Pick<Restaurant, 'street_address' | 'city' | 'clientDetails'>>;
 
 export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps) {
     const router = useRouter();
@@ -286,12 +286,12 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                 <TooltipProvider>
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <Button variant="outline" size="icon" onClick={() => setIsConfirmOpen(true)} disabled={isRefreshing}>
+                            <Button variant="outline" size="icon" onClick={() => setIsConfirmOpen(true)} disabled={isRefreshing || !currentRestaurantDetails?.menuImportUrl}>
                                 {isRefreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                                 <span className="sr-only">Refresh Menu</span>
                             </Button>
                         </TooltipTrigger>
-                        <TooltipContent>{t('REFRESH_MENU_FROM_SHEETS')}</TooltipContent>
+                        <TooltipContent>{!currentRestaurantDetails?.menuImportUrl ? 'Set Menu Import URL in Settings to enable' : t('REFRESH_MENU_FROM_SHEETS')}</TooltipContent>
                     </Tooltip>
                     {currentRestaurantDetails?.clientDetails?.isLive && (
                         <Tooltip>
