@@ -31,6 +31,12 @@ const nextConfig: NextConfig = {
         hostname: 'seeklogo.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.det-5.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
