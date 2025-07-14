@@ -1579,12 +1579,12 @@ async function parseCsvFromUrl(url: string): Promise<{ error?: string, data?: an
     }
 }
 
-function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
+function processMenuImportData(rawData: any[]): { error?: string, data?: MenuItemImportData[] } {
     if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
         return { error: 'The provided CSV file appears to be empty or is not a valid CSV file.' };
     }
 
-    const requiredHeaders = ['item_name', 'section', 'price'];
+    const requiredHeaders = ['item_name', 'section', 'price', 'Dish No'];
     const headers = Object.keys(rawData[0]);
     if (!requiredHeaders.every(h => headers.includes(h))) {
         return { error: `The CSV file is missing one or more required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
@@ -1671,8 +1671,8 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
                 return { error: `Menu Import Failed: ${menuCsv.error || 'No data found'}` };
             }
             const processingResult = processMenuImportData(menuCsv.data);
-            if ('error' in processingResult) {
-                return { error: `Menu Import Failed: ${processingResult.error}` };
+            if (processingResult.error || !processingResult.data) {
+                return { error: `Menu Import Failed: ${processingResult.error || 'Processing resulted in no data.'}` };
             }
             menuResult = await importMenuItemsAction(restaurantId, processingResult.data, { wipeData: true });
             if (menuResult?.error) {

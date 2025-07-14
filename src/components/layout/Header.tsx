@@ -136,6 +136,18 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
         }
     }
 
+    const handleRefreshClick = () => {
+        if (!currentRestaurantDetails?.menuImportUrl) {
+            toast({
+                variant: 'destructive',
+                title: 'Missing Import URL',
+                description: 'Please set the Menu Import URL in the Settings page to enable refresh.',
+            });
+            return;
+        }
+        setIsConfirmOpen(true);
+    };
+
     const handleRefresh = () => {
         startRefreshTransition(async () => {
             setIsConfirmOpen(false);
@@ -286,12 +298,12 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                 <TooltipProvider>
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <Button variant="outline" size="icon" onClick={() => setIsConfirmOpen(true)} disabled={isRefreshing || !currentRestaurantDetails?.menuImportUrl}>
+                            <Button variant="outline" size="icon" onClick={handleRefreshClick} disabled={isRefreshing}>
                                 {isRefreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                                 <span className="sr-only">Refresh Menu</span>
                             </Button>
                         </TooltipTrigger>
-                        <TooltipContent>{!currentRestaurantDetails?.menuImportUrl ? 'Set Menu Import URL in Settings to enable' : t('REFRESH_MENU_FROM_SHEETS')}</TooltipContent>
+                        <TooltipContent>{t('REFRESH_MENU_FROM_SHEETS')}</TooltipContent>
                     </Tooltip>
                     {currentRestaurantDetails?.clientDetails?.isLive && (
                         <Tooltip>
