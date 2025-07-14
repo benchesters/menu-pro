@@ -37,13 +37,13 @@ import { LogoutButton } from '../auth/LogoutButton';
 import { cn } from '@/lib/utils';
 
 interface HeaderProps {
-    restaurants: Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl'> & { clientDetails?: { isLive?: boolean } }[];
+    restaurants: Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl' | 'choiceGroupImportUrl'> & { clientDetails?: { isLive?: boolean } }[];
     isLoggedIn?: boolean;
     username?: string;
     role?: 'admin' | 'client';
 }
 
-type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl'> & Partial<Pick<Restaurant, 'street_address' | 'city' | 'clientDetails'>>;
+type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl' | 'choiceGroupImportUrl'> & Partial<Pick<Restaurant, 'street_address' | 'city' | 'clientDetails'>>;
 
 export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps) {
     const router = useRouter();
@@ -137,13 +137,12 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
     }
 
     const handleRefreshClick = async () => {
-        // Always fetch the latest data before checking the URL
         const freshDetails = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
-        if (!freshDetails?.menuImportUrl) {
+        if (!freshDetails?.menuImportUrl && !freshDetails?.choiceGroupImportUrl) {
             toast({
                 variant: 'destructive',
-                title: 'Missing Import URL',
-                description: 'Please set the Menu Import URL in the Settings page to enable refresh.',
+                title: 'Missing Import URL(s)',
+                description: 'Please set at least one import URL in the Settings page to enable refresh.',
             });
             return;
         }
@@ -153,10 +152,20 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
     const handleRefresh = () => {
         startRefreshTransition(async () => {
             setIsConfirmOpen(false);
+            const freshDetails = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
+            const hasMenuUrl = !!freshDetails?.menuImportUrl;
+            const hasChoiceUrl = !!freshDetails?.choiceGroupImportUrl;
+            
+            let toastMessage = 'Refreshing ';
+            if (hasMenuUrl && hasChoiceUrl) toastMessage += 'menu and choice groups...';
+            else if (hasMenuUrl) toastMessage += 'menu...';
+            else if (hasChoiceUrl) toastMessage += 'choice groups...';
+
             toast({
-                title: t('REFRESH_IN_PROGRESS'),
-                description: "This may take a moment...",
+                title: 'Refresh Started',
+                description: toastMessage,
             });
+
             const result = await refreshAllFromSheetsAction(Number(currentRestaurantId));
             if (result.error) {
                 toast({
@@ -168,8 +177,8 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                  toast({
                     title: t('REFRESH_SUCCESS'),
                     description: t('REFRESH_SUCCESS_DESC', {
-                        menu: result.menuCount,
-                        choices: result.choiceCount
+                        menu: result.menuCount || 0,
+                        choices: result.choiceCount || 0
                     }),
                 });
             }

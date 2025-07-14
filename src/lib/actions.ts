@@ -952,7 +952,7 @@ export async function importChoiceGroupsAction(
 ) {
     const validatedFields = z.array(ChoiceGroupImportSchema).safeParse(data);
     if (!validatedFields.success) {
-        return { error: 'Invalid data format received by server.' };
+        return { error: 'Invalid data format received for choice groups.' };
     }
 
     const { wipeData = false, overwriteTrashed = [] } = options;
@@ -2515,7 +2515,7 @@ export async function bulkRestoreChoiceGroupTranslationsAction(restaurantId: num
 
     } catch (e) {
         console.error(e);
-        return { error: 'Failed to restore choice group translations.' };
+        return { error: 'Failed to restore section translations.' };
     }
 }
 
