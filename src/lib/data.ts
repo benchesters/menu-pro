@@ -75,12 +75,12 @@ export async function searchRestaurants(query: string, limit: number = 200): Pro
 }
 
 
-export async function getRestaurantHeaderData(id: number): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city' | 'clientDetails'> | null> {
+export async function getRestaurantHeaderData(id: number): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city' | 'menuImportUrl' | 'clientDetails'> | null> {
     noStore();
     try {
         const restaurantsCollection = await getRestaurantsCollection();
         const restaurant = await restaurantsCollection.findOne({ id: id }, {
-            projection: { id: 1, restaurant_name: 1, street_address: 1, city: 1, clientDetails: 1, _id: 0 }
+            projection: { id: 1, restaurant_name: 1, street_address: 1, city: 1, menuImportUrl: 1, clientDetails: 1, _id: 0 }
         });
         if (!restaurant) return null;
         return {
@@ -88,6 +88,7 @@ export async function getRestaurantHeaderData(id: number): Promise<Pick<Restaura
             restaurant_name: restaurant.restaurant_name || 'Unnamed Restaurant',
             street_address: restaurant.street_address || 'No address',
             city: restaurant.city || 'No city',
+            menuImportUrl: restaurant.menuImportUrl,
             clientDetails: restaurant.clientDetails
         };
     } catch (error) {
