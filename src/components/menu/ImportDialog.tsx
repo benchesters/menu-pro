@@ -54,69 +54,70 @@ type DuplicateHandling = 'overwrite' | 'skip';
 
 function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
     if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
-        return { error: 'CSV file appears to be empty or is not valid.' };
+        return { error: 'The provided CSV file appears to be empty or is not a valid CSV file.' };
     }
 
-    const requiredHeaders = ['item_name', 'section', 'price'];
+    const requiredHeaders = ['Dish No', 'item_name', 'section', 'price'];
     const headers = Object.keys(rawData[0]);
     if (!requiredHeaders.every(h => headers.includes(h))) {
-        return { error: `CSV is missing required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
+        return { error: `The CSV file is missing one or more required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
     }
     
-    // This logic handles CSVs where each variation is its own row, grouped by a common ID.
-    const itemsMap = new Map<string, MenuItemImportData>();
+    const itemsByDishNo = new Map<string, any[]>();
     for (const row of rawData) {
-        // Use a consistent, unique key for each item. 'Dish No' is a good candidate if available, otherwise use the english name.
-        const itemKey = row['Dish No'] || row.item_name;
+        const dishNo = row['Dish No'];
+        if (!dishNo || String(dishNo).trim() === '') continue;
 
-        if (!itemKey || !row.section) {
-            console.warn('Skipping row due to missing item key or section:', row);
+        if (!itemsByDishNo.has(dishNo)) {
+            itemsByDishNo.set(dishNo, []);
+        }
+        itemsByDishNo.get(dishNo)!.push(row);
+    }
+    
+    const finalItems: MenuItemImportData[] = [];
+    for (const [dishNo, rows] of itemsByDishNo.entries()) {
+        const firstRow = rows[0];
+        
+        // Use the item_name from the first row and remove any variation text in parentheses
+        const baseItemName = (firstRow.item_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        const baseItemNameTh = (firstRow.item_name_th || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+
+        if (!baseItemName) {
+            console.warn(`Skipping Dish No ${dishNo} due to missing base item name.`);
             continue;
         }
 
-        if (!itemsMap.has(itemKey)) {
-            itemsMap.set(itemKey, {
-                item_name: row.item_name,
-                item_name_th: row.item_name_th || '',
-                item_description: row.item_description || '',
-                item_description_th: row.item_description_th || '',
-                section: row.section,
-                image_url: row.image_url || '',
-                variations: [],
-                choice_groups: row.choice_groups || '',
-            });
-        }
-
-        const item = itemsMap.get(itemKey)!;
-        if (row.price !== undefined && row.price !== null && String(row.price).trim() !== '') {
-            // A row represents a variation. If item_name has variation info in parentheses, use it. Otherwise, use 'Regular'.
-            const variationMatch = row.item_name.match(/\(([^)]+)\)/);
-            const variationName = variationMatch ? variationMatch[1] : 'Regular';
-            
-            item.variations.push({
+        const variations = rows.map(row => {
+            const variationMatch = (row.item_name || '').match(/\(([^)]+)\)/);
+            const variationName = variationMatch ? variationMatch[1].trim() : 'Regular';
+            return {
                 name: variationName,
-                price: parseFloat(String(row.price)) || 0,
-            });
+                price: parseFloat(row.price)
+            };
+        }).filter(v => v.name && !isNaN(v.price));
 
-            // Update item-level fields from the first row of a group.
-            if(item.variations.length === 1) {
-                item.item_name = row.item_name.replace(/\s*\([^)]*\)\s*/, '').trim(); // Remove variation from name
-                item.item_name_th = row.item_name_th || '';
-                item.item_description = row.item_description || '';
-                item.item_description_th = row.item_description_th || '';
-                item.section = row.section;
-                item.image_url = row.image_url || '';
-                item.choice_groups = row.choice_groups || '';
-            }
-        }
+        if (variations.length === 0) {
+            console.warn(`Skipping Dish No ${dishNo} as no valid variations with prices were found.`);
+            continue;
+        };
+
+        finalItems.push({
+            item_name: baseItemName,
+            item_name_th: baseItemNameTh,
+            item_description: firstRow.item_description || '',
+            item_description_th: firstRow.item_description_th || '',
+            section: firstRow.section,
+            image_url: firstRow.image_url || '',
+            variations: variations,
+            choice_groups: firstRow.choice_groups || '',
+        });
     }
-    const normalizedData = Array.from(itemsMap.values()).filter(item => item.variations.length > 0);
     
-    if (normalizedData.length === 0) {
-        return { error: "No valid items with prices could be extracted from the CSV file. Please check the format." };
+    if (finalItems.length === 0) {
+        return { error: "No valid menu items could be extracted from the CSV file. Please check that 'Dish No' and 'price' columns are present and correctly formatted for all items." };
     }
 
-    return { data: normalizedData };
+    return { data: finalItems };
 }
 
 export function ImportDialog({ restaurantId, allSections, menuImportUrl }: ImportDialogProps) {
@@ -331,28 +332,28 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
             <DialogTitle>{t('IMPORT_MENU')}</DialogTitle>
             <DialogDescription>
               Import items via Google Sheets URL or CSV file. Choice groups must be separated by a pipe (|).
-              <div className="flex items-center gap-4 mt-2">
-                  <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
-                      <Download className="mr-1.5 h-3 w-3" /> Download Template
-                  </Button>
-                  <TooltipProvider>
-                      <Tooltip>
-                          <TooltipTrigger asChild>
-                              <span className="text-sm text-primary underline-offset-4 hover:underline flex items-center cursor-help">
-                                  <HelpCircle className="mr-1.5 h-3 w-3" /> Required Fields
-                              </span>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-xs">
-                              <p className="font-semibold">Required Fields:</p>
-                              <p className="text-muted-foreground font-mono text-xs">item_name, section, price</p>
-                              <br />
-                              <p className="font-semibold">Optional Fields:</p>
-                              <p className="text-muted-foreground font-mono text-xs">Dish No, item_name_th, item_description, item_description_th, image_url, choice_groups</p>
-                          </TooltipContent>
-                      </Tooltip>
-                  </TooltipProvider>
-              </div>
             </DialogDescription>
+            <div className="flex items-center gap-4 pt-2">
+                <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
+                    <Download className="mr-1.5 h-3 w-3" /> Download Template
+                </Button>
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <span className="text-sm text-primary underline-offset-4 hover:underline flex items-center cursor-help">
+                                <HelpCircle className="mr-1.5 h-3 w-3" /> Required Fields
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs">
+                            <p className="font-semibold">Required Fields:</p>
+                            <p className="text-muted-foreground font-mono text-xs">item_name, section, price</p>
+                            <br />
+                            <p className="font-semibold">Optional Fields:</p>
+                            <p className="text-muted-foreground font-mono text-xs">Dish No, item_name_th, item_description, item_description_th, image_url, choice_groups</p>
+                        </TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
+            </div>
           </DialogHeader>
 
           <Tabs defaultValue="url" className="w-full pt-4">

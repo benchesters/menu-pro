@@ -1555,20 +1555,28 @@ export async function updateRestaurantSettingsAction(restaurantId: number, data:
     }
 }
 
-async function parseCsvFromUrl(url: string): Promise<any[]> {
-    const response = await fetch(url, { cache: 'no-store' });
-    if (!response.ok) {
-        throw new Error(`Failed to fetch CSV from URL. Status: ${response.status} ${response.statusText}. Please ensure the URL is correct and published publicly as a CSV.`);
-    }
-    const csvText = await response.text();
-    return new Promise((resolve, reject) => {
-        parse(csvText, {
-            header: true,
-            skipEmptyLines: true,
-            complete: (results) => resolve(results.data),
-            error: (err) => reject(new Error(`Error parsing CSV from URL: ${err.message}`)),
+async function parseCsvFromUrl(url: string): Promise<{ error?: string, data?: any[] }> {
+    try {
+        const response = await fetch(url, { cache: 'no-store' });
+        if (!response.ok) {
+            return { error: `Could not fetch the URL. Status: ${response.status} ${response.statusText}.` };
+        }
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('text/csv')) {
+            return { error: "The provided URL does not point to a valid CSV file. Please ensure the link ends with `output=csv`." };
+        }
+        const csvText = await response.text();
+        return new Promise((resolve) => {
+            parse(csvText, {
+                header: true,
+                skipEmptyLines: true,
+                complete: (results) => resolve({ data: results.data }),
+                error: (err) => resolve({ error: `Error parsing CSV from URL: ${err.message}` }),
+            });
         });
-    });
+    } catch (e: any) {
+        return { error: `Failed to fetch from URL: ${e.message}` };
+    }
 }
 
 export async function refreshAllFromSheetsAction(restaurantId: number) {
@@ -1590,8 +1598,11 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         }
         
         if (menuImportUrl) {
-            const menuData = await parseCsvFromUrl(menuImportUrl);
-            const processingResult = processMenuImportData(menuData);
+            const menuCsv = await parseCsvFromUrl(menuImportUrl);
+            if (menuCsv.error || !menuCsv.data) {
+                return { error: `Menu Import Failed: ${menuCsv.error || 'No data found'}` };
+            }
+            const processingResult = processMenuImportData(menuCsv.data);
             if ('error' in processingResult) {
                 return { error: `Menu Import Failed: ${processingResult.error}` };
             }
@@ -1602,8 +1613,11 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         }
         
         if (choiceGroupImportUrl) {
-            const choiceData = await parseCsvFromUrl(choiceGroupImportUrl);
-            choiceResult = await importChoiceGroupsAction(restaurantId, choiceData, { wipeData: true });
+            const choiceCsv = await parseCsvFromUrl(choiceGroupImportUrl);
+             if (choiceCsv.error || !choiceCsv.data) {
+                return { error: `Choice Group Import Failed: ${choiceCsv.error || 'No data found'}` };
+            }
+            choiceResult = await importChoiceGroupsAction(restaurantId, choiceCsv.data, { wipeData: true });
             if (choiceResult?.error) {
                 return { error: `Choice Group Import Failed: ${choiceResult.error}` };
             }
@@ -2526,72 +2540,4 @@ export async function bulkRestoreChoiceGroupOptionPricesAction(
         console.error(e);
         return { error: 'Failed to restore option prices.' };
     }
-}
-
-function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
-    if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
-        return { error: 'The provided CSV file appears to be empty or is not a valid CSV file.' };
-    }
-
-    const requiredHeaders = ['Dish No', 'item_name', 'section', 'price'];
-    const headers = Object.keys(rawData[0]);
-    if (!requiredHeaders.every(h => headers.includes(h))) {
-        return { error: `The CSV file is missing one or more required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
-    }
-    
-    const itemsByDishNo = new Map<string, any[]>();
-    for (const row of rawData) {
-        const dishNo = row['Dish No'];
-        if (!dishNo || String(dishNo).trim() === '') continue;
-
-        if (!itemsByDishNo.has(dishNo)) {
-            itemsByDishNo.set(dishNo, []);
-        }
-        itemsByDishNo.get(dishNo)!.push(row);
-    }
-    
-    const finalItems: MenuItemImportData[] = [];
-    for (const [dishNo, rows] of itemsByDishNo.entries()) {
-        const firstRow = rows[0];
-        
-        // Use the item_name from the first row and remove any variation text in parentheses
-        const baseItemName = (firstRow.item_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-        const baseItemNameTh = (firstRow.item_name_th || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-
-        if (!baseItemName) {
-            console.warn(`Skipping Dish No ${dishNo} due to missing base item name.`);
-            continue;
-        }
-
-        const variations = rows.map(row => {
-            const variationMatch = (row.item_name || '').match(/\(([^)]+)\)/);
-            const variationName = variationMatch ? variationMatch[1].trim() : 'Regular';
-            return {
-                name: variationName,
-                price: parseFloat(row.price)
-            };
-        }).filter(v => v.name && !isNaN(v.price));
-
-        if (variations.length === 0) {
-            console.warn(`Skipping Dish No ${dishNo} as no valid variations with prices were found.`);
-            continue;
-        };
-
-        finalItems.push({
-            item_name: baseItemName,
-            item_name_th: baseItemNameTh,
-            item_description: firstRow.item_description || '',
-            item_description_th: firstRow.item_description_th || '',
-            section: firstRow.section,
-            image_url: firstRow.image_url || '',
-            variations: variations,
-            choice_groups: firstRow.choice_groups || '',
-        });
-    }
-    
-    if (finalItems.length === 0) {
-        return { error: "No valid menu items could be extracted from the CSV file. Please check that 'Dish No' and 'price' columns are present and correctly formatted for all items." };
-    }
-
-    return { data: finalItems };
 }
