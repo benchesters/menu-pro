@@ -136,8 +136,10 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
         }
     }
 
-    const handleRefreshClick = () => {
-        if (!currentRestaurantDetails?.menuImportUrl) {
+    const handleRefreshClick = async () => {
+        // Always fetch the latest data before checking the URL
+        const freshDetails = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
+        if (!freshDetails?.menuImportUrl) {
             toast({
                 variant: 'destructive',
                 title: 'Missing Import URL',
