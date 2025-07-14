@@ -1571,27 +1571,30 @@ async function parseCsvFromUrl(url: string): Promise<any[]> {
     });
 }
 
-// This helper function centralizes the logic for transforming raw CSV data into the structured format required by the importer.
 function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
     if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
-        return { error: 'CSV file is empty or invalid.' };
+        return { error: 'CSV file appears to be empty or is not valid.' };
     }
 
     const requiredHeaders = ['item_name', 'section', 'price'];
     const headers = Object.keys(rawData[0]);
     if (!requiredHeaders.every(h => headers.includes(h))) {
-        return { error: `CSV is missing required headers. Required: ${requiredHeaders.join(', ')}.` };
+        return { error: `CSV is missing required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
     }
     
-    // This logic handles CSVs where each variation is its own row.
+    // This logic handles CSVs where each variation is its own row, grouped by a common ID.
     const itemsMap = new Map<string, MenuItemImportData>();
     for (const row of rawData) {
-        if (!row.item_name || !row.section) continue;
+        // Use a consistent, unique key for each item. 'Dish No' is a good candidate if available, otherwise use the english name.
+        const itemKey = row['Dish No'] || row.item_name;
 
-        const normalizedItemName = normalizeName(row.item_name);
+        if (!itemKey || !row.section) {
+            console.warn('Skipping row due to missing item key or section:', row);
+            continue;
+        }
 
-        if (!itemsMap.has(normalizedItemName)) {
-            itemsMap.set(normalizedItemName, {
+        if (!itemsMap.has(itemKey)) {
+            itemsMap.set(itemKey, {
                 item_name: row.item_name,
                 item_name_th: row.item_name_th || '',
                 item_description: row.item_description || '',
@@ -1603,18 +1606,33 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
             });
         }
 
-        const item = itemsMap.get(normalizedItemName)!;
+        const item = itemsMap.get(itemKey)!;
         if (row.price !== undefined && row.price !== null && String(row.price).trim() !== '') {
+            // A row represents a variation. If item_name has variation info in parentheses, use it. Otherwise, use 'Regular'.
+            const variationMatch = row.item_name.match(/\(([^)]+)\)/);
+            const variationName = variationMatch ? variationMatch[1] : 'Regular';
+            
             item.variations.push({
-                name: row.variation_name || 'Regular',
+                name: variationName,
                 price: parseFloat(String(row.price)) || 0,
             });
+
+            // Update item-level fields from the first row of a group.
+            if(item.variations.length === 1) {
+                item.item_name = row.item_name.replace(/\s*\([^)]*\)\s*/, '').trim(); // Remove variation from name
+                item.item_name_th = row.item_name_th || '';
+                item.item_description = row.item_description || '';
+                item.item_description_th = row.item_description_th || '';
+                item.section = row.section;
+                item.image_url = row.image_url || '';
+                item.choice_groups = row.choice_groups || '';
+            }
         }
     }
     const normalizedData = Array.from(itemsMap.values()).filter(item => item.variations.length > 0);
     
     if (normalizedData.length === 0) {
-        return { error: "No valid items with prices found in the CSV file." };
+        return { error: "No valid items with prices could be extracted from the CSV file. Please check the format." };
     }
 
     return { data: normalizedData };
@@ -2484,140 +2502,6 @@ export async function bulkRestoreChoiceGroupTranslationsAction(restaurantId: num
     } catch (e) {
         console.error(e);
         return { error: 'Failed to restore choice group translations.' };
-    }
-}
-
-export async function translateAllSectionsAction(
-    restaurantId: number,
-    overwriteRequest?: { sections: string[] }
-) {
-    noStore();
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        const restaurantsCollection = db.collection('restaurants');
-        
-        // Use the consistent data helper
-        const restaurant = await getRestaurantData(restaurantId, { includeMenu: true });
-        if (!restaurant) return { error: 'Restaurant not found.' };
-
-        const allCategories = restaurant.menu.menu_categories || [];
-
-        // This is a confirmed overwrite request from the dialog
-        if (overwriteRequest) {
-            const sectionsToOverwrite = allCategories.filter(s => overwriteRequest.sections.includes(s.name));
-            if (sectionsToOverwrite.length === 0) {
-                return { success: true, overwrittenCount: 0 };
-            }
-
-            const originalSectionsForUndo = JSON.parse(JSON.stringify(restaurant.menu.menu_sections || []));
-            const textsToTranslate = sectionsToOverwrite.map(s => s.name);
-            const { translations } = await translateText({ texts: textsToTranslate, targetLanguage: 'Thai' });
-
-            if (!translations || translations.length !== textsToTranslate.length) {
-                return { error: 'AI translation failed during overwrite.' };
-            }
-
-            const translationMap = new Map(sectionsToOverwrite.map((s, i) => [s.name, translations[i]]));
-            
-            // We update the source of truth: `menu.menu_sections`
-            const existingMenuSections = restaurant.menu.menu_sections || [];
-            const updatedSections = existingMenuSections.map(s => {
-                if (translationMap.has(s.name)) {
-                    return { ...s, name_th: translationMap.get(s.name) };
-                }
-                return s;
-            });
-
-            // Add new sections if they didn't exist in menu_sections before
-            for (const [name, name_th] of translationMap.entries()) {
-                if (!updatedSections.some(s => s.name === name)) {
-                    updatedSections.push({ name, name_th, visible: true });
-                }
-            }
-
-            await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": updatedSections } });
-
-            revalidatePath('/');
-            return { success: true, overwrittenCount: sectionsToOverwrite.length, originalSections: originalSectionsForUndo };
-        }
-
-        // This is the initial click.
-        // A section needs translation if its `name_th` is empty or doesn't exist.
-        const sectionsToTranslateImmediately = allCategories.filter(s => !s.name_th);
-        
-        // A conflict exists if `name_th` has any text in it.
-        const sectionsWithExistingTranslations = allCategories.filter(s => s.name_th);
-
-        let translatedCount = 0;
-        let originalSectionsForUndo = JSON.parse(JSON.stringify(restaurant.menu.menu_sections || []));
-
-        // Translate empty ones first
-        if (sectionsToTranslateImmediately.length > 0) {
-            const texts = sectionsToTranslateImmediately.map(s => s.name);
-            const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
-            
-            if (translations && translations.length === texts.length) {
-                const translationMap = new Map(sectionsToTranslateImmediately.map((s, i) => [s.name, translations[i]]));
-                const existingMenuSections = restaurant.menu.menu_sections || [];
-                const updatedSections = existingMenuSections.map(s => {
-                      if (translationMap.has(s.name)) {
-                          return { ...s, name_th: translationMap.get(s.name) };
-                      }
-                      return s;
-                  });
-  
-                  for (const [name, name_th] of translationMap.entries()) {
-                      if (!updatedSections.some(s => s.name === name)) {
-                          updatedSections.push({ name, name_th, visible: true });
-                      }
-                  }
-                
-                await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { "menu.menu_sections": updatedSections } });
-                translatedCount = sectionsToTranslateImmediately.length;
-                revalidatePath('/');
-            }
-        }
-
-        const conflicts = sectionsWithExistingTranslations.map(s => ({ name: s.name, current_th: s.name_th || '' }));
-
-        if (conflicts.length > 0) {
-            return { success: true, translatedCount, conflicts, originalSections: originalSectionsForUndo };
-        }
-
-        if (translatedCount > 0) {
-            return { success: true, translatedCount, conflicts: [], originalSections: originalSectionsForUndo };
-        }
-
-        return { success: true, translatedCount: 0, message: 'All sections are already translated.' };
-
-    } catch (e: any) {
-        console.error(e);
-        return { error: e.message || 'An unexpected error occurred during section translation.' };
-    }
-}
-
-
-export async function restoreAllSectionTranslationsAction(restaurantId: number, originalSections: MenuSection[]) {
-     if (!originalSections) {
-        return { error: 'No sections to restore.' };
-    }
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        const restaurantsCollection = db.collection('restaurants');
-        
-        await restaurantsCollection.updateOne(
-          { id: restaurantId },
-          { $set: { "menu.menu_sections": originalSections } }
-        );
-        
-        revalidatePath('/');
-        return { success: true };
-
-    } catch (e) {
-        console.error(e);
-        return { error: 'Failed to restore section translations.' };
     }
 }
 

@@ -52,6 +52,73 @@ type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 
 type DuplicateHandling = 'overwrite' | 'skip';
 
+function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
+    if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
+        return { error: 'CSV file appears to be empty or is not valid.' };
+    }
+
+    const requiredHeaders = ['item_name', 'section', 'price'];
+    const headers = Object.keys(rawData[0]);
+    if (!requiredHeaders.every(h => headers.includes(h))) {
+        return { error: `CSV is missing required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
+    }
+    
+    // This logic handles CSVs where each variation is its own row, grouped by a common ID.
+    const itemsMap = new Map<string, MenuItemImportData>();
+    for (const row of rawData) {
+        // Use a consistent, unique key for each item. 'Dish No' is a good candidate if available, otherwise use the english name.
+        const itemKey = row['Dish No'] || row.item_name;
+
+        if (!itemKey || !row.section) {
+            console.warn('Skipping row due to missing item key or section:', row);
+            continue;
+        }
+
+        if (!itemsMap.has(itemKey)) {
+            itemsMap.set(itemKey, {
+                item_name: row.item_name,
+                item_name_th: row.item_name_th || '',
+                item_description: row.item_description || '',
+                item_description_th: row.item_description_th || '',
+                section: row.section,
+                image_url: row.image_url || '',
+                variations: [],
+                choice_groups: row.choice_groups || '',
+            });
+        }
+
+        const item = itemsMap.get(itemKey)!;
+        if (row.price !== undefined && row.price !== null && String(row.price).trim() !== '') {
+            // A row represents a variation. If item_name has variation info in parentheses, use it. Otherwise, use 'Regular'.
+            const variationMatch = row.item_name.match(/\(([^)]+)\)/);
+            const variationName = variationMatch ? variationMatch[1] : 'Regular';
+            
+            item.variations.push({
+                name: variationName,
+                price: parseFloat(String(row.price)) || 0,
+            });
+
+            // Update item-level fields from the first row of a group.
+            if(item.variations.length === 1) {
+                item.item_name = row.item_name.replace(/\s*\([^)]*\)\s*/, '').trim(); // Remove variation from name
+                item.item_name_th = row.item_name_th || '';
+                item.item_description = row.item_description || '';
+                item.item_description_th = row.item_description_th || '';
+                item.section = row.section;
+                item.image_url = row.image_url || '';
+                item.choice_groups = row.choice_groups || '';
+            }
+        }
+    }
+    const normalizedData = Array.from(itemsMap.values()).filter(item => item.variations.length > 0);
+    
+    if (normalizedData.length === 0) {
+        return { error: "No valid items with prices could be extracted from the CSV file. Please check the format." };
+    }
+
+    return { data: normalizedData };
+}
+
 export function ImportDialog({ restaurantId, allSections, menuImportUrl }: ImportDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -96,7 +163,16 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
             header: true,
             skipEmptyLines: true,
             complete: (results) => {
-                processParsedData(results.data);
+                const processingResult = processMenuImportData(results.data as any[]);
+                if ('error' in processingResult) {
+                    setError(processingResult.error);
+                } else {
+                    setParsedData(processingResult.data);
+                    setCounts({
+                        items: processingResult.data.length,
+                        variations: processingResult.data.reduce((acc, item) => acc + item.variations.length, 0),
+                    });
+                }
                 setIsFetching(false);
             },
             error: (err) => {
@@ -126,7 +202,16 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         header: true,
         skipEmptyLines: true,
         complete: (results) => {
-            processParsedData(results.data);
+            const processingResult = processMenuImportData(results.data as any[]);
+            if ('error' in processingResult) {
+                setError(processingResult.error);
+            } else {
+                setParsedData(processingResult.data);
+                setCounts({
+                    items: processingResult.data.length,
+                    variations: processingResult.data.reduce((acc, item) => acc + item.variations.length, 0),
+                });
+            }
         },
         error: (err) => {
             setError(`Error parsing CSV from URL: ${err.message}`);
@@ -149,102 +234,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         }
     });
   };
-
-  const processParsedData = (data: any[]) => {
-    if (!data || data.length === 0 || typeof data[0] !== 'object' || data[0] === null) {
-      setError('CSV file is empty or invalid.');
-      return;
-    }
-    const headers = Object.keys(data[0]);
-
-    // Format 1: Single row per item, variations in a JSON string
-    if (headers.includes('variations')) {
-      const required = ['item_name', 'section', 'variations'];
-      if (!required.every(h => headers.includes(h))) {
-        setError(`CSV is missing required headers for this format. Required: ${required.join(', ')}`);
-        return;
-      }
-      try {
-        const normalizedData = data.map(row => {
-          if (!row.item_name || !row.section || !row.variations) return null;
-          let variations;
-          try {
-            variations = JSON.parse(row.variations);
-          } catch(e) {
-            throw new Error(`Invalid JSON in 'variations' column for item "${row.item_name}"`);
-          }
-
-          if (!Array.isArray(variations) || variations.length === 0) return null;
-          
-          return {
-            item_name: row.item_name,
-            item_name_th: row.item_name_th || '',
-            item_description: row.item_description || '',
-            item_description_th: row.item_description_th || '',
-            section: row.section,
-            image_url: row.image_url || '',
-            variations: variations.map((v: any) => ({ name: v.name, price: parseFloat(v.price) || 0 })),
-            choice_groups: row.choice_groups || '',
-          };
-        }).filter(Boolean) as MenuItemImportData[];
-
-        if(normalizedData.length === 0) {
-            setError("No valid items found in the CSV file.");
-            return;
-        }
-        setParsedData(normalizedData);
-        setCounts({
-            items: normalizedData.length,
-            variations: normalizedData.reduce((acc, item) => acc + item.variations.length, 0),
-        });
-      } catch (e: any) {
-        setError(e.message || 'Failed to parse the "variations" JSON column. Please ensure it is correctly formatted.');
-      }
-    } 
-    // Format 2: One row per variation
-    else {
-      const required = ['item_name', 'section', 'price'];
-      if (!required.every(h => headers.includes(h))) {
-        setError(`CSV is missing required headers: ${required.join(', ')}. Please check your file.`);
-        return;
-      }
-      const itemsMap = new Map<string, MenuItemImportData>();
-      for (const row of data) {
-        if (!row.item_name || !row.section) continue;
-
-        if (!itemsMap.has(row.item_name)) {
-          itemsMap.set(row.item_name, {
-            item_name: row.item_name,
-            item_name_th: row.item_name_th || '',
-            item_description: row.item_description || '',
-            item_description_th: row.item_description_th || '',
-            section: row.section,
-            image_url: row.image_url || '',
-            variations: [],
-            choice_groups: row.choice_groups || '',
-          });
-        }
-
-        const item = itemsMap.get(row.item_name)!;
-        if (row.price !== undefined && row.price !== null && String(row.price).trim() !== '') {
-          item.variations.push({
-            name: row.variation_name || 'Regular',
-            price: parseFloat(String(row.price)) || 0,
-          });
-        }
-      }
-      const normalizedData = Array.from(itemsMap.values()).filter(item => item.variations.length > 0);
-       if(normalizedData.length === 0) {
-            setError("No valid items with prices found in the CSV file.");
-            return;
-        }
-      setParsedData(normalizedData);
-      setCounts({
-        items: normalizedData.length,
-        variations: normalizedData.reduce((acc, item) => acc + item.variations.length, 0),
-      });
-    }
-  };
+  
 
   const handleImport = () => {
     if (parsedData.length === 0) {
@@ -280,30 +270,30 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
 
   const handleDownloadTemplate = () => {
     const headers = [
-        'item_name', 'item_name_th', 'item_description', 'item_description_th',
-        'section', 'image_url', 'variation_name', 'price', 'choice_groups'
+        'Dish No', 'item_name', 'item_name_th', 'item_description', 'item_description_th',
+        'section', 'image_url', 'price', 'choice_groups'
     ];
     const data = [
         {
-            item_name: 'Margherita Pizza', item_name_th: 'พิซซ่ามาร์เกอริต้า',
+            'Dish No': 1, item_name: 'Margherita Pizza (Regular)', item_name_th: 'พิซซ่ามาร์เกอริต้า (ปกติ)',
             item_description: 'Classic pizza with tomato, mozzarella, and basil.',
             item_description_th: 'พิซซ่าคลาสสิกกับมะเขือเทศ มอสซาเรลล่า และโหระพา',
             section: 'Pizzas', image_url: 'https://placehold.co/600x400.png',
-            variation_name: 'Regular', price: 250, choice_groups: 'Extra Toppings|Dips'
+            price: 250, choice_groups: 'Extra Toppings|Dips'
         },
         {
-            item_name: 'Margherita Pizza', item_name_th: 'พิซซ่ามาร์เกอริต้า',
+            'Dish No': 1, item_name: 'Margherita Pizza (Large)', item_name_th: 'พิซซ่ามาร์เกอริต้า (ใหญ่)',
             item_description: 'Classic pizza with tomato, mozzarella, and basil.',
             item_description_th: 'พิซซ่าคลาสสิกกับมะเขือเทศ มอสซาเรลล่า และโหระพา',
             section: 'Pizzas', image_url: 'https://placehold.co/600x400.png',
-            variation_name: 'Large', price: 350, choice_groups: 'Extra Toppings|Dips'
+            price: 350, choice_groups: 'Extra Toppings|Dips'
         },
         {
-            item_name: 'Coke', item_name_th: 'โค้ก',
+            'Dish No': 2, item_name: 'Coke', item_name_th: 'โค้ก',
             item_description: 'Refreshing Coca-Cola.',
             item_description_th: 'โคคา-โคล่า สดชื่น',
             section: 'Drinks', image_url: '',
-            variation_name: '', price: 30, choice_groups: ''
+            price: 30, choice_groups: ''
         },
     ];
 
@@ -357,7 +347,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
                               <p className="text-muted-foreground font-mono text-xs">item_name, section, price</p>
                               <br />
                               <p className="font-semibold">Optional Fields:</p>
-                              <p className="text-muted-foreground font-mono text-xs">variation_name, item_name_th, item_description, item_description_th, image_url, choice_groups</p>
+                              <p className="text-muted-foreground font-mono text-xs">Dish No, item_name_th, item_description, item_description_th, image_url, choice_groups</p>
                           </TooltipContent>
                       </Tooltip>
                   </TooltipProvider>
