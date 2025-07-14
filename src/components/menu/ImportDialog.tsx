@@ -151,13 +151,14 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
   };
 
   const processParsedData = (data: any[]) => {
-    if (data.length === 0) {
-        setError('CSV file is empty or invalid.');
-        return;
+    if (!data || data.length === 0 || typeof data[0] !== 'object' || data[0] === null) {
+      setError('CSV file is empty or invalid.');
+      return;
     }
     const headers = Object.keys(data[0]);
 
-    if (headers.includes('variations')) { // Single row per item format
+    // Format 1: Single row per item, variations in a JSON string
+    if (headers.includes('variations')) {
       const required = ['item_name', 'section', 'variations'];
       if (!required.every(h => headers.includes(h))) {
         setError(`CSV is missing required headers for this format. Required: ${required.join(', ')}`);
@@ -199,10 +200,12 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
       } catch (e: any) {
         setError(e.message || 'Failed to parse the "variations" JSON column. Please ensure it is correctly formatted.');
       }
-    } else { // Variation per row format
+    } 
+    // Format 2: One row per variation
+    else {
       const required = ['item_name', 'section', 'price'];
       if (!required.every(h => headers.includes(h))) {
-        setError(`CSV is missing required headers: ${required.join(', ')}. Optional headers include: variation_name, item_name_th, etc.`);
+        setError(`CSV is missing required headers: ${required.join(', ')}. Please check your file.`);
         return;
       }
       const itemsMap = new Map<string, MenuItemImportData>();
