@@ -1581,13 +1581,13 @@ async function parseCsvFromUrl(url: string): Promise<{ error?: string, data?: an
 
 function processMenuImportData(rawData: any[]): { error?: string, data?: MenuItemImportData[] } {
     if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
-        return { error: 'The provided CSV file appears to be empty or is not a valid CSV file.' };
+        return { error: 'The CSV file appears to be empty or invalid.' };
     }
 
-    const requiredHeaders = ['item_name', 'section', 'price', 'Dish No'];
+    const requiredHeaders = ['Dish No', 'item_name', 'section', 'price'];
     const headers = Object.keys(rawData[0]);
     if (!requiredHeaders.every(h => headers.includes(h))) {
-        return { error: `The CSV file is missing one or more required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
+        return { error: `CSV is missing required headers: ${requiredHeaders.join(', ')}.` };
     }
     
     const itemsByDishNo = new Map<string, any[]>();
@@ -1623,7 +1623,7 @@ function processMenuImportData(rawData: any[]): { error?: string, data?: MenuIte
         }).filter(v => v.name && !isNaN(v.price));
 
         if (variations.length === 0) {
-            console.warn(`Skipping Dish No ${dishNo} as no valid variations with prices were found.`);
+            console.warn(`Skipping Dish No ${dishNo} due to no valid variations.`);
             continue;
         };
 
@@ -1640,7 +1640,7 @@ function processMenuImportData(rawData: any[]): { error?: string, data?: MenuIte
     }
     
     if (finalItems.length === 0) {
-        return { error: "No valid menu items could be extracted from the CSV file. Please check that 'Dish No' and 'price' columns are present and correctly formatted for all items." };
+        return { error: "No valid menu items could be extracted. Check 'Dish No' and 'price' columns." };
     }
 
     return { data: finalItems };
@@ -1654,53 +1654,62 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
 
         if (!restaurant) {
-            return { error: 'Restaurant not found.' };
+            return { errors: ['Restaurant not found.'] };
         }
         
         const { menuImportUrl, choiceGroupImportUrl } = restaurant;
-        let menuResult: Awaited<ReturnType<typeof importMenuItemsAction>> | null = null;
-        let choiceResult: Awaited<ReturnType<typeof importChoiceGroupsAction>> | null = null;
         
         if (!menuImportUrl && !choiceGroupImportUrl) {
-            return { error: 'No import URLs are configured in Settings.' };
+            return { errors: ['No import URLs are configured in Settings.'] };
         }
         
+        const errors: string[] = [];
+        let menuStatus = "Not attempted.";
+        let choiceStatus = "Not attempted.";
+
         if (menuImportUrl) {
             const menuCsv = await parseCsvFromUrl(menuImportUrl);
             if (menuCsv.error || !menuCsv.data) {
-                return { error: `Menu Import Failed: ${menuCsv.error || 'No data found'}` };
-            }
-            const processingResult = processMenuImportData(menuCsv.data);
-            if (processingResult.error || !processingResult.data) {
-                return { error: `Menu Import Failed: ${processingResult.error || 'Processing resulted in no data.'}` };
-            }
-            menuResult = await importMenuItemsAction(restaurantId, processingResult.data, { wipeData: true });
-            if (menuResult?.error) {
-                return { error: `Menu Import Failed: ${menuResult.error}` };
+                errors.push(`Menu Import Failed: ${menuCsv.error || 'No data found'}`);
+            } else {
+                const processingResult = processMenuImportData(menuCsv.data);
+                if (processingResult.error || !processingResult.data) {
+                    errors.push(`Menu Import Failed: ${processingResult.error || 'Processing resulted in no data.'}`);
+                } else {
+                    const menuResult = await importMenuItemsAction(restaurantId, processingResult.data, { wipeData: true });
+                    if (menuResult?.error) {
+                        errors.push(`Menu Import Failed: ${menuResult.error}`);
+                    } else {
+                        menuStatus = `Success (${menuResult.created} items imported).`;
+                    }
+                }
             }
         }
         
         if (choiceGroupImportUrl) {
             const choiceCsv = await parseCsvFromUrl(choiceGroupImportUrl);
              if (choiceCsv.error || !choiceCsv.data) {
-                return { error: `Choice Group Import Failed: ${choiceCsv.error || 'No data found'}` };
-            }
-            choiceResult = await importChoiceGroupsAction(restaurantId, choiceCsv.data, { wipeData: true });
-            if (choiceResult?.error) {
-                return { error: `Choice Group Import Failed: ${choiceResult.error}` };
+                errors.push(`Choice Group Import Failed: ${choiceCsv.error || 'No data found'}`);
+            } else {
+                const choiceResult = await importChoiceGroupsAction(restaurantId, choiceCsv.data, { wipeData: true });
+                if (choiceResult?.error) {
+                    errors.push(`Choice Group Import Failed: ${choiceResult.error}`);
+                } else {
+                    choiceStatus = `Success (${choiceResult.count} groups imported).`;
+                }
             }
         }
 
         revalidatePath('/');
-        return { 
-            success: true, 
-            menuCount: menuResult?.created || 0,
-            choiceCount: choiceResult?.count || 0
-        };
+        
+        if (errors.length > 0) {
+            return { success: false, menuStatus, choiceStatus, errors };
+        }
+        return { success: true, menuStatus, choiceStatus };
 
     } catch (e: any) {
         console.error('Refresh from sheets failed:', e);
-        return { error: e.message || 'An unexpected error occurred during refresh.' };
+        return { errors: [e.message || 'An unexpected error occurred during refresh.'] };
     }
 }
 

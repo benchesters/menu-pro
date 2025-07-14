@@ -136,16 +136,7 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
         }
     }
 
-    const handleRefreshClick = async () => {
-        const freshDetails = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
-        if (!freshDetails?.menuImportUrl && !freshDetails?.choiceGroupImportUrl) {
-            toast({
-                variant: 'destructive',
-                title: 'Missing Import URL(s)',
-                description: 'Please set at least one import URL in the Settings page to enable refresh.',
-            });
-            return;
-        }
+    const handleRefreshClick = () => {
         setIsConfirmOpen(true);
     };
 
@@ -153,6 +144,16 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
         startRefreshTransition(async () => {
             setIsConfirmOpen(false);
             const freshDetails = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
+            
+            if (!freshDetails?.menuImportUrl && !freshDetails?.choiceGroupImportUrl) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Missing Import URL(s)',
+                    description: 'Please set at least one import URL in the Settings page to enable refresh.',
+                });
+                return;
+            }
+            
             const hasMenuUrl = !!freshDetails?.menuImportUrl;
             const hasChoiceUrl = !!freshDetails?.choiceGroupImportUrl;
             
@@ -167,19 +168,17 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
             });
 
             const result = await refreshAllFromSheetsAction(Number(currentRestaurantId));
-            if (result.error) {
-                toast({
+            
+            if (result.errors && result.errors.length > 0) {
+                 toast({
                     variant: 'destructive',
                     title: t('REFRESH_ERROR'),
-                    description: result.error,
+                    description: result.errors.join(' '),
                 });
-            } else {
+            } else if (result.success) {
                  toast({
                     title: t('REFRESH_SUCCESS'),
-                    description: t('REFRESH_SUCCESS_DESC', {
-                        menu: result.menuCount || 0,
-                        choices: result.choiceCount || 0
-                    }),
+                    description: `Menu: ${result.menuStatus}. Choices: ${result.choiceStatus}.`
                 });
             }
         });
