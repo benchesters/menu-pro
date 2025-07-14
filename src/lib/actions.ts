@@ -1581,61 +1581,51 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
     if (!requiredHeaders.every(h => headers.includes(h))) {
         return { error: `CSV is missing required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
     }
-    
-    // This logic handles CSVs where each variation is its own row, grouped by a common ID.
-    const itemsMap = new Map<string, MenuItemImportData>();
+
+    const itemsByDishNo = new Map<string, any[]>();
     for (const row of rawData) {
-        // Use a consistent, unique key for each item. 'Dish No' is a good candidate if available, otherwise use the english name.
-        const itemKey = row['Dish No'] || row.item_name;
+        const dishNo = row['Dish No'];
+        if (!dishNo) continue; 
 
-        if (!itemKey || !row.section) {
-            console.warn('Skipping row due to missing item key or section:', row);
-            continue;
+        if (!itemsByDishNo.has(dishNo)) {
+            itemsByDishNo.set(dishNo, []);
         }
+        itemsByDishNo.get(dishNo)!.push(row);
+    }
+    
+    const finalItems: MenuItemImportData[] = [];
+    for (const [dishNo, rows] of itemsByDishNo.entries()) {
+        const firstRow = rows[0];
+        const baseItemName = firstRow.item_name.replace(/\s*\([^)]+\)\s*$/, '').trim();
 
-        if (!itemsMap.has(itemKey)) {
-            itemsMap.set(itemKey, {
-                item_name: row.item_name,
-                item_name_th: row.item_name_th || '',
-                item_description: row.item_description || '',
-                item_description_th: row.item_description_th || '',
-                section: row.section,
-                image_url: row.image_url || '',
-                variations: [],
-                choice_groups: row.choice_groups || '',
-            });
-        }
-
-        const item = itemsMap.get(itemKey)!;
-        if (row.price !== undefined && row.price !== null && String(row.price).trim() !== '') {
-            // A row represents a variation. If item_name has variation info in parentheses, use it. Otherwise, use 'Regular'.
+        const variations = rows.map(row => {
             const variationMatch = row.item_name.match(/\(([^)]+)\)/);
             const variationName = variationMatch ? variationMatch[1] : 'Regular';
-            
-            item.variations.push({
+            return {
                 name: variationName,
-                price: parseFloat(String(row.price)) || 0,
-            });
+                price: parseFloat(row.price) || 0
+            };
+        }).filter(v => !isNaN(v.price));
 
-            // Update item-level fields from the first row of a group.
-            if(item.variations.length === 1) {
-                item.item_name = row.item_name.replace(/\s*\([^)]*\)\s*/, '').trim(); // Remove variation from name
-                item.item_name_th = row.item_name_th || '';
-                item.item_description = row.item_description || '';
-                item.item_description_th = row.item_description_th || '';
-                item.section = row.section;
-                item.image_url = row.image_url || '';
-                item.choice_groups = row.choice_groups || '';
-            }
-        }
+        if (variations.length === 0) continue;
+
+        finalItems.push({
+            item_name: baseItemName,
+            item_name_th: firstRow.item_name_th.replace(/\s*\([^)]+\)\s*$/, '').trim() || '',
+            item_description: firstRow.item_description || '',
+            item_description_th: firstRow.item_description_th || '',
+            section: firstRow.section,
+            image_url: firstRow.image_url || '',
+            variations: variations,
+            choice_groups: firstRow.choice_groups || '',
+        });
     }
-    const normalizedData = Array.from(itemsMap.values()).filter(item => item.variations.length > 0);
     
-    if (normalizedData.length === 0) {
-        return { error: "No valid items with prices could be extracted from the CSV file. Please check the format." };
+    if (finalItems.length === 0) {
+        return { error: "No valid items could be extracted from the CSV file. Please check that 'Dish No' and 'price' columns are present and correctly formatted." };
     }
 
-    return { data: normalizedData };
+    return { data: finalItems };
 }
 
 export async function refreshAllFromSheetsAction(restaurantId: number) {
