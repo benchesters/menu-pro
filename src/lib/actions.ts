@@ -1576,7 +1576,7 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
         return { error: 'CSV file appears to be empty or is not valid.' };
     }
 
-    const requiredHeaders = ['item_name', 'section', 'price'];
+    const requiredHeaders = ['Dish No', 'item_name', 'section', 'price'];
     const headers = Object.keys(rawData[0]);
     if (!requiredHeaders.every(h => headers.includes(h))) {
         return { error: `CSV is missing required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
@@ -1585,7 +1585,7 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
     const itemsByDishNo = new Map<string, any[]>();
     for (const row of rawData) {
         const dishNo = row['Dish No'];
-        if (!dishNo) continue; 
+        if (!dishNo || String(dishNo).trim() === '') continue;
 
         if (!itemsByDishNo.has(dishNo)) {
             itemsByDishNo.set(dishNo, []);
@@ -1594,16 +1594,19 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
     }
     
     const finalItems: MenuItemImportData[] = [];
-    for (const [dishNo, rows] of itemsByDishNo.entries()) {
+    for (const rows of itemsByDishNo.values()) {
         const firstRow = rows[0];
-        const baseItemName = firstRow.item_name.replace(/\s*\([^)]+\)\s*$/, '').trim();
+        const baseItemName = (firstRow.item_name || '').replace(/\s*\([^)]+\)\s*$/, '').trim();
+        const baseItemNameTh = (firstRow.item_name_th || '').replace(/\s*\([^)]+\)\s*$/, '').trim();
+
+        if (!baseItemName) continue;
 
         const variations = rows.map(row => {
-            const variationMatch = row.item_name.match(/\(([^)]+)\)/);
+            const variationMatch = (row.item_name || '').match(/\(([^)]+)\)/);
             const variationName = variationMatch ? variationMatch[1] : 'Regular';
             return {
                 name: variationName,
-                price: parseFloat(row.price) || 0
+                price: parseFloat(row.price)
             };
         }).filter(v => !isNaN(v.price));
 
@@ -1611,7 +1614,7 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
 
         finalItems.push({
             item_name: baseItemName,
-            item_name_th: firstRow.item_name_th.replace(/\s*\([^)]+\)\s*$/, '').trim() || '',
+            item_name_th: baseItemNameTh,
             item_description: firstRow.item_description || '',
             item_description_th: firstRow.item_description_th || '',
             section: firstRow.section,
@@ -2422,9 +2425,8 @@ export async function bulkTranslateChoiceGroupsAction(
         if (!translations || translations.length !== textsToTranslate.length) {
             return { error: 'AI translation failed to return the expected number of translations.' };
         }
-
-        const groupUpdates = new Map<number, ToppingGroup>();
         
+        const groupUpdates = new Map<number, ToppingGroup>();
         for (const group of selectedGroups) {
             groupUpdates.set(group.id, JSON.parse(JSON.stringify(group)));
         }
