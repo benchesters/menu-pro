@@ -1579,6 +1579,74 @@ async function parseCsvFromUrl(url: string): Promise<{ error?: string, data?: an
     }
 }
 
+function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
+    if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
+        return { error: 'The provided CSV file appears to be empty or is not a valid CSV file.' };
+    }
+
+    const requiredHeaders = ['item_name', 'section', 'price'];
+    const headers = Object.keys(rawData[0]);
+    if (!requiredHeaders.every(h => headers.includes(h))) {
+        return { error: `The CSV file is missing one or more required headers. It must contain at least: ${requiredHeaders.join(', ')}.` };
+    }
+    
+    const itemsByDishNo = new Map<string, any[]>();
+    for (const row of rawData) {
+        const dishNo = row['Dish No'];
+        if (!dishNo || String(dishNo).trim() === '') continue;
+
+        if (!itemsByDishNo.has(dishNo)) {
+            itemsByDishNo.set(dishNo, []);
+        }
+        itemsByDishNo.get(dishNo)!.push(row);
+    }
+    
+    const finalItems: MenuItemImportData[] = [];
+    for (const [dishNo, rows] of itemsByDishNo.entries()) {
+        const firstRow = rows[0];
+        
+        const baseItemName = (firstRow.item_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        const baseItemNameTh = (firstRow.item_name_th || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+
+        if (!baseItemName) {
+            console.warn(`Skipping Dish No ${dishNo} due to missing base item name.`);
+            continue;
+        }
+
+        const variations = rows.map(row => {
+            const variationMatch = (row.item_name || '').match(/\(([^)]+)\)/);
+            const variationName = variationMatch ? variationMatch[1].trim() : 'Regular';
+            return {
+                name: variationName,
+                price: parseFloat(row.price)
+            };
+        }).filter(v => v.name && !isNaN(v.price));
+
+        if (variations.length === 0) {
+            console.warn(`Skipping Dish No ${dishNo} as no valid variations with prices were found.`);
+            continue;
+        };
+
+        finalItems.push({
+            item_name: baseItemName,
+            item_name_th: baseItemNameTh,
+            item_description: firstRow.item_description || '',
+            item_description_th: firstRow.item_description_th || '',
+            section: firstRow.section,
+            image_url: firstRow.image_url || '',
+            variations: variations,
+            choice_groups: firstRow.choice_groups || '',
+        });
+    }
+    
+    if (finalItems.length === 0) {
+        return { error: "No valid menu items could be extracted from the CSV file. Please check that 'Dish No' and 'price' columns are present and correctly formatted for all items." };
+    }
+
+    return { data: finalItems };
+}
+
+
 export async function refreshAllFromSheetsAction(restaurantId: number) {
     try {
         const mongo = await clientPromise;
@@ -2539,5 +2607,93 @@ export async function bulkRestoreChoiceGroupOptionPricesAction(
     } catch (e) {
         console.error(e);
         return { error: 'Failed to restore option prices.' };
+    }
+}
+
+export async function translateAllSectionsAction(restaurantId: number, options?: { sections: string[] }) {
+    noStore();
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.menu_sections': 1 } });
+        if (!restaurant || !restaurant.menu?.menu_sections) {
+            return { error: 'Menu sections not found.' };
+        }
+
+        const originalSections = JSON.parse(JSON.stringify(restaurant.menu.menu_sections));
+        let sectionsToProcess = restaurant.menu.menu_sections;
+        
+        if(options?.sections) {
+            sectionsToProcess = sectionsToProcess.filter((s: any) => options.sections.includes(s.name));
+        }
+
+        const textsToTranslate: { original: string; name: string }[] = [];
+        const conflicts: { name: string; current_th: string }[] = [];
+
+        for (const section of sectionsToProcess) {
+            if (section.name && (!section.name_th || options?.sections)) {
+                if (section.name_th && options?.sections) {
+                     conflicts.push({ name: section.name, current_th: section.name_th });
+                } else if (section.name) {
+                     textsToTranslate.push({ original: section.name, name: section.name });
+                }
+            }
+        }
+        
+        if (conflicts.length > 0 && !options?.sections) {
+            return { success: true, conflicts };
+        }
+        
+        if (textsToTranslate.length === 0) {
+            return { success: true, translatedCount: 0, overwrittenCount: options?.sections?.length };
+        }
+
+        const { translations } = await translateText({ texts: textsToTranslate.map(t => t.original), targetLanguage: 'Thai' });
+        
+        if (!translations || translations.length !== textsToTranslate.length) {
+            return { error: 'AI translation failed to return expected number of translations.' };
+        }
+
+        const bulkOps = translations.map((translatedText, index) => {
+            const sectionName = textsToTranslate[index].name;
+            return {
+                updateOne: {
+                    filter: { id: restaurantId, 'menu.menu_sections.name': sectionName },
+                    update: { $set: { 'menu.menu_sections.$.name_th': translatedText } }
+                }
+            };
+        });
+
+        if (bulkOps.length > 0) {
+            await db.collection('restaurants').bulkWrite(bulkOps, { ordered: false });
+        }
+
+        revalidatePath('/');
+        return { success: true, translatedCount: textsToTranslate.length, overwrittenCount: options?.sections?.length, originalSections };
+    } catch (e: any) {
+        console.error(e);
+        return { error: e.message || 'An unexpected error occurred during section translation.' };
+    }
+}
+
+export async function restoreAllSectionTranslationsAction(restaurantId: number, originalSections: MenuSection[]) {
+     if (!originalSections || originalSections.length === 0) {
+        return { error: 'No sections to restore.' };
+    }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $set: { 'menu.menu_sections': originalSections } }
+        );
+        
+        revalidatePath('/');
+        return { success: true };
+
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore section translations.' };
     }
 }
