@@ -1,10 +1,11 @@
 
-import { MenuDashboard } from '@/components/menu/MenuDashboard';
-import { ChoiceGroupsDashboard } from '@/components/choice-groups/ChoiceGroupsDashboard';
-import { TrashDashboard } from '@/components/trash/TrashDashboard';
-import { getRestaurantData, getDeletedData } from '@/lib/data';
-import { MasterDashboard } from '@/components/layout/MasterDashboard';
+'use server';
 
+import { ManagementDashboard } from '@/components/layout/ManagementDashboard';
+import { getRestaurantData } from '@/lib/data';
+
+// This page now acts as a server-side wrapper to fetch the initial restaurant data.
+// The ManagementDashboard component will then handle lazy-loading the specific data for each view.
 export default async function ManagementPage({ 
   searchParams 
 }: { 
@@ -12,11 +13,10 @@ export default async function ManagementPage({
 }) {
   const params = await searchParams;
   const restaurantId = params.restaurant_id ? parseInt(params.restaurant_id as string) : 99999;
-  const view = (params.view as string) || 'menu';
-
-  // Fetch all data needed for any view upfront.
-  const restaurantData = await getRestaurantData(restaurantId, { includeMenu: true, includeChoiceGroups: true });
-  const deletedData = await getDeletedData(restaurantId);
+  
+  // We only fetch the minimal restaurant data needed for all views initially.
+  // The specific menu, choice groups, or trash data will be fetched inside the dashboard components.
+  const restaurantData = await getRestaurantData(restaurantId, { includeMenu: true });
 
   if (!restaurantData) {
     return (
@@ -31,16 +31,10 @@ export default async function ManagementPage({
 
   // Sanitize data for the client
   const plainRestaurantData = JSON.parse(JSON.stringify(restaurantData));
-  const plainDeletedData = deletedData ? JSON.parse(JSON.stringify(deletedData)) : { deletedDishes: [], deletedChoiceGroups: [] };
-
 
   return (
     <div className="p-4 wide:p-6 bg-white wide:bg-transparent">
-      <MasterDashboard
-        initialView={view}
-        restaurantData={plainRestaurantData}
-        deletedData={plainDeletedData}
-      />
+      <ManagementDashboard initialData={plainRestaurantData} />
     </div>
   );
 }

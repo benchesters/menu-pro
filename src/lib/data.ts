@@ -134,8 +134,11 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         projection["menu.foods"] = 1;
         projection["menu.menu_sections"] = 1;
     }
-    if (options.includeChoiceGroups || options.includeDeleted) {
+    if (options.includeChoiceGroups) { // Removed includeDeleted from here
         projection["menu.toppings"] = 1;
+    } else if (options.includeDeleted) { // Special case for trash
+        projection["menu.toppings"] = 1;
+        projection["menu.foods"] = 1;
     }
 
     const restaurantDoc = await restaurantsCollection.findOne({ id: restaurantId }, {
@@ -148,7 +151,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     }
     
     let transformedMenuCategories: MenuCategory[] = [];
-    if (options.includeMenu || options.includeDeleted) {
+    if (options.includeMenu || (options.includeDeleted && restaurantDoc.menu?.foods)) {
         const allFoods: Product[] = restaurantDoc.menu?.foods || [];
         
         const foodsToProcess = options.includeDeleted 
@@ -225,8 +228,8 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         }));
     }
 
-    let transformedToppings: ToppingGroup[] = [];
-    if (options.includeChoiceGroups || options.includeDeleted) {
+    let transformedToppings: ToppingGroup[] | undefined = undefined;
+    if (options.includeChoiceGroups || (options.includeDeleted && restaurantDoc.menu?.toppings)) {
         const rawToppings = restaurantDoc.menu?.toppings || {};
         const allToppings = Object.values(rawToppings);
         
@@ -336,7 +339,7 @@ export async function getRestaurantChoiceGroups(restaurantId: number): Promise<R
 }
 
 export async function getDeletedData(restaurantId: number): Promise<{deletedDishes: MenuItem[], deletedChoiceGroups: ToppingGroup[]} | null> {
-    const data = await getRestaurantDataInternal(restaurantId, { includeDeleted: true, includeChoiceGroups: true, includeMenu: true });
+    const data = await getRestaurantDataInternal(restaurantId, { includeDeleted: true });
     if (!data) return null;
     
     const deletedDishes = data.menu.menu_categories.flatMap(cat => cat.products);

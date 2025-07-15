@@ -7,9 +7,12 @@ import type { Restaurant, MenuItem, ToppingGroup } from '@/lib/types';
 import { MenuDashboard } from '@/components/menu/MenuDashboard';
 import { ChoiceGroupsDashboard } from '@/components/choice-groups/ChoiceGroupsDashboard';
 import { TrashDashboard } from '@/components/trash/TrashDashboard';
-import { getDeletedDataAction, getChoiceGroupsAction } from '@/lib/actions';
+import { getDeletedDataAction, getRestaurantChoiceGroups } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SettingsDashboard } from '../settings/SettingsDashboard';
+import { TranslationsDashboard } from '../translations/TranslationsDashboard';
+import { translations } from '@/lib/i18n';
 
 interface ManagementDashboardProps {
   initialData: Restaurant;
@@ -21,71 +24,67 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
   const { toast } = useToast();
 
   const [restaurantData, setRestaurantData] = useState<Restaurant>(initialData);
-  const [isLoadingChoices, setIsLoadingChoices] = useState(false);
-  const [isLoadingTrash, setIsLoadingTrash] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    // Lazy load choice groups
-    if (view === 'choices' && !restaurantData.menu.toppings && !isLoadingChoices) {
-      setIsLoadingChoices(true);
-      getChoiceGroupsAction(restaurantData.id)
-        .then(data => {
-          if (data) {
-            setRestaurantData(prev => ({
-              ...prev,
-              menu: {
-                ...prev.menu,
-                toppings: data,
-              }
-            }));
-          } else {
-             toast({ variant: 'destructive', title: 'Error loading choice groups' });
-          }
-        })
-        .catch(() => toast({ variant: 'destructive', title: 'Error loading choice groups' }))
-        .finally(() => setIsLoadingChoices(false));
-    }
-    
-    // Lazy load trash
-    if (view === 'trash' && !(restaurantData.menu as any).deletedDishes && !isLoadingTrash) {
-      setIsLoadingTrash(true);
-      getDeletedDataAction(restaurantData.id)
-        .then(data => {
-          if (data) {
+    // This effect handles lazy-loading data when the view changes.
+    const loadViewData = async () => {
+      setIsLoading(true);
+      try {
+        if (view === 'choices' && !restaurantData.menu.toppings) {
+          const data = await getRestaurantChoiceGroups(restaurantData.id);
+          if (data) setRestaurantData(data);
+          else throw new Error();
+        } else if (view === 'trash' && !(restaurantData.menu as any).deletedDishes) {
+          const data = await getDeletedDataAction(restaurantData.id);
+           if (data) {
              setRestaurantData(prev => ({
               ...prev,
               menu: {
                 ...prev.menu,
-                // Add fetched data to state
                 deletedDishes: data.deletedDishes,
                 deletedChoiceGroups: data.deletedChoiceGroups,
               } as any
             }));
           } else {
-            toast({ variant: 'destructive', title: 'Error loading trash' });
+            throw new Error();
           }
-        })
-        .catch(() => toast({ variant: 'destructive', title: 'Error loading trash' }))
-        .finally(() => setIsLoadingTrash(false));
-    }
-  }, [view, restaurantData, isLoadingChoices, isLoadingTrash, toast]);
+        }
+      } catch (error) {
+        toast({ variant: 'destructive', title: `Error loading data for ${view} view.` });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    loadViewData();
+  }, [view, restaurantData.id, restaurantData.menu.toppings, (restaurantData.menu as any).deletedDishes, toast]);
 
   const renderContent = () => {
+    if (isLoading) {
+      return <DashboardSkeleton />;
+    }
+    
     switch (view) {
       case 'menu':
         return <MenuDashboard restaurantData={restaurantData} />;
       case 'choices':
-        if (isLoadingChoices) return <DashboardSkeleton />;
         return <ChoiceGroupsDashboard restaurantData={restaurantData} />;
       case 'trash':
-        if (isLoadingTrash) return <DashboardSkeleton />;
         const menuWithDeleted = restaurantData.menu as any;
         return <TrashDashboard
                   restaurantId={restaurantData.id}
                   deletedDishes={menuWithDeleted.deletedDishes}
                   deletedChoiceGroups={menuWithDeleted.deletedChoiceGroups}
-                  isLoading={isLoadingTrash}
+                  isLoading={false}
                 />;
+       case 'translations':
+        return <TranslationsDashboard 
+                  initialTranslations={JSON.parse(JSON.stringify(translations))}
+                  restaurantData={restaurantData}
+                />;
+      case 'settings':
+        return <SettingsDashboard restaurantData={restaurantData} />;
       default:
         return <MenuDashboard restaurantData={restaurantData} />;
     }
@@ -95,8 +94,20 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
 }
 
 const DashboardSkeleton = () => (
-  <div className="space-y-4">
-    <Skeleton className="h-12 w-1/4" />
-    <Skeleton className="h-64 w-full" />
+  <div className="space-y-6">
+    <div className="space-y-2">
+      <Skeleton className="h-8 w-1/3" />
+      <Skeleton className="h-4 w-1/2" />
+    </div>
+    <div className="border rounded-lg bg-white">
+       <div className="p-4 border-b">
+        <Skeleton className="h-10 w-full" />
+       </div>
+       <div className="p-4 space-y-4">
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-24 w-full" />
+       </div>
+    </div>
   </div>
 );

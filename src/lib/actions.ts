@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import clientPromise from './mongodb';
 import { ObjectId } from 'mongodb';
-import { getRestaurants, searchRestaurants, getRestaurantHeaderData, getRestaurantData } from './data';
+import { getRestaurants, searchRestaurants, getRestaurantHeaderData, getRestaurantData, getRestaurantChoiceGroups, getDeletedData } from './data';
 import fs from 'fs/promises';
 import path from 'path';
 import type { ToppingOption, MenuItem as MenuItemType, ToppingGroup, MenuSection, MenuCategory } from './types';
@@ -878,6 +878,16 @@ export async function bulkRestoreChoiceGroupsAction(restaurantId: number, groupI
 export async function getRestaurantListAction() {
     const restaurants = await getRestaurants();
     return JSON.parse(JSON.stringify(restaurants));
+}
+
+export async function getRestaurantChoiceGroupsAction(id: number) {
+    const data = await getRestaurantChoiceGroups(id);
+    return data ? JSON.parse(JSON.stringify(data.menu.toppings)) : null;
+}
+
+export async function getDeletedDataAction(id: number) {
+    const data = await getDeletedData(id);
+    return data ? JSON.parse(JSON.stringify(data)) : null;
 }
 
 export async function searchRestaurantsAction(query: string) {
