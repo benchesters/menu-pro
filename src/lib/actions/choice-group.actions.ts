@@ -798,8 +798,7 @@ export async function _importChoiceGroups(
         }
     }
   const parsedData = Array.from(groupsMap.values());
-  const groupsForReturn = parsedData.map(g => ({ group_name: g.group_name, id: g.group_id ?? Math.floor(1000 + Math.random() * 9000) }));
-
+  
   const mongo = await clientPromise;
   const db = mongo.db('Deegwa');
   const restaurantsCollection = db.collection('restaurants');
@@ -810,18 +809,20 @@ export async function _importChoiceGroups(
   }
 
   let newToppings: { [key: string]: any } = {};
-  if (!wipeData) {
-      newToppings = { ...(restaurant.menu?.toppings || {}) };
-  }
-  
   let wipedCount = 0;
+  
   if (wipeData) {
-    const activeGroups = Object.keys(restaurant.menu?.toppings || {}).filter(key => !restaurant.menu?.toppings[key].deletedAt);
+    const activeGroups = Object.values(restaurant.menu?.toppings || {}).filter((group: any) => !group.deletedAt);
     wipedCount = activeGroups.length;
+    // When wiping, we start with an empty object for new toppings.
+  } else {
+    newToppings = { ...(restaurant.menu?.toppings || {}) };
   }
 
   const conflicts: { trashed: string[] } = { trashed: [] };
   let hasConflicts = false;
+
+  const groupsForReturn = [];
 
   for (const group of parsedData) {
     const existingGroup = Object.values(newToppings).find((g: any) => g.name === group.group_name);
@@ -832,9 +833,11 @@ export async function _importChoiceGroups(
         continue;
     }
 
-    const groupId = (existingGroup as any)?.id ?? group.group_id ?? Math.floor(1000 + Math.random() * 9000);
-    const groupForReturn = groupsForReturn.find(g => g.group_name === group.group_name);
-    if(groupForReturn && !groupForReturn.id) groupForReturn.id = groupId;
+    const groupId = wipeData 
+      ? (group.group_id ?? Math.floor(1000 + Math.random() * 9000))
+      : ((existingGroup as any)?.id ?? group.group_id ?? Math.floor(1000 + Math.random() * 9000));
+    
+    groupsForReturn.push({ group_name: group.group_name, id: groupId });
     
     const newOptions = group.options.map(opt => ({
       id: opt.option_id ?? Math.floor(Math.random() * 1000000000),
@@ -882,4 +885,3 @@ export async function importChoiceGroupsAction(
     return { error: 'An unexpected error occurred during import.' };
   }
 }
-
