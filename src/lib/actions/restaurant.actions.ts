@@ -50,10 +50,11 @@ export async function searchRestaurantsAction(query: string, limit: number = 200
   if (!query || query.trim().length < 2) {
     return [];
   }
-  const restaurantsCollection = (await clientPromise).db('Deegwa').collection('restaurants');
-  const searchString = query.trim().split(' ').map(word => `"${word}"`).join(' ');
-
+  
   try {
+    const restaurantsCollection = (await clientPromise).db('Deegwa').collection('restaurants');
+    const searchString = query.trim().split(' ').map(word => `"${word}"`).join(' ');
+
     const results = await restaurantsCollection.find(
       { $text: { $search: searchString } },
       { 

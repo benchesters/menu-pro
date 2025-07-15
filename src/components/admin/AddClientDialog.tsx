@@ -144,13 +144,13 @@ export function AddClientDialog() {
         if (!selectedRestaurant) return;
 
         startTransition(async () => {
-            // @ts-ignore
             const result = await onboardClientAction(selectedRestaurant.id, data);
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });
             } else {
                 toast({ title: 'Client Onboarded', description: `Successfully onboarded ${selectedRestaurant.restaurant_name}.` });
                 handleOpenChange(false);
+                router.refresh();
             }
         });
     };
