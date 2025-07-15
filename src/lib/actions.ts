@@ -1661,13 +1661,13 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
-
-        if (!restaurant) {
+        
+        const restaurantDetails = await getRestaurantHeaderData(restaurantId);
+        if (!restaurantDetails) {
             return { errors: ['Restaurant not found.'] };
         }
         
-        const { menuImportUrl, choiceGroupImportUrl } = restaurant;
+        const { menuImportUrl, choiceGroupImportUrl } = restaurantDetails;
         
         if (!menuImportUrl && !choiceGroupImportUrl) {
             return { errors: ['No import URLs are configured in Settings.'] };
@@ -1677,6 +1677,22 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         let menuStatus = "Not attempted.";
         let choiceStatus = "Not attempted.";
 
+        // Import Choice Groups FIRST
+        if (choiceGroupImportUrl) {
+            const choiceCsv = await parseCsvFromUrl(choiceGroupImportUrl);
+            if (choiceCsv.error || !choiceCsv.data) {
+                errors.push(`Choice Group Import Failed: ${choiceCsv.error || 'No data found'}`);
+            } else {
+                const choiceResult = await importChoiceGroupsAction(restaurantId, choiceCsv.data, { wipeData: true });
+                if (choiceResult?.error) {
+                    errors.push(`Choice Group Import Failed: ${choiceResult.error}`);
+                } else {
+                    choiceStatus = `Success (${choiceResult.count} groups imported).`;
+                }
+            }
+        }
+
+        // Then Import Menu
         if (menuImportUrl) {
             const menuCsv = await parseCsvFromUrl(menuImportUrl);
             if (menuCsv.error || !menuCsv.data) {
@@ -1692,20 +1708,6 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
                     } else {
                         menuStatus = `Success (${menuResult.created} items imported).`;
                     }
-                }
-            }
-        }
-        
-        if (choiceGroupImportUrl) {
-            const choiceCsv = await parseCsvFromUrl(choiceGroupImportUrl);
-             if (choiceCsv.error || !choiceCsv.data) {
-                errors.push(`Choice Group Import Failed: ${choiceCsv.error || 'No data found'}`);
-            } else {
-                const choiceResult = await importChoiceGroupsAction(restaurantId, choiceCsv.data, { wipeData: true });
-                if (choiceResult?.error) {
-                    errors.push(`Choice Group Import Failed: ${choiceResult.error}`);
-                } else {
-                    choiceStatus = `Success (${choiceResult.count} groups imported).`;
                 }
             }
         }
