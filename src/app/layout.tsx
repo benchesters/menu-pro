@@ -9,7 +9,8 @@ import { UndoProvider } from '@/components/providers/UndoProvider';
 import { LanguageProvider } from '@/components/providers/LanguageProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
-import { getRestaurantListAction, getRestaurantHeaderDataAction } from '@/lib/actions';
+import { getRestaurantList } from '@/lib/data';
+import { getRestaurantHeaderData } from '@/lib/data';
 import { getIronSession, IronSession } from 'iron-session';
 import { sessionOptions, type SessionData } from '@/lib/session';
 import { cookies, headers } from 'next/headers';
@@ -38,14 +39,14 @@ export default async function RootLayout({
   
   // Conditionally fetch data only for app pages to avoid running server logic on public pages.
   let session: IronSession<SessionData> | null = null;
-  let restaurants: Awaited<ReturnType<typeof getRestaurantListAction>> = [];
+  let restaurants: Awaited<ReturnType<typeof getRestaurantList>> = [];
   if (isAppPage) {
     session = await getIronSession<SessionData>(await cookies(), sessionOptions);
     if (session.isLoggedIn && session.role === 'client' && session.restaurantId) {
-        const restaurant = await getRestaurantHeaderDataAction(session.restaurantId);
+        const restaurant = await getRestaurantHeaderData(session.restaurantId);
         restaurants = restaurant ? [restaurant] : [];
     } else if (session.isLoggedIn) { // Assumes admin or other roles that see all
-        restaurants = await getRestaurantListAction();
+        restaurants = await getRestaurantList();
     }
   }
 

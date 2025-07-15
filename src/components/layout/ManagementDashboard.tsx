@@ -1,11 +1,10 @@
-
 'use client';
 
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import type { Restaurant, MenuItem, ToppingGroup } from '@/lib/types';
 import dynamic from 'next/dynamic';
-import { getDeletedData, getRestaurantChoiceGroupsAction } from '@/lib/actions';
+import { getRestaurantChoiceGroups, getDeletedData } from '@/lib/actions/restaurant.actions';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -49,8 +48,8 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
       setIsLoading(true);
       try {
         if (view === 'choices' && !restaurantData.menu.toppings) {
-          const data = await getRestaurantChoiceGroupsAction(restaurantData.id);
-          if (data) setRestaurantData(prev => ({ ...prev, menu: { ...prev.menu, toppings: data } }));
+          const data = await getRestaurantChoiceGroups(restaurantData.id);
+          if (data) setRestaurantData(prev => ({ ...prev, menu: { ...prev.menu, toppings: data.menu?.toppings || [] } }));
           else throw new Error('Failed to load choice groups.');
         } else if (view === 'trash' && !(restaurantData.menu as any).deletedDishes) {
           const data = await getDeletedData(restaurantData.id);

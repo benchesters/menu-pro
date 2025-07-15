@@ -1,5 +1,5 @@
 
-import { loginAction } from '@/lib/actions';
+import { loginAction } from '@/lib/actions/auth.actions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { useTranslations } from '@/hooks/use-translations';
-import { bulkUpdateClientsAction, bulkRestoreClientDetailsAction } from '@/lib/actions';
+import { bulkUpdateClientsAction, bulkRestoreClientDetailsAction } from '@/lib/actions/restaurant.actions';
 import { Loader2 } from 'lucide-react';
 
 const BulkEditClientsSchema = z.object({

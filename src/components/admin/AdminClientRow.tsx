@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useTransition } from 'react';
@@ -7,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { EditableField } from '@/components/menu/EditableField';
-import { updateClientDetailsAction } from '@/lib/actions';
+import { updateClientDetailsAction } from '@/lib/actions/restaurant.actions';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import _merge from 'lodash/merge';

@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Upload, Loader2, FileCheck2, AlertCircle, Trash2 } from 'lucide-react';
 import { parse } from 'papaparse';
-import { importClientsAction } from '@/lib/actions';
+import { importClientsAction } from '@/lib/actions/restaurant.actions';
 import { useRouter } from 'next/navigation';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';

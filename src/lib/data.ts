@@ -9,22 +9,22 @@ async function getRestaurantsCollection() {
     return db.collection('restaurants');
 }
 
-export async function getRestaurants(): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'clientDetails'>[]> {
+export async function getRestaurantList(): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
   noStore();
   try {
     const restaurantsCollection = await getRestaurantsCollection();
-    // Only fetch the two specified restaurants to prevent a slow query on a large database.
-    const restaurants = await restaurantsCollection.find({ id: { $in: [99999, 398123] } }, {
-      projection: { id: 1, restaurant_name: 1, clientDetails: 1, _id: 0 }
+    const restaurants = await restaurantsCollection.find({ 
+      clientDetails: { $exists: true, $ne: null },
+      "clientDetails.deletedAt": { $exists: false }
+    }, {
+      projection: { id: 1, restaurant_name: 1, _id: 0 }
     }).toArray();
 
-    // Sort in the application to reduce database load.
     restaurants.sort((a, b) => (a.restaurant_name || '').localeCompare(b.restaurant_name || ''));
 
     return restaurants.map((r: any) => ({
       id: r.id,
       restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
-      clientDetails: r.clientDetails,
     }));
   } catch (error) {
     console.error('Failed to fetch restaurants:', error);
@@ -40,7 +40,6 @@ export async function searchRestaurants(query: string, limit: number = 200): Pro
 
   const restaurantsCollection = await getRestaurantsCollection();
   
-  // Force AND search by wrapping each word in quotes
   const searchString = query.trim().split(' ').map(word => `"${word}"`).join(' ');
 
   try {
@@ -105,7 +104,7 @@ interface RestaurantDataOptions {
     includeChoiceGroups?: boolean;
 }
 
-async function getRestaurantDataInternal(restaurantId: number, options: RestaurantDataOptions = {}): Promise<Restaurant | null> {
+export async function getRestaurantData(restaurantId: number, options: RestaurantDataOptions = {}): Promise<Restaurant | null> {
   noStore();
   try {
     const restaurantsCollection = await getRestaurantsCollection();
@@ -134,11 +133,8 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         projection["menu.foods"] = 1;
         projection["menu.menu_sections"] = 1;
     }
-    if (options.includeChoiceGroups) { // Removed includeDeleted from here
+    if (options.includeChoiceGroups || options.includeDeleted) {
         projection["menu.toppings"] = 1;
-    } else if (options.includeDeleted) { // Special case for trash
-        projection["menu.toppings"] = 1;
-        projection["menu.foods"] = 1;
     }
 
     const restaurantDoc = await restaurantsCollection.findOne({ id: restaurantId }, {
@@ -161,7 +157,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
         const sectionsMap = new Map<string, { name: string; name_th: string; visible: boolean; products: MenuItem[] }>();
         const menuSectionsSource = restaurantDoc.menu?.menu_sections || [];
 
-        // 1. Seed the map from menu_sections, which is the source of truth for visibility and explicit names.
         menuSectionsSource.forEach((s: any) => {
             if (s && s.name) {
                 sectionsMap.set(s.name, {
@@ -173,7 +168,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             }
         });
 
-        // 2. Iterate through all food items to populate products and fill in missing section data.
         const processedIds = new Set<string>();
         foodsToProcess.forEach((item: Product) => {
             if (!item || !item.section || item.id == null) {
@@ -181,7 +175,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             }
             const itemIdStr = String(item.id);
             if (processedIds.has(itemIdStr)) {
-                return; // Skip duplicate ID
+                return;
             }
             processedIds.add(itemIdStr);
 
@@ -221,7 +215,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
             sectionsMap.get(sectionName)!.products.push(menuItem);
         });
 
-        // 3. Convert the map back to an array
         transformedMenuCategories = Array.from(sectionsMap.entries()).map(([sectionName, sectionData]) => ({
             id: sectionName,
             ...sectionData
@@ -279,7 +272,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
           : undefined,
       }));
 
-    // Handle cuisine data transformation
     const cuisineData = restaurantDoc.cuisine;
     let cuisineString = '';
     if (Array.isArray(cuisineData)) {
@@ -320,7 +312,7 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
       city: restaurantDoc.city,
       city_th: restaurantDoc.city_th,
       postal_code: restaurantDoc.postal_code,
-      cuisine: cuisineString, // Use transformed string
+      cuisine: cuisineString,
       cuisine_th: cuisineThString,
       clientDetails: restaurantDoc.clientDetails,
     };
@@ -328,24 +320,6 @@ async function getRestaurantDataInternal(restaurantId: number, options: Restaura
     console.error(`Failed to fetch data for restaurant ${restaurantId}:`, error);
     return null;
   }
-}
-
-export async function getRestaurantData(restaurantId: number, options?: RestaurantDataOptions): Promise<Restaurant | null> {
-    return getRestaurantDataInternal(restaurantId, options);
-}
-
-export async function getRestaurantChoiceGroups(restaurantId: number): Promise<Restaurant | null> {
-    return getRestaurantDataInternal(restaurantId, { includeChoiceGroups: true });
-}
-
-export async function getDeletedData(restaurantId: number): Promise<{deletedDishes: MenuItem[], deletedChoiceGroups: ToppingGroup[]} | null> {
-    const data = await getRestaurantDataInternal(restaurantId, { includeDeleted: true });
-    if (!data) return null;
-    
-    const deletedDishes = data.menu.menu_categories.flatMap(cat => cat.products);
-    const deletedChoiceGroups = data.menu.toppings || [];
-    
-    return { deletedDishes, deletedChoiceGroups };
 }
 
 export async function getOnboardedClients() {

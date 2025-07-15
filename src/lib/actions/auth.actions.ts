@@ -1,0 +1,158 @@
+'use server';
+
+import { z } from 'zod';
+import clientPromise from '../mongodb';
+import { getIronSession } from 'iron-session';
+import { cookies } from 'next/headers';
+import { sessionOptions, type SessionData } from '../session';
+import { redirect } from 'next/navigation';
+import bcrypt from 'bcryptjs';
+import { unstable_noStore as noStore } from 'next/cache';
+import { createRestaurantAction } from './restaurant.actions';
+
+// --- AUTHENTICATION ACTIONS ---
+const LoginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1, 'Password is required.'),
+  redirect_to: z.string().optional(),
+});
+
+export async function loginAction(formData: FormData) {
+  const validatedFields = LoginSchema.safeParse(
+    Object.fromEntries(formData.entries())
+  );
+  if (!validatedFields.success) {
+    redirect('/login?error=Invalid%20fields');
+  }
+
+  const { email, password, redirect_to } = validatedFields.data;
+
+  const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+  const user = await usersCollection.findOne({ email });
+
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    redirect('/login?error=Invalid%20credentials');
+  }
+
+  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  session.isLoggedIn = true;
+  session.username = user.name;
+  session.role = user.role;
+  session.restaurantId = user.restaurantId;
+  await session.save();
+
+  redirect(redirect_to || '/admin');
+}
+
+export async function logoutAction() {
+  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  session.destroy();
+  redirect('/login');
+}
+
+const SignUpSchema = z
+  .object({
+    name: z.string().min(1, 'Your name is required.'),
+    email: z.string().email('Please enter a valid email.'),
+    password: z.string().min(8, 'Password must be at least 8 characters.'),
+    restaurantId: z.number().optional(),
+    newRestaurantData: z
+      .object({
+        name: z.string().min(2),
+        address: z.string().optional(),
+        city: z.string().optional(),
+      })
+      .optional(),
+  })
+  .refine((data) => data.restaurantId || data.newRestaurantData, {
+    message: 'Either an existing restaurant must be selected or a new one created.',
+  });
+
+export async function signUpAndOnboardClientAction(
+  data: z.infer<typeof SignUpSchema>
+) {
+  noStore();
+  const validatedFields = SignUpSchema.safeParse(data);
+  if (!validatedFields.success) {
+    return { error: 'Invalid sign-up data.' };
+  }
+
+  const { name, email, password, restaurantId, newRestaurantData } =
+    validatedFields.data;
+
+  try {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+    const restaurantsCollection = db.collection('restaurants');
+
+    const existingUser = await usersCollection.findOne({ email });
+    if (existingUser) {
+      return { error: 'A user with this email already exists.' };
+    }
+
+    let finalRestaurantId = restaurantId;
+
+    if (newRestaurantData) {
+      const result = await createRestaurantAction(newRestaurantData);
+      if (result.error || !result.newRestaurant) {
+        return { error: result.error || 'Failed to create new restaurant.' };
+      }
+      finalRestaurantId = result.newRestaurant.id;
+    }
+
+    if (!finalRestaurantId) {
+      return { error: 'Restaurant ID is missing.' };
+    }
+
+    const restaurant = await restaurantsCollection.findOne({
+      id: finalRestaurantId,
+    });
+    if (!restaurant) {
+      return { error: 'Selected restaurant could not be found.' };
+    }
+    if (restaurant.clientDetails) {
+      return { error: 'This restaurant has already been onboarded.' };
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Onboard client with pending approval
+    const clientDetails = {
+      isLive: false,
+      isApproved: false, // Explicitly set to pending
+      contactName: name,
+      contactEmail: email,
+      subscription: {
+        amount: 0,
+        frequency: 'monthly' as const,
+        lengthInMonths: 1,
+      },
+    };
+
+    const [userResult, restaurantResult] = await Promise.all([
+      usersCollection.insertOne({
+        name,
+        email,
+        password: hashedPassword,
+        role: 'client',
+        restaurantId: finalRestaurantId,
+        createdAt: new Date(),
+      }),
+      restaurantsCollection.updateOne(
+        { id: finalRestaurantId },
+        { $set: { clientDetails } }
+      ),
+    ]);
+
+    if (!userResult.acknowledged || !restaurantResult.acknowledged) {
+      // Rollback logic might be needed here in a real app
+      return { error: 'Failed to complete sign-up.' };
+    }
+
+    return { success: true };
+  } catch (e) {
+    console.error(e);
+    return { error: 'An unexpected error occurred.' };
+  }
+}

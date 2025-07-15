@@ -24,7 +24,7 @@ import {
 import { buttonVariants } from '../ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { deonboardClientsAction, bulkRestoreClientsAction } from '@/lib/actions';
+import { deonboardClientsAction, bulkRestoreClientsAction } from '@/lib/actions/restaurant.actions';
 import _merge from 'lodash/merge';
 import { BulkEditClientsDialog } from './BulkEditClientsDialog';
 
