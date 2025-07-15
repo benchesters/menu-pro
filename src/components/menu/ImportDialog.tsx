@@ -5,7 +5,7 @@ import { useState, useTransition, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { parse, unparse } from 'papaparse';
-import { importMenuItemsAction } from '@/lib/actions/item.actions';
+import { importMenuItemsWithProgressAction } from '@/lib/actions/item.actions';
 import { saveImportUrlAction } from '@/lib/actions/restaurant.actions';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -256,7 +256,13 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     setError(null);
     setImportLog([`Starting menu import for ${parsedData.length} items...`]);
     startTransition(async () => {
-      const result = await importMenuItemsAction(restaurantId, parsedData, { wipeData, duplicateHandling }, (message) => setImportLog(prev => [...prev, message]));
+      const result = await importMenuItemsWithProgressAction(
+        restaurantId, 
+        parsedData, 
+        { wipeData, duplicateHandling }, 
+        (message) => setImportLog(prev => [...prev, message])
+      );
+      
       if (result?.error) {
         setError(result.error);
         setImportLog(prev => [...prev, `Error: ${result.error}`]);
