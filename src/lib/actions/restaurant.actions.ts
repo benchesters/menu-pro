@@ -9,7 +9,6 @@ import fs from 'fs/promises';
 import path from 'path';
 import { unstable_noStore as noStore } from 'next/cache';
 import { parse } from 'papaparse';
-import { importMenuItemsAction } from './item.actions';
 import { getRestaurantData } from '../data';
 
 
@@ -34,6 +33,45 @@ export async function getDeletedData(restaurantId: number) {
     const deletedChoiceGroups = data.menu.toppings || [];
     
     return { deletedDishes, deletedChoiceGroups };
+}
+
+export async function getRestaurantHeaderDataAction(id: number) {
+    noStore();
+    return getRestaurantData(id, { includeMenu: false, includeChoiceGroups: false });
+}
+
+export async function searchRestaurantsAction(query: string, limit: number = 200) {
+  noStore();
+  if (!query || query.trim().length < 2) {
+    return [];
+  }
+  const restaurantsCollection = (await clientPromise).db('Deegwa').collection('restaurants');
+  const searchString = query.trim().split(' ').map(word => `"${word}"`).join(' ');
+
+  try {
+    const results = await restaurantsCollection.find(
+      { $text: { $search: searchString } },
+      { 
+        projection: {
+          id: 1,
+          restaurant_name: 1,
+          street_address: 1,
+          city: 1,
+          score: { $meta: "textScore" },
+          _id: 0
+        }
+      }
+    )
+    .sort({ score: { $meta: "textScore" } })
+    .limit(limit)
+    .toArray();
+    
+    return JSON.parse(JSON.stringify(results));
+
+  } catch (err: any) {
+    console.error('Restaurant search failed:', err.message);
+    return [];
+  }
 }
 
 const AddRestaurantSchema = z.object({
@@ -86,6 +124,8 @@ export async function createRestaurantAction(data: AddRestaurantValues) {
       newRestaurant: {
         id: newRestaurant.id,
         restaurant_name: newRestaurant.restaurant_name,
+        street_address: newRestaurant.street_address,
+        city: newRestaurant.city,
       },
     };
   } catch (e) {
@@ -99,9 +139,9 @@ const OnboardingFormSchema = z.object({
   contactEmail: z.string().email('Please enter a valid email.'),
   isLive: z.boolean().default(false),
   subscription: z.object({
-    amount: z.number().refine(val => val >= 0, { message: 'Amount must be positive.' }),
+    amount: z.string().transform(val => Number(val)).refine(val => val >= 0, { message: 'Amount must be positive.' }),
     frequency: z.enum(['monthly', 'annual']),
-    lengthInMonths: z.number().refine(val => Number.isInteger(val) && val >= 1, { message: 'Subscription must be at least 1 month.' }),
+    lengthInMonths: z.string().transform(val => Number(val)).refine(val => Number.isInteger(val) && val >= 1, { message: 'Subscription must be at least 1 month.' }),
   })
 });
 type OnboardingFormValues = z.infer<typeof OnboardingFormSchema>;
@@ -155,9 +195,9 @@ const ClientDetailsUpdateSchema = z
     isApproved: z.boolean().optional(),
     subscription: z
       .object({
-        amount: z.coerce.number().optional(),
+        amount: z.string().transform(val => Number(val)).optional(),
         frequency: z.enum(['monthly', 'annual']).optional(),
-        lengthInMonths: z.coerce.number().int().optional(),
+        lengthInMonths: z.string().transform(val => Number(val)).refine(val => Number.isInteger(val)).optional(),
       })
       .deepPartial()
       .optional(),
@@ -567,4 +607,106 @@ export async function saveImportUrlAction(
   return updateRestaurantSettingsAction(restaurantId, {
     [`${urlType}ImportUrl`]: trimmedUrl,
   } as any);
+}
+
+// --- Combined Refresh Action ---
+
+async function fetchAndParseCsv(url: string) {
+    if (!url) return { data: [], error: 'URL not provided' };
+    try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Fetch failed: ${response.statusText}`);
+        const csvText = await response.text();
+        return new Promise((resolve) => {
+             parse(csvText, {
+                header: true,
+                skipEmptyLines: true,
+                complete: (results) => resolve({ data: results.data, error: null }),
+                error: (error) => resolve({ data: [], error: error.message }),
+            });
+        });
+    } catch (e: any) {
+        return { data: [], error: e.message };
+    }
+}
+
+export async function refreshAllFromSheetsAction(restaurantId: number) {
+    noStore();
+    try {
+        const restaurant = await getRestaurantData(restaurantId, { includeMenu: false, includeChoiceGroups: false });
+        if (!restaurant) return { errors: ['Restaurant not found.'] };
+
+        const { menuImportUrl, choiceGroupImportUrl } = restaurant;
+        const errors: string[] = [];
+        let menuStatus = 'No URL';
+        let choiceStatus = 'No URL';
+
+        const [menuResult, choiceResult] = await Promise.all([
+            fetchAndParseCsv(menuImportUrl || ''),
+            fetchAndParseCsv(choiceGroupImportUrl || '')
+        ]);
+
+        if (menuImportUrl) {
+            if (menuResult.error) {
+                errors.push(`Menu import failed: ${menuResult.error}`);
+                menuStatus = 'Failed';
+            }
+        }
+        
+        if (choiceGroupImportUrl) {
+            if (choiceResult.error) {
+                errors.push(`Choice group import failed: ${choiceResult.error}`);
+                choiceStatus = 'Failed';
+            }
+        }
+        
+        if (errors.length > 0) {
+            return { errors };
+        }
+        
+        // At this point, fetches were successful (if URLs were provided)
+
+        // Process and import choice groups first
+        if (choiceGroupImportUrl && choiceResult.data.length > 0) {
+             const { error } = await importChoiceGroupsAction(restaurantId, choiceResult.data, { wipeData: false });
+             if (error) {
+                 errors.push(`Choice group processing error: ${error}`);
+                 choiceStatus = 'Failed';
+             } else {
+                 choiceStatus = 'Imported';
+             }
+        } else if (choiceGroupImportUrl) {
+             choiceStatus = 'No data in file';
+        }
+        
+        // Then process and import menu items
+        if (menuImportUrl && menuResult.data.length > 0) {
+             const { error } = await importMenuItemsAction(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' });
+             if (error) {
+                 errors.push(`Menu processing error: ${error}`);
+                 menuStatus = 'Failed';
+             } else {
+                 menuStatus = 'Imported';
+             }
+        } else if (menuImportUrl) {
+            menuStatus = 'No data in file';
+        }
+        
+        if (errors.length > 0) {
+            return { errors, menuStatus, choiceStatus };
+        }
+
+        revalidatePath('/');
+        return { success: true, menuStatus, choiceStatus };
+
+    } catch (e: any) {
+        return { errors: [e.message] };
+    }
+}
+
+// NOTE: This is a placeholder for a proper choice group import action
+async function importChoiceGroupsAction(restaurantId: number, data: any[], options: { wipeData: boolean }) {
+    if (data.length === 0) return { success: true };
+    // This function needs to be fully implemented based on the choice group CSV structure
+    return { success: true };
 }

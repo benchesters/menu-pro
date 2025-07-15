@@ -29,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { logoutAction } from '@/lib/actions/auth.actions';
-import { refreshAllFromSheetsAction, searchRestaurantsAction, getRestaurantHeaderDataAction } from '@/lib/actions/restaurant.actions';
+import { refreshAllFromSheetsAction, getRestaurantHeaderDataAction, searchRestaurantsAction } from '@/lib/actions/restaurant.actions';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -51,7 +51,7 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const { toast } = useToast();
-    const currentRestaurantId = searchParams.get('restaurant_id') || (restaurants[0]?.id ? String(restaurants[0].id) : '99999');
+    const currentRestaurantId = searchParams.get('restaurant_id') || (restaurants[0]?.id ? String(restaurants[0].id) : '');
     
     const { language, setLanguage } = useLanguage();
     const { t } = useTranslations();
@@ -71,6 +71,12 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
         const fetchCurrentRestaurantDetails = async () => {
             setIsLoadingDetails(true);
             const restaurantToLoadId = Number(currentRestaurantId);
+            if (!restaurantToLoadId) {
+                setCurrentRestaurantDetails(restaurants[0] || null);
+                setIsLoadingDetails(false);
+                return;
+            };
+
             const foundInList = restaurants.find(r => r.id === restaurantToLoadId);
 
             if (foundInList) {
@@ -186,6 +192,7 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
     }
 
     const handleCopyToClipboard = () => {
+        if (!currentRestaurantId) return;
         navigator.clipboard.writeText(currentRestaurantId);
         toast({
             title: "Copied to clipboard!",
@@ -259,16 +266,18 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                     </Command>
                 </PopoverContent>
             </Popover>
-            <button 
-                onClick={handleCopyToClipboard}
-                className={cn(
-                    "mt-1 text-xs text-muted-foreground font-mono flex items-center gap-1 hover:text-primary transition-colors",
-                    "focus:outline-none focus:ring-1 focus:ring-ring rounded-sm p-0.5 -m-0.5"
-                )}
-            >
-                ID: {currentRestaurantId}
-                <Copy className="h-3 w-3" />
-            </button>
+            {currentRestaurantId && (
+                <button 
+                    onClick={handleCopyToClipboard}
+                    className={cn(
+                        "mt-1 text-xs text-muted-foreground font-mono flex items-center gap-1 hover:text-primary transition-colors",
+                        "focus:outline-none focus:ring-1 focus:ring-ring rounded-sm p-0.5 -m-0.5"
+                    )}
+                >
+                    ID: {currentRestaurantId}
+                    <Copy className="h-3 w-3" />
+                </button>
+            )}
         </div>
     );
 
@@ -294,102 +303,102 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
 
   return (
     <>
-    <header className="sticky top-0 z-10 flex h-20 items-center gap-4 border-b bg-background px-4 wide:px-6">
-        {/* Mobile View */}
-        <SidebarTrigger className="wide:hidden" />
-        <h1 className="font-semibold text-lg wide:hidden flex-1 text-center">{currentPage.label}</h1>
+      <header className="sticky top-0 z-10 flex h-20 items-center gap-4 border-b bg-background px-4 wide:px-6">
+          {/* Mobile View */}
+          <SidebarTrigger className="wide:hidden" />
+          <h1 className="font-semibold text-lg wide:hidden flex-1 text-center">{currentPage.label}</h1>
 
-        {/* Desktop View */}
-        <div className="hidden wide:flex items-center gap-4 flex-1">
-            {pageSelectorDropdown}
-        </div>
-      
-        <div className="flex items-center gap-4 ml-auto">
-            <div className="hidden wide:flex items-center gap-2">
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button variant="outline" size="icon" onClick={handleRefreshClick} disabled={isRefreshing}>
-                                {isRefreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                                <span className="sr-only">Refresh Menu</span>
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{t('REFRESH_MENU_FROM_SHEETS')}</TooltipContent>
-                    </Tooltip>
-                    {currentRestaurantDetails?.clientDetails?.isLive && (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button asChild variant="outline" size="icon">
-                                    <Link href={`/${currentRestaurantId}`} target="_blank" rel="noopener noreferrer">
-                                        <ExternalLink className="h-4 w-4" />
-                                        <span className="sr-only">{t('VIEW_STOREFRONT')}</span>
-                                    </Link>
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>{t('VIEW_STOREFRONT')}</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    )}
-                </TooltipProvider>
+          {/* Desktop View */}
+          <div className="hidden wide:flex items-center gap-4 flex-1">
+              {pageSelectorDropdown}
+          </div>
+        
+          <div className="flex items-center gap-4 ml-auto">
+              <div className="hidden wide:flex items-center gap-2">
+                  <TooltipProvider>
+                      <Tooltip>
+                          <TooltipTrigger asChild>
+                              <Button variant="outline" size="icon" onClick={handleRefreshClick} disabled={isRefreshing}>
+                                  {isRefreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                                  <span className="sr-only">Refresh Menu</span>
+                              </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('REFRESH_MENU_FROM_SHEETS')}</TooltipContent>
+                      </Tooltip>
+                      {currentRestaurantDetails?.clientDetails?.isLive && (
+                          <Tooltip>
+                              <TooltipTrigger asChild>
+                                  <Button asChild variant="outline" size="icon">
+                                      <Link href={`/${currentRestaurantId}`} target="_blank" rel="noopener noreferrer">
+                                          <ExternalLink className="h-4 w-4" />
+                                          <span className="sr-only">{t('VIEW_STOREFRONT')}</span>
+                                      </Link>
+                                  </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                  <p>{t('VIEW_STOREFRONT')}</p>
+                              </TooltipContent>
+                          </Tooltip>
+                      )}
+                  </TooltipProvider>
 
-                {restaurants.length > 1 ? (
-                     <div className="flex items-start gap-4">
-                        <div className="text-right">
-                            <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>
-                        </div>
-                        {restaurantSearchCombobox}
-                    </div>
-                ) : (
-                    restaurants.length === 1 && 
-                    <div className="text-right">
-                        <span className="font-semibold">{restaurants[0].restaurant_name}</span>
-                        <button 
-                            onClick={handleCopyToClipboard}
-                            className={cn(
-                                "mt-1 text-xs text-muted-foreground font-mono flex items-center gap-1 hover:text-primary transition-colors w-full justify-end",
-                                "focus:outline-none focus:ring-1 focus:ring-ring rounded-sm p-0.5 -m-0.5"
-                            )}
-                        >
-                            ID: {currentRestaurantId}
-                            <Copy className="h-3 w-3" />
-                        </button>
-                    </div>
-                )}
-            </div>
-            {isLoggedIn && username && (
-                 <div className="hidden wide:flex items-center gap-2 border-l pl-4">
-                    <CircleUserRound className="h-5 w-5 text-muted-foreground" />
-                    <span className="text-sm font-medium">{username}</span>
-                </div>
-            )}
-            <div className="hidden wide:flex items-center gap-2">
-                <Button variant={language === 'en' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('en')}>EN</Button>
-                <Button variant={language === 'th' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('th')} className={language === 'th' ? 'text-primary' : ''}>ไทย</Button>
-                <Button variant={language === 'both' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('both')}>Both</Button>
-            </div>
-            {isLoggedIn && (
-                 <form action={logoutAction}>
-                    <LogoutButton />
-                </form>
-            )}
-        </div>
-    </header>
-    <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>{t('REFRESH_CONFIRM_TITLE')}</AlertDialogTitle>
-                <AlertDialogDescription>{t('REFRESH_CONFIRM_DESC')}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>{t('CANCEL')}</AlertDialogCancel>
-                <AlertDialogAction onClick={handleRefresh} className={buttonVariants({ variant: 'destructive'})}>
-                    {isRefreshing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    Confirm & Refresh
-                </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
+                  {restaurants.length > 1 ? (
+                       <div className="flex items-start gap-4">
+                          <div className="text-right">
+                              <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>
+                          </div>
+                          {restaurantSearchCombobox}
+                      </div>
+                  ) : (
+                      restaurants.length === 1 && 
+                      <div className="text-right">
+                          <span className="font-semibold">{restaurants[0].restaurant_name}</span>
+                          <button 
+                              onClick={handleCopyToClipboard}
+                              className={cn(
+                                  "mt-1 text-xs text-muted-foreground font-mono flex items-center gap-1 hover:text-primary transition-colors w-full justify-end",
+                                  "focus:outline-none focus:ring-1 focus:ring-ring rounded-sm p-0.5 -m-0.5"
+                              )}
+                          >
+                              ID: {currentRestaurantId}
+                              <Copy className="h-3 w-3" />
+                          </button>
+                      </div>
+                  )}
+              </div>
+              {isLoggedIn && username && (
+                   <div className="hidden wide:flex items-center gap-2 border-l pl-4">
+                      <CircleUserRound className="h-5 w-5 text-muted-foreground" />
+                      <span className="text-sm font-medium">{username}</span>
+                  </div>
+              )}
+              <div className="hidden wide:flex items-center gap-2">
+                  <Button variant={language === 'en' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('en')}>EN</Button>
+                  <Button variant={language === 'th' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('th')} className={language === 'th' ? 'text-primary' : ''}>ไทย</Button>
+                  <Button variant={language === 'both' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('both')}>Both</Button>
+              </div>
+              {isLoggedIn && (
+                   <form action={logoutAction}>
+                      <LogoutButton />
+                  </form>
+              )}
+          </div>
+      </header>
+      <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <AlertDialogTitle>{t('REFRESH_CONFIRM_TITLE')}</AlertDialogTitle>
+                  <AlertDialogDescription>{t('REFRESH_CONFIRM_DESC')}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                  <AlertDialogCancel>{t('CANCEL')}</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleRefresh} className={buttonVariants({ variant: 'destructive'})}>
+                      {isRefreshing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Confirm & Refresh
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

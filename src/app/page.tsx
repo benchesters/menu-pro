@@ -3,16 +3,24 @@
 
 import { ManagementDashboard } from '@/components/layout/ManagementDashboard';
 import { getRestaurantData } from '@/lib/data';
+import { getIronSession } from 'iron-session';
+import { cookies } from 'next/headers';
+import { sessionOptions, type SessionData } from '@/lib/session';
 
-// This page now acts as a server-side wrapper to fetch the initial restaurant data.
-// The ManagementDashboard component will then handle lazy-loading the specific data for each view.
 export default async function ManagementPage({ 
   searchParams 
 }: { 
   searchParams: Promise<{ [key: string]: string | string[] | undefined }> 
 }) {
   const params = await searchParams;
-  const restaurantId = params.restaurant_id ? parseInt(params.restaurant_id as string) : 99999;
+  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+
+  // If a restaurant_id is specified in the URL, use it.
+  // Otherwise, if the user is a client, use their assigned restaurantId.
+  // Fallback to a default (or the first available restaurant for an admin).
+  const restaurantId = params.restaurant_id 
+    ? parseInt(params.restaurant_id as string) 
+    : session.restaurantId ?? 99999;
   
   // We only fetch the minimal restaurant data needed for all views initially.
   // The specific menu, choice groups, or trash data will be fetched inside the dashboard components.
