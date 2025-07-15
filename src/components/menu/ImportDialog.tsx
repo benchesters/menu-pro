@@ -284,9 +284,9 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         },
         {
             'Dish No': 1, item_name: 'Margherita Pizza (Large)', item_name_th: 'พิซซ่ามาร์เกอริต้า (ใหญ่)',
-            item_description: 'Classic pizza with tomato, mozzarella, and basil.',
-            item_description_th: 'พิซซ่าคลาสสิกกับมะเขือเทศ มอสซาเรลล่า และโหระพา',
-            section: 'Pizzas', image_url: 'https://placehold.co/600x400.png',
+            item_description: '',
+            item_description_th: '',
+            section: 'Pizzas', image_url: '',
             price: 350, choice_groups: 'Extra Toppings|Dips'
         },
         {
@@ -313,6 +313,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
   return (
     <>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <DialogTrigger asChild>
@@ -326,18 +327,18 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
             <p>{t('IMPORT_MENU')}</p>
           </TooltipContent>
         </Tooltip>
+        </TooltipProvider>
 
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('IMPORT_MENU')}</DialogTitle>
             <DialogDescription>
               Import items via Google Sheets URL or CSV file. Choice groups must be separated by a pipe (|).
-            </DialogDescription>
-            <div className="flex items-center gap-4 pt-2">
-                <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
-                    <Download className="mr-1.5 h-3 w-3" /> Download Template
-                </Button>
-                <TooltipProvider>
+              <div className="flex items-center gap-4 mt-2">
+                  <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
+                      <Download className="mr-1.5 h-3 w-3" /> Download Template
+                  </Button>
+                  <TooltipProvider>
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <span className="text-sm text-primary underline-offset-4 hover:underline flex items-center cursor-help">
@@ -346,14 +347,15 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
                         </TooltipTrigger>
                         <TooltipContent className="max-w-xs">
                             <p className="font-semibold">Required Fields:</p>
-                            <p className="text-muted-foreground font-mono text-xs">item_name, section, price</p>
+                            <p className="text-muted-foreground font-mono text-xs">Dish No, item_name, section, price</p>
                             <br />
                             <p className="font-semibold">Optional Fields:</p>
-                            <p className="text-muted-foreground font-mono text-xs">Dish No, item_name_th, item_description, item_description_th, image_url, choice_groups</p>
+                            <p className="text-muted-foreground font-mono text-xs">item_name_th, item_description, item_description_th, image_url, choice_groups</p>
                         </TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
             </div>
+            </DialogDescription>
           </DialogHeader>
 
           <Tabs defaultValue="url" className="w-full pt-4">
