@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition, useRef, useEffect } from 'react';
@@ -72,11 +73,11 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
   useEffect(() => {
     if (!isOpen) {
         setUrl(choiceGroupImportUrl || '');
+        resetState();
     }
   }, [choiceGroupImportUrl, isOpen]);
 
   const resetState = () => {
-    // Keep URL state
     setFile(null);
     if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -232,10 +233,10 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
             setGroupsToOverwrite(result.conflicts.trashed); // Pre-select all for convenience
             setImportLog(prev => [...prev, 'Conflict: Found groups in trash. Please resolve.']);
         } else if (result.success) {
-            let description = `${result.count ?? 0} new groups have been added.`;
+            let description = `${result.created} new groups have been added.`;
             if (result.wipedCount && result.wipedCount > 0) {
-                description = `Replaced ${result.wipedCount} existing groups with ${result.count ?? 0} from your file.`
-            } else if (result.wipedCount && result.wipedCount > 0 && (result.count ?? 0) === 0) {
+                description = `Replaced ${result.wipedCount} existing groups with ${result.created ?? 0} from your file.`
+            } else if (result.wipedCount && result.wipedCount > 0 && (result.created ?? 0) === 0) {
                 description = `Wiped ${result.wipedCount} existing groups. No new groups were imported.`
             }
 
@@ -265,7 +266,8 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
   return (
     <>
     <Dialog open={isOpen} onOpenChange={(open) => {
-        if(!open) resetState();
+        if(!open && !isPending) resetState();
+        else if (isPending) return;
         setIsOpen(open);
     }}>
       <DialogTrigger asChild>
@@ -274,7 +276,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
           {t('IMPORT_GROUPS')}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{isConflictState ? 'Resolve Import Conflict' : 'Import Choice Groups'}</DialogTitle>
           <DialogDescription>
@@ -380,8 +382,8 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
             )}
         </div>
         <DialogFooter>
-            <Button variant="outline" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
-            <Button onClick={handleImport} disabled={isPending || isFetching || !isReadyToImport || !!error || isConflictState && groupsToOverwrite.length === 0}>
+            <Button variant="outline" onClick={() => setIsOpen(false)} disabled={isPending}>{t('CANCEL')}</Button>
+            <Button onClick={handleImport} disabled={isPending || isFetching || !isReadyToImport || !!error || (isConflictState && groupsToOverwrite.length === 0)}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {isConflictState ? `Overwrite & Import (${groupsToOverwrite.length})` : (wipeData ? 'Wipe & Import' : 'Import')}
             </Button>
