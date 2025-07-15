@@ -6,7 +6,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import type { Restaurant } from '@/lib/types';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useLanguage } from '@/hooks/use-language';
-import { useState, useTransition, useEffect, useCallback } from 'react';
+import { useState, useTransition, useEffect, useCallback, useMemo } from 'react';
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { RefreshCw, Loader2, ChevronsUpDown, ChevronDown, LogOut, CircleUserRound, ExternalLink, Copy } from 'lucide-react';
@@ -29,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { logoutAction } from '@/lib/actions/auth.actions';
-import { refreshAllFromSheetsAction, getRestaurantHeaderDataAction, searchRestaurantsAction } from '@/lib/actions/restaurant.actions';
+import { refreshAllFromSheetsAction, searchRestaurantsAction } from '@/lib/actions/restaurant.actions';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -42,16 +42,16 @@ interface HeaderProps {
     isLoggedIn?: boolean;
     username?: string;
     role?: 'admin' | 'client';
+    defaultRestaurantId?: number;
 }
 
 type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl' | 'choiceGroupImportUrl'> & Partial<Pick<Restaurant, 'street_address' | 'city' | 'clientDetails'>>;
 
-export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps) {
+export function Header({ restaurants, isLoggedIn, username, role, defaultRestaurantId }: HeaderProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const { toast } = useToast();
-    const currentRestaurantId = searchParams.get('restaurant_id') || (restaurants[0]?.id ? String(restaurants[0].id) : '');
     
     const { language, setLanguage } = useLanguage();
     const { t } = useTranslations();
@@ -64,32 +64,16 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
     const [searchResults, setSearchResults] = useState<RestaurantForHeader[]>([]);
     const [isSearching, setIsSearching] = useState(false);
 
-    const [currentRestaurantDetails, setCurrentRestaurantDetails] = useState<RestaurantForHeader | null>(null);
-    const [isLoadingDetails, setIsLoadingDetails] = useState(true);
-
-    useEffect(() => {
-        const fetchCurrentRestaurantDetails = async () => {
-            setIsLoadingDetails(true);
-            const restaurantToLoadId = Number(currentRestaurantId);
-            if (!restaurantToLoadId) {
-                setCurrentRestaurantDetails(restaurants[0] || null);
-                setIsLoadingDetails(false);
-                return;
-            };
-
-            const foundInList = restaurants.find(r => r.id === restaurantToLoadId);
-
-            if (foundInList) {
-                setCurrentRestaurantDetails(foundInList);
-            } else if (restaurantToLoadId) {
-                const details = await getRestaurantHeaderDataAction(restaurantToLoadId);
-                if (details) setCurrentRestaurantDetails(details);
-            }
-            setIsLoadingDetails(false);
-        };
-        
-        fetchCurrentRestaurantDetails();
-    }, [currentRestaurantId, restaurants]);
+    const currentRestaurantId = useMemo(() => {
+        const idFromParams = searchParams.get('restaurant_id');
+        if (idFromParams) return parseInt(idFromParams);
+        if (defaultRestaurantId) return defaultRestaurantId;
+        return restaurants[0]?.id;
+    }, [searchParams, defaultRestaurantId, restaurants]);
+    
+    const currentRestaurantDetails = useMemo(() => {
+        return restaurants.find(r => r.id === currentRestaurantId);
+    }, [restaurants, currentRestaurantId]);
 
     const debouncedSearch = useCallback(
         _debounce(async (query: string) => {
@@ -150,9 +134,11 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
     const handleRefresh = () => {
         startRefreshTransition(async () => {
             setIsConfirmOpen(false);
-            const freshDetails = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
-            
-            if (!freshDetails?.menuImportUrl && !freshDetails?.choiceGroupImportUrl) {
+            if (!currentRestaurantId) return;
+
+            const restaurantToRefresh = restaurants.find(r => r.id === currentRestaurantId);
+
+            if (!restaurantToRefresh?.menuImportUrl && !restaurantToRefresh?.choiceGroupImportUrl) {
                 toast({
                     variant: 'destructive',
                     title: 'Missing Import URL(s)',
@@ -161,8 +147,8 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                 return;
             }
             
-            const hasMenuUrl = !!freshDetails?.menuImportUrl;
-            const hasChoiceUrl = !!freshDetails?.choiceGroupImportUrl;
+            const hasMenuUrl = !!restaurantToRefresh?.menuImportUrl;
+            const hasChoiceUrl = !!restaurantToRefresh?.choiceGroupImportUrl;
             
             let toastMessage = 'Refreshing ';
             if (hasMenuUrl && hasChoiceUrl) toastMessage += 'menu and choice groups...';
@@ -174,7 +160,7 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                 description: toastMessage,
             });
 
-            const result = await refreshAllFromSheetsAction(Number(currentRestaurantId));
+            const result = await refreshAllFromSheetsAction(currentRestaurantId);
             
             if (result.errors && result.errors.length > 0) {
                  toast({
@@ -193,7 +179,7 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
 
     const handleCopyToClipboard = () => {
         if (!currentRestaurantId) return;
-        navigator.clipboard.writeText(currentRestaurantId);
+        navigator.clipboard.writeText(String(currentRestaurantId));
         toast({
             title: "Copied to clipboard!",
             description: `Restaurant ID: ${currentRestaurantId}`,
@@ -228,7 +214,7 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                         className="w-[250px] justify-between"
                     >
                         <span className="truncate">
-                            {isLoadingDetails ? "Loading..." : (currentRestaurantDetails ? currentRestaurantDetails.restaurant_name : "Select restaurant...")}
+                            {currentRestaurantDetails ? currentRestaurantDetails.restaurant_name : "Select restaurant..."}
                         </span>
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
@@ -350,9 +336,9 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                           {restaurantSearchCombobox}
                       </div>
                   ) : (
-                      restaurants.length === 1 && 
+                      restaurants.length === 1 && currentRestaurantDetails &&
                       <div className="text-right">
-                          <span className="font-semibold">{restaurants[0].restaurant_name}</span>
+                          <span className="font-semibold">{currentRestaurantDetails.restaurant_name}</span>
                           <button 
                               onClick={handleCopyToClipboard}
                               className={cn(
