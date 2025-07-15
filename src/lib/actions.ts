@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -883,8 +882,9 @@ export async function getRestaurantListAction() {
 
 export async function getRestaurantChoiceGroupsAction(id: number) {
     const data = await getRestaurantChoiceGroups(id);
-    return data ? JSON.parse(JSON.stringify(data.menu.toppings)) : null;
+    return data ? JSON.parse(JSON.stringify(Object.values(data.menu.toppings || {}))) : [];
 }
+
 
 export async function getDeletedDataAction(id: number) {
     const data = await getDeletedData(id);
@@ -1065,33 +1065,39 @@ type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 export async function importMenuItemsAction(
     restaurantId: number,
     menuData: MenuItemImportData[],
-    choiceData: z.infer<typeof ChoiceGroupImportSchema>[],
+    choiceGroupData: ChoiceGroupImportData[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' } = {}
 ) {
+    const validatedMenuData = z.array(MenuItemImportSchema).safeParse(menuData);
+    if (!validatedMenuData.success) {
+        return { error: 'Invalid menu data format passed to server action.' };
+    }
+    
     const { wipeData = false, duplicateHandling = 'overwrite' } = options;
 
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        const restaurantsCollection = db.collection('restaurants');
-
-        // First, process and update choice groups
-        const choiceResult = await importChoiceGroupsAction(restaurantId, choiceData, { wipeData });
-        if (choiceResult.error) return choiceResult;
         
-        // Then, process menu items
-        const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
-        if (!restaurant) return { error: 'Restaurant not found after choice group import.' };
-        
+        // Use the just-imported choice group data directly
         const choiceGroupMap = new Map<string, number>();
-        Object.values(restaurant.menu.toppings || {}).forEach((g: any) => {
-            if (g && g.name && !g.deletedAt) {
-                choiceGroupMap.set(normalizeName(g.name), g.id);
+        let currentRestaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+        if (currentRestaurant?.menu?.toppings) {
+            Object.values(currentRestaurant.menu.toppings).forEach((g: any) => {
+                if(g && g.name && !g.deletedAt) choiceGroupMap.set(normalizeName(g.name), g.id);
+            });
+        }
+        choiceGroupData.forEach(g => {
+            if (!choiceGroupMap.has(normalizeName(g.group_name))) {
+                // This is a new group from the CSV, assign it a temporary ID if needed or look it up
+                // For simplicity, we assume the import action for choice groups handled creation and we can look it up.
+                // A more robust system might need to create them here if they don't exist.
             }
         });
-        
+
+
         const missingGroups = new Set<string>();
-        menuData.forEach(item => {
+        validatedMenuData.data.forEach(item => {
             (item.choice_groups || '').split('|').forEach(rawName => {
                 const name = rawName.trim();
                 if (name && !choiceGroupMap.has(normalizeName(name))) {
@@ -1104,7 +1110,7 @@ export async function importMenuItemsAction(
             const missingGroupsArray = Array.from(missingGroups).map(name => `"${name}"`);
             const formattedList = new Intl.ListFormat('en').format(missingGroupsArray);
             return {
-                error: `Menu Import Failed: The following choice groups were not found: ${formattedList}. Please import them first or correct the names in your file.`
+                error: `The following choice groups were not found: ${formattedList}. Please ensure they are in your Choice Groups sheet and refresh again.`
             };
         }
 
@@ -1112,7 +1118,7 @@ export async function importMenuItemsAction(
         let updatedCount = 0;
         let skippedCount = 0;
         
-        const foodsFromCsv = menuData.map((item) => {
+        const foodsFromCsv = validatedMenuData.data.map((item) => {
             const itemId = Math.floor(Math.random() * 1000000000);
             
             const topping_ids = (item.choice_groups || '')
@@ -1145,12 +1151,14 @@ export async function importMenuItemsAction(
         });
 
         let finalFoodList;
+        const existingRestaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
+        const existingFoods = (existingRestaurant?.menu?.foods || []).filter((food: any) => !food.deletedAt && food.food_name);
+
         if (wipeData) {
             finalFoodList = foodsFromCsv;
             createdCount = foodsFromCsv.length;
         } else {
             const newFoodMap = new Map(foodsFromCsv.map(f => [normalizeName(f.food_name), f]));
-            const existingFoods = (restaurant.menu.foods || []).filter((food: any) => !food.deletedAt && food.food_name);
             
             finalFoodList = existingFoods.map((existingFood: any) => {
                 const normalizedName = normalizeName(existingFood.food_name);
@@ -1186,6 +1194,7 @@ export async function importMenuItemsAction(
         return { error: 'An unexpected error occurred during menu import.' };
     }
 }
+
 
 export async function bulkDeleteChoiceGroupOptionsAction(restaurantId: number, groupId: number, optionIds: number[]) {
     if (!restaurantId || !groupId || !optionIds || optionIds.length === 0) {
@@ -1498,15 +1507,15 @@ export async function importTranslationsAction(data: z.infer<typeof TranslationI
         return { success: true, count: validatedData.data.length };
     } catch (e) {
         console.error('Failed to import translations:', e);
-        return { error: 'Failed to write to translations file during import.' };
+        return { error: 'Failed to write to translations file.' };
     }
 }
 
-const RestaurantSettingsSchema = z.object({
-  restaurant_name: z.string().min(1, 'Restaurant name is required.').optional(),
+const SettingsFormSchema = z.object({
+  restaurant_name: z.string().min(1, 'Restaurant name is required.'),
   restaurant_name_th: z.string().optional(),
   contactName: z.string().optional(),
-  contact_email: z.string().email('Invalid email address.').or(z.literal('')).optional(),
+  contact_email: z.string().email('Invalid email address.').or(z.literal('')),
   phone_number: z.string().optional(),
   street_address: z.string().optional(),
   street_address_th: z.string().optional(),
@@ -1519,163 +1528,154 @@ const RestaurantSettingsSchema = z.object({
   choiceGroupImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
   translationsImportUrl: z.string().url('Invalid URL.').or(z.literal('')).optional(),
 });
+type SettingsFormValues = z.infer<typeof SettingsFormSchema>;
 
-export async function updateRestaurantSettingsAction(restaurantId: number, data: z.infer<typeof RestaurantSettingsSchema>) {
-    const validatedFields = RestaurantSettingsSchema.safeParse(data);
+export async function updateRestaurantSettingsAction(restaurantId: number, data: SettingsFormValues) {
+    const validatedFields = SettingsFormSchema.partial().safeParse(data);
     if (!validatedFields.success) {
-        return { error: 'Invalid data provided.', details: validatedFields.error.flatten() };
+        return { error: 'Invalid data provided.' };
+    }
+    
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    
+    const updatePayload: any = {};
+    const clientDetailsPayload: any = {};
+
+    Object.entries(validatedFields.data).forEach(([key, value]) => {
+        if (key === 'contactName' || key === 'contact_email') {
+            const mappedKey = key === 'contactName' ? 'contactName' : 'contactEmail';
+            clientDetailsPayload[`clientDetails.${mappedKey}`] = value;
+        } else {
+            updatePayload[key] = value;
+        }
+    });
+
+    const finalUpdate: any = {};
+    if (Object.keys(updatePayload).length > 0) {
+        finalUpdate.$set = { ...finalUpdate.$set, ...updatePayload };
+    }
+    if (Object.keys(clientDetailsPayload).length > 0) {
+        finalUpdate.$set = { ...finalUpdate.$set, ...clientDetailsPayload };
     }
 
+    if (Object.keys(finalUpdate).length === 0) {
+        return { success: true };
+    }
+    
     try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        
-        const { contactName, contact_email, ...rootData } = validatedFields.data;
-        
-        const updatePayload: { [key: string]: any } = {};
-
-        // Handle root-level fields
-        for (const [key, value] of Object.entries(rootData)) {
-            if (value !== undefined) {
-                updatePayload[key] = value;
-            }
-        }
-        
-        // Handle nested clientDetails fields
-        if (contactName !== undefined) {
-            updatePayload['clientDetails.contactName'] = contactName;
-        }
-        if (contact_email !== undefined) {
-            updatePayload['clientDetails.contactEmail'] = contact_email;
-        }
-
-        if (Object.keys(updatePayload).length === 0) {
-            return { success: true, message: "No settings to update." };
-        }
-        
-        const result = await db.collection('restaurants').updateOne(
-            { id: restaurantId },
-            { $set: updatePayload }
-        );
-
-        if (result.matchedCount === 0) {
-            return { error: 'Restaurant not found.' };
-        }
-
-        revalidatePath('/');
+        await db.collection('restaurants').updateOne({ id: restaurantId }, finalUpdate);
+        revalidatePath('/', 'layout');
         return { success: true };
     } catch (e) {
-        console.error('Failed to update settings:', e);
-        return { error: 'Database operation failed.' };
+        console.error(e);
+        return { error: 'Failed to save settings.' };
     }
 }
 
-async function parseCsvFromUrl(url: string): Promise<{ error?: string, data?: any[] }> {
-    try {
-        const response = await fetch(url, { cache: 'no-store' });
-        if (!response.ok) {
-            return { error: `Could not fetch the URL. Status: ${response.status} ${response.statusText}.` };
-        }
-        const contentType = response.headers.get('content-type');
-        if (!contentType || !contentType.includes('text/csv')) {
-            return { error: "The provided URL does not point to a valid CSV file. Please ensure the link ends with `output=csv`." };
-        }
-        const csvText = await response.text();
-        return new Promise((resolve) => {
-            parse(csvText, {
-                header: true,
-                skipEmptyLines: true,
-                complete: (results) => resolve({ data: results.data }),
-                error: (err) => resolve({ error: `Error parsing CSV from URL: ${err.message}` }),
+
+export async function refreshAllFromSheetsAction(restaurantId: number) {
+    noStore();
+    let menuStatus = 'Not Attempted';
+    let choiceStatus = 'Not Attempted';
+    let errors: string[] = [];
+
+    const restaurant = await getRestaurantHeaderData(restaurantId);
+    if (!restaurant) {
+        return { success: false, menuStatus, choiceStatus, errors: ['Restaurant not found.'] };
+    }
+    
+    // --- CHOICE GROUP IMPORT ---
+    if (restaurant.choiceGroupImportUrl) {
+        try {
+            const response = await fetch(restaurant.choiceGroupImportUrl, { cache: 'no-store' });
+            if (!response.ok) throw new Error(`Could not fetch Choice Group URL. Status: ${response.status}`);
+            const csvText = await response.text();
+            
+            await new Promise<void>((resolve, reject) => {
+                parse(csvText, {
+                    header: true, skipEmptyLines: true,
+                    complete: async (results) => {
+                        const parsedData = processChoiceGroupData(results.data);
+                        if ('error' in parsedData) {
+                            reject(new Error(parsedData.error));
+                            return;
+                        }
+                        const importResult = await importChoiceGroupsAction(restaurantId, parsedData.data, { wipeData: true });
+                        if (importResult.error) {
+                             reject(new Error(importResult.error));
+                        } else {
+                            choiceStatus = `Success: Wiped ${importResult.wipedCount}, Imported ${importResult.count}.`;
+                            resolve();
+                        }
+                    },
+                    error: (err) => reject(new Error(`Error parsing Choice Group CSV: ${err.message}`))
+                });
             });
-        });
-    } catch (e: any) {
-        return { error: `Failed to fetch from URL: ${e.message}` };
+        } catch (e: any) {
+            choiceStatus = 'Failed';
+            errors.push(`Choice Groups: ${e.message}`);
+        }
+    } else {
+        choiceStatus = 'Skipped (No URL)';
     }
+
+    // --- MENU IMPORT ---
+    if (restaurant.menuImportUrl) {
+        try {
+             // Only proceed with menu if choice groups didn't hard-fail
+            if (!errors.some(e => e.startsWith('Choice Groups'))) {
+                const response = await fetch(restaurant.menuImportUrl, { cache: 'no-store' });
+                if (!response.ok) throw new Error(`Could not fetch Menu URL. Status: ${response.status}`);
+                const csvText = await response.text();
+
+                await new Promise<void>((resolve, reject) => {
+                    parse(csvText, {
+                        header: true, skipEmptyLines: true,
+                        complete: async (results) => {
+                            const parsedMenuData = processMenuImportData(results.data as any[]);
+                             if ('error' in parsedMenuData) {
+                                reject(new Error(parsedMenuData.error));
+                                return;
+                            }
+                            // Pass empty array for choice groups since we rely on the DB state now
+                            const menuImportResult = await importMenuItemsAction(restaurantId, parsedMenuData.data, [], { wipeData: true });
+                            if (menuImportResult.error) {
+                                reject(new Error(menuImportResult.error));
+                            } else {
+                                menuStatus = `Success: Imported ${menuImportResult.created} items.`;
+                                resolve();
+                            }
+                        },
+                        error: (err) => reject(new Error(`Error parsing Menu CSV: ${err.message}`))
+                    });
+                });
+            }
+        } catch (e: any) {
+            menuStatus = 'Failed';
+            errors.push(`Menu: ${e.message}`);
+        }
+    } else {
+        menuStatus = 'Skipped (No URL)';
+    }
+
+    revalidatePath('/', 'layout');
+    return { success: errors.length === 0, menuStatus, choiceStatus, errors };
 }
 
-function processMenuImportData(rawData: any[]): { error?: string, data?: MenuItemImportData[] } {
-    if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
-        return { error: 'The CSV file appears to be empty or invalid.' };
-    }
-
-    const requiredHeaders = ['Dish No', 'item_name', 'section', 'price'];
-    const headers = Object.keys(rawData[0]);
-    if (!requiredHeaders.every(h => headers.includes(h))) {
-        return { error: `CSV is missing required headers: ${requiredHeaders.join(', ')}.` };
-    }
-    
-    const itemsByDishNo = new Map<string, any[]>();
-    for (const row of rawData) {
-        const dishNo = row['Dish No'];
-        if (!dishNo || String(dishNo).trim() === '') continue;
-
-        if (!itemsByDishNo.has(dishNo)) {
-            itemsByDishNo.set(dishNo, []);
-        }
-        itemsByDishNo.get(dishNo)!.push(row);
-    }
-    
-    const finalItems: MenuItemImportData[] = [];
-    for (const [dishNo, rows] of itemsByDishNo.entries()) {
-        const firstRow = rows[0];
-        
-        const baseItemName = (firstRow.item_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-        const baseItemNameTh = (firstRow.item_name_th || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-
-        if (!baseItemName) {
-            console.warn(`Skipping Dish No ${dishNo} due to missing base item name.`);
-            continue;
-        }
-
-        const variations = rows.map(row => {
-            const variationMatch = (row.item_name || '').match(/\(([^)]+)\)/);
-            const variationName = variationMatch ? variationMatch[1].trim() : 'Regular';
-            return {
-                name: variationName,
-                price: parseFloat(row.price)
-            };
-        }).filter(v => v.name && !isNaN(v.price));
-
-        if (variations.length === 0) {
-            console.warn(`Skipping Dish No ${dishNo} due to no valid variations.`);
-            continue;
-        };
-
-        finalItems.push({
-            item_name: baseItemName,
-            item_name_th: baseItemNameTh,
-            item_description: firstRow.item_description || '',
-            item_description_th: firstRow.item_description_th || '',
-            section: firstRow.section,
-            image_url: firstRow.image_url || '',
-            variations: variations,
-            choice_groups: firstRow.choice_groups || '',
-        });
-    }
-    
-    if (finalItems.length === 0) {
-        return { error: "No valid menu items could be extracted. Check 'Dish No' and 'price' columns." };
-    }
-
-    return { data: finalItems };
-}
-
-function processChoiceGroupImportData(rawData: any[]): { error?: string; data?: z.infer<typeof ChoiceGroupImportSchema>[] } {
+// Extracted processing function for Choice Groups
+function processChoiceGroupData(rawData: any[]): { error: string } | { data: ChoiceGroupImportData[] } {
     if (!rawData || rawData.length === 0) {
-        return { error: 'CSV file for choice groups is empty or invalid.' };
+        return { error: 'Choice group CSV is empty or invalid.' };
     }
     const requiredHeaders = ['group_name', 'quantity_minimum', 'quantity_maximum', 'option_name', 'option_price'];
-    const headers = Object.keys(rawData[0]);
-    if (!requiredHeaders.every(h => headers.includes(h))) {
-        return { error: `Choice group CSV is missing required headers. Required: ${requiredHeaders.join(', ')}` };
+    if (!requiredHeaders.every(h => Object.keys(rawData[0]).includes(h))) {
+        return { error: `Choice group CSV is missing required headers. Must include: ${requiredHeaders.join(', ')}.` };
     }
 
-    const groupsMap = new Map<string, z.infer<typeof ChoiceGroupImportSchema>>();
-
+    const groupsMap = new Map<string, ChoiceGroupImportData>();
     for (const row of rawData) {
         if (!row.group_name) continue;
-
         if (!groupsMap.has(row.group_name)) {
             groupsMap.set(row.group_name, {
                 group_name: row.group_name,
@@ -1687,7 +1687,6 @@ function processChoiceGroupImportData(rawData: any[]): { error?: string; data?: 
                 options: [],
             });
         }
-
         const group = groupsMap.get(row.group_name)!;
         if (row.option_name) {
              group.options.push({
@@ -1697,140 +1696,239 @@ function processChoiceGroupImportData(rawData: any[]): { error?: string; data?: 
             });
         }
     }
-
-    const finalData = Array.from(groupsMap.values());
-    if (finalData.length === 0) {
-        return { error: 'No valid group data found in the choice group CSV.' };
-    }
-    return { data: finalData };
+    return { data: Array.from(groupsMap.values()) };
 }
 
-export async function refreshAllFromSheetsAction(restaurantId: number) {
-    try {
-        const restaurantDetails = await getRestaurantHeaderData(restaurantId);
-        if (!restaurantDetails) {
-            return { errors: ['Restaurant not found.'] };
-        }
-        
-        const { menuImportUrl, choiceGroupImportUrl } = restaurantDetails;
-        
-        if (!menuImportUrl && !choiceGroupImportUrl) {
-            return { errors: ['No import URLs are configured in Settings.'] };
-        }
-        
-        const errors: string[] = [];
-        let menuStatus = "Not attempted.";
-        let choiceStatus = "Not attempted.";
-        let choiceData: z.infer<typeof ChoiceGroupImportSchema>[] = [];
-
-        // Import Choice Groups FIRST
-        if (choiceGroupImportUrl) {
-            const choiceCsv = await parseCsvFromUrl(choiceGroupImportUrl);
-            if (choiceCsv.error || !choiceCsv.data) {
-                errors.push(`Choice Group Import Failed: ${choiceCsv.error || 'No data found'}`);
-            } else {
-                const processedChoiceData = processChoiceGroupImportData(choiceCsv.data);
-                if (processedChoiceData.error || !processedChoiceData.data) {
-                    errors.push(`Choice Group Import Failed: ${processedChoiceData.error || 'Processing resulted in no data'}`);
-                } else {
-                    choiceData = processedChoiceData.data; // Store for menu import
-                    const choiceResult = await importChoiceGroupsAction(restaurantId, choiceData, { wipeData: true });
-                    if (choiceResult?.error) {
-                        errors.push(`Choice Group Import Failed: ${choiceResult.error}`);
-                    } else {
-                        choiceStatus = `Success (${choiceResult.count} groups imported).`;
-                    }
-                }
-            }
-        }
-
-        // Then Import Menu
-        if (menuImportUrl) {
-            const menuCsv = await parseCsvFromUrl(menuImportUrl);
-            if (menuCsv.error || !menuCsv.data) {
-                errors.push(`Menu Import Failed: ${menuCsv.error || 'No data found'}`);
-            } else {
-                const processingResult = processMenuImportData(menuCsv.data);
-                if (processingResult.error || !processingResult.data) {
-                    errors.push(`Menu Import Failed: ${processingResult.error || 'Processing resulted in no data.'}`);
-                } else {
-                    const menuResult = await importMenuItemsAction(restaurantId, processingResult.data, choiceData, { wipeData: true });
-                    if (menuResult?.error) {
-                        errors.push(menuResult.error);
-                    } else {
-                        menuStatus = `Success (${menuResult.created} items imported).`;
-                    }
-                }
-            }
-        }
-
-        revalidatePath('/');
-        
-        if (errors.length > 0) {
-            return { success: false, menuStatus, choiceStatus, errors };
-        }
-        return { success: true, menuStatus, choiceStatus };
-
-    } catch (e: any) {
-        console.error('Refresh from sheets failed:', e);
-        return { errors: [e.message || 'An unexpected error occurred during refresh.'] };
+// Extracted processing function for Menu Items
+function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
+    if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
+        return { error: 'Menu CSV appears to be empty or invalid.' };
     }
+    const requiredHeaders = ['Dish No', 'item_name', 'section', 'price'];
+    if (!requiredHeaders.every(h => Object.keys(rawData[0]).includes(h))) {
+        return { error: `Menu CSV is missing required headers. Must include: ${requiredHeaders.join(', ')}.` };
+    }
+    
+    const itemsByDishNo = new Map<string, any[]>();
+    for (const row of rawData) {
+        const dishNo = row['Dish No'];
+        if (!dishNo || String(dishNo).trim() === '') continue;
+        if (!itemsByDishNo.has(dishNo)) {
+            itemsByDishNo.set(dishNo, []);
+        }
+        itemsByDishNo.get(dishNo)!.push(row);
+    }
+    
+    const finalItems: MenuItemImportData[] = [];
+    for (const [dishNo, rows] of itemsByDishNo.entries()) {
+        const firstRow = rows[0];
+        const baseItemName = (firstRow.item_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        const baseItemNameTh = (firstRow.item_name_th || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        if (!baseItemName) continue;
+
+        const variations = rows.map(row => {
+            const variationMatch = (row.item_name || '').match(/\(([^)]+)\)/);
+            const variationName = variationMatch ? variationMatch[1].trim() : 'Regular';
+            return { name: variationName, price: parseFloat(row.price) };
+        }).filter(v => v.name && !isNaN(v.price));
+        if (variations.length === 0) continue;
+
+        finalItems.push({
+            item_name: baseItemName, item_name_th: baseItemNameTh,
+            item_description: firstRow.item_description || '', item_description_th: firstRow.item_description_th || '',
+            section: firstRow.section, image_url: firstRow.image_url || '',
+            variations: variations, choice_groups: firstRow.choice_groups || '',
+        });
+    }
+    if (finalItems.length === 0) {
+        return { error: "No valid menu items found in CSV. Check 'Dish No' and 'price' columns." };
+    }
+    return { data: finalItems };
 }
+
+
+// --- AUTHENTICATION ACTIONS ---
+const LoginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1, 'Password is required.'),
+  redirect_to: z.string().optional(),
+});
 
 export async function loginAction(formData: FormData) {
-  const email = formData.get('email') as string;
-  const password = formData.get('password') as string;
-  const redirectToPath = formData.get('redirect_to') as string;
-
-  const mongo = await clientPromise;
-  const db = mongo.db('Deegwa');
-  const usersCollection = db.collection('users');
-
-  let user = await usersCollection.findOne({ email });
-
-  if (!user && email === 'admin@menuaid.com' && password === 'password123') {
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const result = await usersCollection.insertOne({
-      email: 'admin@menuaid.com',
-      password: hashedPassword,
-      name: 'Admin',
-      role: 'admin',
-      createdAt: new Date(),
-    });
-    user = await usersCollection.findOne({ _id: result.insertedId });
-  }
-
-  if (user && (await bcrypt.compare(password, user.password))) {
-    
-    if (user.role === 'client') {
-        const restaurant = await db.collection('restaurants').findOne({ id: user.restaurantId });
-        if (!restaurant?.clientDetails?.isApproved) {
-            return redirect('/login?status=pending_approval');
-        }
+    const validatedFields = LoginSchema.safeParse(Object.fromEntries(formData.entries()));
+    if (!validatedFields.success) {
+      redirect('/login?error=Invalid%20fields');
     }
-    
+
+    const { email, password, redirect_to } = validatedFields.data;
+
+    const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+    const user = await usersCollection.findOne({ email });
+
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+        redirect('/login?error=Invalid%20credentials');
+    }
+
     const session = await getIronSession<SessionData>(cookies(), sessionOptions);
     session.isLoggedIn = true;
     session.username = user.name;
-    session.role = user.role as 'admin' | 'client';
+    session.role = user.role;
     session.restaurantId = user.restaurantId;
     await session.save();
-    
-    let finalRedirectTo = redirectToPath && !redirectToPath.startsWith('/login') ? redirectToPath : '/admin';
-    if (user.role === 'client' && user.restaurantId) {
-        finalRedirectTo = `/?restaurant_id=${user.restaurantId}`;
-    }
 
-    return redirect(finalRedirectTo);
-  }
-
-  return redirect('/login');
+    redirect(redirect_to || '/admin');
 }
 
 export async function logoutAction() {
-  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-  session.destroy();
-  redirect('/login');
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    session.destroy();
+    redirect('/login');
+}
+
+const SignUpSchema = z.object({
+    name: z.string().min(1, 'Your name is required.'),
+    email: z.string().email('Please enter a valid email.'),
+    password: z.string().min(8, 'Password must be at least 8 characters.'),
+    restaurantId: z.number().optional(),
+    newRestaurantData: z.object({
+        name: z.string().min(2),
+        address: z.string().optional(),
+        city: z.string().optional(),
+    }).optional(),
+}).refine(data => data.restaurantId || data.newRestaurantData, {
+    message: "Either an existing restaurant must be selected or a new one created.",
+});
+
+export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSchema>) {
+    noStore();
+    const validatedFields = SignUpSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid sign-up data.' };
+    }
+
+    const { name, email, password, restaurantId, newRestaurantData } = validatedFields.data;
+    
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const usersCollection = db.collection('users');
+        const restaurantsCollection = db.collection('restaurants');
+        
+        const existingUser = await usersCollection.findOne({ email });
+        if (existingUser) {
+            return { error: 'A user with this email already exists.' };
+        }
+
+        let finalRestaurantId = restaurantId;
+
+        if (newRestaurantData) {
+            const result = await createRestaurantAction(newRestaurantData);
+            if (result.error || !result.newRestaurant) {
+                return { error: result.error || 'Failed to create new restaurant.' };
+            }
+            finalRestaurantId = result.newRestaurant.id;
+        }
+
+        if (!finalRestaurantId) {
+            return { error: 'Restaurant ID is missing.' };
+        }
+
+        const restaurant = await restaurantsCollection.findOne({ id: finalRestaurantId });
+        if (!restaurant) {
+            return { error: 'Selected restaurant could not be found.' };
+        }
+        if (restaurant.clientDetails) {
+            return { error: 'This restaurant has already been onboarded.' };
+        }
+        
+        const hashedPassword = await bcrypt.hash(password, 10);
+        
+        // Onboard client with pending approval
+        const clientDetails = {
+            isLive: false,
+            isApproved: false, // Explicitly set to pending
+            contactName: name,
+            contactEmail: email,
+            subscription: {
+                amount: 0,
+                frequency: 'monthly' as const,
+                lengthInMonths: 1,
+            }
+        };
+
+        const [userResult, restaurantResult] = await Promise.all([
+            usersCollection.insertOne({
+                name,
+                email,
+                password: hashedPassword,
+                role: 'client',
+                restaurantId: finalRestaurantId,
+                createdAt: new Date(),
+            }),
+             restaurantsCollection.updateOne(
+                { id: finalRestaurantId },
+                { $set: { clientDetails } }
+            )
+        ]);
+
+        if (!userResult.acknowledged || !restaurantResult.acknowledged) {
+            // Rollback logic might be needed here in a real app
+            return { error: 'Failed to complete sign-up.' };
+        }
+        
+        return { success: true };
+        
+    } catch (e) {
+        console.error(e);
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+const AddRestaurantSchema = z.object({
+    name: z.string().min(2, "Restaurant name must be at least 2 characters."),
+    address: z.string().optional(),
+    city: z.string().optional(),
+});
+type AddRestaurantValues = z.infer<typeof AddRestaurantSchema>;
+
+export async function createRestaurantAction(data: AddRestaurantValues) {
+    const validatedFields = AddRestaurantSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { error: 'Invalid restaurant data.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+        
+        const existing = await restaurantsCollection.findOne({ restaurant_name: validatedFields.data.name });
+        if(existing) {
+            return { error: 'A restaurant with this name already exists.' };
+        }
+
+        // Find the highest existing ID to increment from
+        const lastRestaurant = await restaurantsCollection.find().sort({ id: -1 }).limit(1).toArray();
+        const newId = (lastRestaurant[0]?.id || 0) + 1;
+        
+        const newRestaurant = {
+            id: newId,
+            restaurant_name: validatedFields.data.name,
+            street_address: validatedFields.data.address || 'No address provided',
+            city: validatedFields.data.city || 'No city provided',
+            menu: { foods: [], menu_sections: [], toppings: {} },
+            createdAt: new Date()
+        };
+
+        await restaurantsCollection.insertOne(newRestaurant);
+
+        revalidatePath('/admin');
+        return { success: true, newRestaurant: { id: newRestaurant.id, restaurant_name: newRestaurant.restaurant_name } };
+
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to create restaurant.' };
+    }
 }
 
 const OnboardingFormSchema = z.object({
@@ -1843,30 +1941,38 @@ const OnboardingFormSchema = z.object({
         lengthInMonths: z.coerce.number().int().min(1, 'Subscription must be at least 1 month.'),
     })
 });
-
 type OnboardingFormValues = z.infer<typeof OnboardingFormSchema>;
 
 export async function onboardClientAction(restaurantId: number, data: OnboardingFormValues) {
     const validatedFields = OnboardingFormSchema.safeParse(data);
     if (!validatedFields.success) {
-        return { error: 'Invalid data provided.' };
+        return { error: 'Invalid onboarding data.' };
     }
-
+    
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        
-        const clientDetailsPayload = { ...validatedFields.data, isApproved: true };
+        const restaurantsCollection = db.collection('restaurants');
 
-        const result = await db.collection('restaurants').updateOne(
-            { id: restaurantId },
-            { $set: { clientDetails: clientDetailsPayload } }
-        );
-
-        if (result.matchedCount === 0) {
-            return { error: 'Restaurant not found to onboard.' };
+        const existing = await restaurantsCollection.findOne({ id: restaurantId });
+        if (!existing) {
+            return { error: 'Restaurant not found.' };
         }
+        if (existing.clientDetails && !existing.clientDetails.deletedAt) {
+            return { error: 'This restaurant has already been onboarded.' };
+        }
+        
+        const clientDetails = {
+            ...validatedFields.data,
+            isApproved: true, // Admin onboarding bypasses pending approval
+            onboardedAt: new Date()
+        };
 
+        await restaurantsCollection.updateOne(
+            { id: restaurantId },
+            { $set: { clientDetails } }
+        );
+        
         revalidatePath('/admin');
         return { success: true };
     } catch (e) {
@@ -1875,36 +1981,41 @@ export async function onboardClientAction(restaurantId: number, data: Onboarding
     }
 }
 
-const UpdateClientDetailsSchema = z.object({
-    contactName: z.string(),
-    contactEmail: z.string().email(),
-    isLive: z.boolean(),
-    isApproved: z.boolean(),
+
+export async function getOnboardedClientsAction() {
+    const clients = await getOnboardedClients();
+    return JSON.parse(JSON.stringify(clients));
+}
+
+const ClientDetailsUpdateSchema = z.object({
+    contactName: z.string().optional(),
+    contactEmail: z.string().email().optional(),
+    isLive: z.boolean().optional(),
+    isApproved: z.boolean().optional(),
     subscription: z.object({
-        amount: z.coerce.number(),
-        frequency: z.enum(['monthly', 'annual']),
-        lengthInMonths: z.coerce.number().int(),
-    })
+        amount: z.coerce.number().optional(),
+        frequency: z.enum(['monthly', 'annual']).optional(),
+        lengthInMonths: z.coerce.number().int().optional(),
+    }).deepPartial().optional(),
 }).deepPartial();
 
-export async function updateClientDetailsAction(restaurantId: number, data: z.infer<typeof UpdateClientDetailsSchema>) {
-    const validatedFields = UpdateClientDetailsSchema.safeParse(data);
+export async function updateClientDetailsAction(restaurantId: number, data: any) {
+    const validatedFields = ClientDetailsUpdateSchema.safeParse(data);
     if (!validatedFields.success) {
-        return { error: 'Invalid data provided.' };
+        return { error: 'Invalid update data.' };
     }
 
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-
+        const restaurantsCollection = db.collection('restaurants');
+        
         const updateFields: { [key: string]: any } = {};
         for (const [key, value] of Object.entries(validatedFields.data)) {
             if (value !== undefined) {
-                if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                 if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
                     for (const [subKey, subValue] of Object.entries(value)) {
-                         if (subValue !== undefined) {
-                             updateFields[`clientDetails.${key}.${subKey}`] = subValue;
-                         }
+                        updateFields[`clientDetails.${key}.${subKey}`] = subValue;
                     }
                 } else {
                     updateFields[`clientDetails.${key}`] = value;
@@ -1913,16 +2024,16 @@ export async function updateClientDetailsAction(restaurantId: number, data: z.in
         }
         
         if (Object.keys(updateFields).length === 0) {
-            return { success: true, message: 'No fields to update.' };
+            return { success: true };
         }
 
         const result = await db.collection('restaurants').updateOne(
-            { id: restaurantId, clientDetails: { $exists: true } },
+            { id: restaurantId },
             { $set: updateFields }
         );
 
-        if (result.matchedCount === 0) {
-            return { error: 'Client not found or no changes made.' };
+        if (result.modifiedCount === 0) {
+            console.warn(`Client details for restaurant ${restaurantId} not updated.`);
         }
 
         revalidatePath('/admin');
@@ -1933,71 +2044,7 @@ export async function updateClientDetailsAction(restaurantId: number, data: z.in
     }
 }
 
-export async function deonboardClientsAction(restaurantIds: number[]) {
-    if (!restaurantIds || restaurantIds.length === 0) {
-        return { error: 'No clients selected for de-onboarding.' };
-    }
-
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        const restaurantsCollection = db.collection('restaurants');
-        
-        const clientsToDeonboard = await restaurantsCollection.find(
-            { id: { $in: restaurantIds } },
-            { projection: { id: 1, _id: 0, clientDetails: 1 } }
-        ).toArray();
-
-        const result = await restaurantsCollection.updateMany(
-            { id: { $in: restaurantIds }, "clientDetails.deletedAt": { $exists: false } },
-            { $set: { "clientDetails.deletedAt": new Date().toISOString() } }
-        );
-
-        if (result.modifiedCount === 0) {
-            console.warn(`No clients were marked as deleted. They might have already been deleted.`);
-        }
-
-        revalidatePath('/admin');
-        
-        const deonboardedClients = clientsToDeonboard.map(c => c.clientDetails);
-
-        return { success: true, count: result.modifiedCount, deonboardedClients };
-    } catch (e) {
-        console.error(e);
-        return { error: 'Failed to de-onboard clients.' };
-    }
-}
-
-export async function bulkRestoreClientsAction(clientDetailsList: any[]) {
-     if (!clientDetailsList || clientDetailsList.length === 0) {
-        return { error: 'No clients to restore.' };
-    }
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        const restaurantsCollection = db.collection('restaurants');
-
-        const bulkOps = clientDetailsList.map(clientDetails => ({
-            updateOne: {
-                filter: { "clientDetails.contactEmail": clientDetails.contactEmail },
-                update: { $set: { clientDetails: clientDetails } }
-            }
-        }));
-
-        if (bulkOps.length > 0) {
-            const result = await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
-        }
-        
-        revalidatePath('/admin');
-        return { success: true, count: clientDetailsList.length };
-    } catch (e) {
-        console.error(e);
-        return { error: 'Failed to restore clients.' };
-    }
-}
-
-
-const ClientImportSchema = z.object({
+const ClientImportDataSchema = z.object({
     restaurant_id: z.number(),
     contact_name: z.string(),
     contact_email: z.string().email(),
@@ -2007,193 +2054,181 @@ const ClientImportSchema = z.object({
     subscription_frequency: z.enum(['monthly', 'annual']),
     subscription_length_in_months: z.number().int(),
 });
-type ClientImportData = z.infer<typeof ClientImportSchema>;
-
+type ClientImportData = z.infer<typeof ClientImportDataSchema>;
 
 export async function importClientsAction(
     data: ClientImportData[],
-    options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' } = {}
+    options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' }
 ) {
-    const validatedData = z.array(ClientImportSchema).safeParse(data);
+    const validatedData = z.array(ClientImportDataSchema).safeParse(data);
     if (!validatedData.success) {
-        console.error(validatedData.error);
-        return { error: 'Invalid data format passed to server action.' };
+        return { error: 'Invalid import data structure.' };
     }
-    
-    const { wipeData = false, duplicateHandling = 'overwrite' } = options;
+    const { wipeData, duplicateHandling } = options;
 
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const restaurantsCollection = db.collection('restaurants');
-        let wipedCount = 0;
 
+        let wipedCount = 0;
         if (wipeData) {
             const result = await restaurantsCollection.updateMany(
-                { clientDetails: { $exists: true } },
-                { $set: { "clientDetails.deletedAt": new Date().toISOString() } }
+                { "clientDetails": { $exists: true } },
+                { $set: { "clientDetails.deletedAt": new Date() } }
             );
             wipedCount = result.modifiedCount;
         }
 
-        const existingClientIds = new Set(
-            (await restaurantsCollection.find({ clientDetails: { $exists: true, $ne: null }, "clientDetails.deletedAt": { $exists: false } }, { projection: { id: 1 } }).toArray()).map(r => r.id)
+        const existingClients = new Map(
+            (await restaurantsCollection.find({ "clientDetails": { $exists: true } }).toArray())
+            .map(r => [r.id, r.clientDetails])
         );
-
-        const clientsToCreate: any[] = [];
-        const clientsToUpdate: any[] = [];
+        
+        let createdCount = 0;
+        let updatedCount = 0;
         let skippedCount = 0;
 
-        for (const clientData of validatedData.data) {
-            const clientDetailsPayload = {
-                contactName: clientData.contact_name,
-                contactEmail: clientData.contact_email,
-                isLive: clientData.is_live,
-                isApproved: clientData.is_approved ?? true,
+        for (const client of validatedData.data) {
+            const clientDetails = {
+                isLive: client.is_live,
+                isApproved: client.is_approved ?? true,
+                contactName: client.contact_name,
+                contactEmail: client.contact_email,
                 subscription: {
-                    amount: clientData.subscription_amount,
-                    frequency: clientData.subscription_frequency,
-                    lengthInMonths: clientData.subscription_length_in_months,
-                },
+                    amount: client.subscription_amount,
+                    frequency: client.subscription_frequency,
+                    lengthInMonths: client.subscription_length_in_months,
+                }
             };
-
-            if (existingClientIds.has(clientData.restaurant_id)) {
+            
+            if (existingClients.has(client.restaurant_id)) {
                 if (duplicateHandling === 'skip') {
                     skippedCount++;
                     continue;
                 }
-                // overwrite
-                clientsToUpdate.push({
-                    filter: { id: clientData.restaurant_id },
-                    update: { $set: { clientDetails: clientDetailsPayload } }
-                });
+                // Overwrite
+                await restaurantsCollection.updateOne(
+                    { id: client.restaurant_id },
+                    { $set: { clientDetails }, $unset: { "clientDetails.deletedAt": "" } }
+                );
+                updatedCount++;
             } else {
-                // new client
-                clientsToCreate.push({
-                    filter: { id: clientData.restaurant_id },
-                    update: { $set: { clientDetails: clientDetailsPayload } }
-                });
-            }
-        }
-        
-        const bulkOps = [
-            ...clientsToCreate.map(c => ({ updateOne: c })),
-            ...clientsToUpdate.map(u => ({ updateOne: u })),
-        ];
-
-        let createdCount = clientsToCreate.length;
-        let updatedCount = clientsToUpdate.length;
-        
-        if (bulkOps.length > 0) {
-            const result = await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
-            if (result.isOk()) {
-                // ok
-            } else {
-                 return { error: 'Bulk write operation failed.' };
+                // New client
+                await restaurantsCollection.updateOne(
+                    { id: client.restaurant_id },
+                    { $set: { clientDetails } }
+                );
+                createdCount++;
             }
         }
         
         revalidatePath('/admin');
         return { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wipedCount };
-
     } catch (e: any) {
         console.error(e);
-        return { error: e.message || 'An unexpected error occurred during client import.' };
+        return { error: e.message || 'An unexpected error occurred during import.' };
     }
 }
 
-const AddRestaurantSchema = z.object({
-    name: z.string().min(2, "Restaurant name is required."),
-    address: z.string().optional(),
-    city: z.string().optional(),
-});
-export async function createRestaurantAction(data: z.infer<typeof AddRestaurantSchema>) {
-    const validatedFields = AddRestaurantSchema.safeParse(data);
-    if (!validatedFields.success) {
-        return { error: "Invalid restaurant data." };
-    }
-    
-    const { name, address, city } = validatedFields.data;
-
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        const restaurantsCollection = db.collection('restaurants');
-        
-        const existing = await restaurantsCollection.findOne({ restaurant_name: name, city: city });
-        if (existing) {
-            return { error: "A restaurant with this name and city already exists." };
-        }
-        
-        const newId = Math.floor(100000 + Math.random() * 900000);
-        
-        const newRestaurant = {
-            id: newId,
-            restaurant_name: name,
-            street_address: address,
-            city: city,
-            // Add other default fields for a new restaurant
-            menu: { foods: [], toppings: {}, menu_sections: [] },
-            schedules: [],
-        };
-        
-        await restaurantsCollection.insertOne(newRestaurant);
-        
-        const result = {
-            id: newRestaurant.id,
-            restaurant_name: newRestaurant.restaurant_name,
-            street_address: newRestaurant.street_address,
-            city: newRestaurant.city,
-        }
-
-        return { success: true, newRestaurant: result };
-    } catch (e: any) {
-        console.error(e);
-        return { error: "Failed to create new restaurant in database." };
-    }
-}
-
-export async function bulkUpdateClientsAction(
-    clientIds: number[],
-    update: { field: 'isLive' | 'subscription.amount', value: boolean | number }
-) {
-    if (!clientIds || clientIds.length === 0) {
+export async function deonboardClientsAction(restaurantIds: number[]) {
+    if (!restaurantIds || restaurantIds.length === 0) {
         return { error: 'No clients selected.' };
     }
-
+    
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const restaurantsCollection = db.collection('restaurants');
-
-        const originalClients = await restaurantsCollection.find(
-            { id: { $in: clientIds } },
+        
+        const clientsToDeonboard = await restaurantsCollection.find(
+            { id: { $in: restaurantIds } },
             { projection: { id: 1, clientDetails: 1 } }
         ).toArray();
 
-        if (originalClients.length === 0) {
-            return { error: 'No matching clients found to update.' };
-        }
-
-        const fieldPath = `clientDetails.${update.field}`;
-
         const result = await restaurantsCollection.updateMany(
-            { id: { $in: clientIds } },
-            { $set: { [fieldPath]: update.value } }
+            { id: { $in: restaurantIds } },
+            { $set: { "clientDetails.deletedAt": new Date() } }
         );
 
+        if (result.modifiedCount !== restaurantIds.length) {
+            console.warn("Mismatch in deonboarding count.");
+        }
+
         revalidatePath('/admin');
-        return { success: true, count: result.modifiedCount, originalClients: JSON.parse(JSON.stringify(originalClients)) };
+        return { success: true, count: result.modifiedCount, deonboardedClients: JSON.parse(JSON.stringify(clientsToDeonboard)) };
     } catch (e) {
         console.error(e);
-        return { error: 'Failed to bulk update clients.' };
+        return { error: 'Failed to de-onboard clients.' };
+    }
+}
+
+export async function bulkRestoreClientsAction(clients: any[]) {
+    if (!clients || clients.length === 0) {
+        return { error: 'No clients to restore.' };
+    }
+    const clientIds = clients.map(c => c.id);
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+        
+        await restaurantsCollection.updateMany(
+            { id: { $in: clientIds } },
+            { $unset: { "clientDetails.deletedAt": "" } }
+        );
+        
+        revalidatePath('/admin');
+        return { success: true };
+    } catch (e) {
+        console.error(e);
+        return { error: 'Failed to restore clients.' };
+    }
+}
+
+const BulkUpdateClientsSchema = z.object({
+  field: z.enum(['isLive', 'subscription.amount']),
+  value: z.any(),
+});
+
+export async function bulkUpdateClientsAction(
+    restaurantIds: number[],
+    data: { field: 'isLive' | 'subscription.amount', value: any }
+) {
+    const validatedData = BulkUpdateClientsSchema.safeParse(data);
+    if (!validatedData.success) {
+        return { error: "Invalid bulk update data." };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const restaurantsCollection = db.collection('restaurants');
+        
+        const originalClients = await restaurantsCollection.find(
+            { id: { $in: restaurantIds } },
+            { projection: { id: 1, clientDetails: 1 } }
+        ).toArray();
+        
+        await restaurantsCollection.updateMany(
+            { id: { $in: restaurantIds } },
+            { $set: { [`clientDetails.${validatedData.data.field}`]: validatedData.data.value } }
+        );
+        
+        revalidatePath('/admin');
+        return { success: true, originalClients: JSON.parse(JSON.stringify(originalClients)) };
+
+    } catch (e: any) {
+        return { error: e.message || 'Failed to bulk update clients.' };
     }
 }
 
 export async function bulkRestoreClientDetailsAction(originalClients: any[]) {
     if (!originalClients || originalClients.length === 0) {
-        return { error: 'No client details to restore.' };
+        return { error: 'No clients to restore.' };
     }
+    
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
@@ -2202,569 +2237,277 @@ export async function bulkRestoreClientDetailsAction(originalClients: any[]) {
         const bulkOps = originalClients.map(client => ({
             updateOne: {
                 filter: { id: client.id },
-                update: { $set: { clientDetails: client.clientDetails } },
+                update: { $set: { clientDetails: client.clientDetails } }
             }
         }));
-
-        const result = await restaurantsCollection.bulkWrite(bulkOps);
+        
+        await restaurantsCollection.bulkWrite(bulkOps);
 
         revalidatePath('/admin');
-        return { success: true, count: result.modifiedCount };
+        return { success: true };
     } catch (e) {
         console.error(e);
         return { error: 'Failed to restore client details.' };
     }
 }
 
-const passwordSchema = z.string().min(8, { message: 'Password must be at least 8 characters long.' })
-  .regex(/[a-z]/, { message: 'Password must contain at least one lowercase letter.' })
-  .regex(/[A-Z]/, { message: 'Password must contain at least one uppercase letter.' })
-  .regex(/[0-9]/, { message: 'Password must contain at least one number.' });
-
-const SignUpSchema = z.object({
-  name: z.string(),
-  email: z.string().email(),
-  password: passwordSchema,
-  restaurantId: z.number().optional(),
-  newRestaurantData: z.object({
-    name: z.string(),
-    address: z.string().optional(),
-    city: z.string().optional(),
-  }).optional(),
-}).refine(data => data.restaurantId || data.newRestaurantData, {
-  message: "Restaurant information is required.",
-});
-
-export async function signUpAndOnboardClientAction(data: z.infer<typeof SignUpSchema>): Promise<{ error?: string; success?: boolean }> {
+export async function bulkTranslateItemsAction(restaurantId: number, itemIds: string[]) {
     try {
-        const validatedFields = SignUpSchema.safeParse(data);
-        if (!validatedFields.success) {
-            return { error: 'Invalid sign-up data.' };
-        }
-        
-        const { name, email, password, restaurantId, newRestaurantData } = validatedFields.data;
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        const usersCollection = db.collection('users');
-        const restaurantsCollection = db.collection('restaurants');
-        
-        const existingUser = await usersCollection.findOne({ email });
-        if (existingUser) {
-            return { error: 'A user with this email address already exists.' };
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
+        if (!restaurant) {
+            return { error: 'Restaurant not found.' };
         }
         
-        let finalRestaurantId = restaurantId;
-        if (newRestaurantData) {
-            const creationResult = await createRestaurantAction(newRestaurantData);
-            if (creationResult.error || !creationResult.newRestaurant) {
-                return { error: creationResult.error || 'Failed to create new restaurant during sign-up.' };
-            }
-            finalRestaurantId = creationResult.newRestaurant.id;
+        const numericItemIds = itemIds.map(id => parseInt(id, 10));
+        
+        const itemsToTranslate = restaurant.menu.foods.filter((item: any) => 
+            numericItemIds.includes(item.id) && (!item.name_th || !item.description_th)
+        );
+        
+        if (itemsToTranslate.length === 0) {
+            return { count: 0 };
         }
+        
+        const originalItemsForUndo = JSON.parse(JSON.stringify(itemsToTranslate));
 
-        if (!finalRestaurantId) {
-             return { error: 'Could not determine the restaurant for this sign-up.' };
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 10);
-        await usersCollection.insertOne({
-            email,
-            password: hashedPassword,
-            name,
-            role: 'client',
-            createdAt: new Date(),
-            restaurantId: finalRestaurantId,
+        const textsToTranslate = itemsToTranslate.flatMap((item: any) => [item.food_name, item.description]);
+        
+        const translationResult = await translateText({
+            texts: textsToTranslate,
+            targetLanguage: 'Thai',
         });
         
-        const clientDetailsPayload = {
-            contactName: name,
-            contactEmail: email,
-            isLive: false,
-            isApproved: false,
-            subscription: {
-                amount: 0,
-                frequency: 'monthly' as 'monthly' | 'annual',
-                lengthInMonths: 1,
-            },
-        };
-
-        await restaurantsCollection.updateOne(
-            { id: finalRestaurantId },
-            { $set: { clientDetails: clientDetailsPayload } }
-        );
-
-        return { success: true };
-
-    } catch (e: any) {
-        console.error(e);
-        return { error: 'An unexpected error occurred. Please try again later.' };
-    }
-}
-
-export async function bulkTranslateItemsAction(restaurantId: number, itemIds: string[]) {
-    noStore();
-    if (!itemIds || itemIds.length === 0) {
-        return { error: 'No items selected for translation.' };
-    }
-
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        const restaurantsCollection = db.collection('restaurants');
-
-        const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
-        if (!restaurant) return { error: 'Restaurant not found.' };
-
-        const numericItemIds = itemIds.map(id => parseInt(id, 10));
-        const selectedItems = restaurant.menu.foods.filter((item: any) => numericItemIds.includes(item.id));
-
-        const originalItemsForUndo = selectedItems.map((item: any) => ({
-            id: item.id,
-            food_name: item.food_name,
-            description: item.description,
-            food_name_th: item.food_name_th,
-            description_th: item.description_th,
-        }));
-
-        const toTranslateToTh: { id: number, name: string, description: string }[] = [];
-        const toTranslateToEn: { id: number, name_th: string, description_th: string }[] = [];
-
-        for (const item of selectedItems) {
-            const needsThTranslation = (item.food_name && !item.food_name_th) || (item.description && !item.description_th);
-            const needsEnTranslation = (item.food_name_th && !item.food_name) || (item.description_th && !item.description);
-
-            if (needsThTranslation) {
-                toTranslateToTh.push({
-                    id: item.id,
-                    name: item.food_name || '',
-                    description: item.description || ''
-                });
-            } else if (needsEnTranslation) {
-                toTranslateToEn.push({
-                    id: item.id,
-                    name_th: item.food_name_th || '',
-                    description_th: item.description_th || ''
-                });
-            }
+        if (!translationResult.translations || translationResult.translations.length !== textsToTranslate.length) {
+            return { error: 'AI translation failed or returned incomplete data.' };
         }
         
-        if (toTranslateToTh.length === 0 && toTranslateToEn.length === 0) {
-            return { success: true, message: 'No items with missing translations were selected.', count: 0 };
-        }
-        
-        const bulkOps: any[] = [];
-        let translatedCount = 0;
-
-        // Translate to Thai
-        if (toTranslateToTh.length > 0) {
-            const texts = toTranslateToTh.flatMap(item => [item.name, item.description]);
-            const { translations } = await translateText({ texts, targetLanguage: 'Thai' });
-
-            if (translations && translations.length === texts.length) {
-                for (let i = 0; i < toTranslateToTh.length; i++) {
-                    const item = toTranslateToTh[i];
-                    const translatedName = translations[i * 2];
-                    const translatedDescription = translations[i * 2 + 1];
-
-                    bulkOps.push({
-                        updateOne: {
-                            filter: { id: restaurantId, "menu.foods.id": item.id },
-                            update: { $set: { "menu.foods.$.food_name_th": translatedName, "menu.foods.$.description_th": translatedDescription } }
-                        }
-                    });
+        let translationIndex = 0;
+        const bulkOps = itemsToTranslate.map((item: any) => {
+            const name_th = translationResult.translations[translationIndex++];
+            const description_th = translationResult.translations[translationIndex++];
+            return {
+                updateOne: {
+                    filter: { id: restaurantId, 'menu.foods.id': item.id },
+                    update: { $set: { 'menu.foods.$.food_name_th': name_th, 'menu.foods.$.description_th': description_th } }
                 }
-                translatedCount += toTranslateToTh.length;
-            }
-        }
-        
-        // Translate to English
-        if (toTranslateToEn.length > 0) {
-            const texts = toTranslateToEn.flatMap(item => [item.name_th, item.description_th]);
-            const { translations } = await translateText({ texts, targetLanguage: 'English' });
+            };
+        });
 
-            if (translations && translations.length === texts.length) {
-                for (let i = 0; i < toTranslateToEn.length; i++) {
-                    const item = toTranslateToEn[i];
-                    const translatedName = translations[i * 2];
-                    const translatedDescription = translations[i * 2 + 1];
-
-                    bulkOps.push({
-                        updateOne: {
-                            filter: { id: restaurantId, "menu.foods.id": item.id },
-                            update: { $set: { "menu.foods.$.food_name": translatedName, "menu.foods.$.description": translatedDescription } }
-                        }
-                    });
-                }
-                 translatedCount += toTranslateToEn.length;
-            }
-        }
-        
-        if (bulkOps.length > 0) {
-            await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
-        }
+        await db.collection('restaurants').bulkWrite(bulkOps);
 
         revalidatePath('/');
-        return { success: true, count: translatedCount, originalItems: originalItemsForUndo };
+        return { success: true, count: itemsToTranslate.length, originalItems: originalItemsForUndo };
 
     } catch (e: any) {
         console.error(e);
-        return { error: e.message || 'An unexpected error occurred during translation.' };
+        return { error: 'An unexpected error occurred during bulk translation.' };
     }
 }
 
-export async function bulkRestoreItemTranslationsAction(
-    restaurantId: number,
-    originalItems: { id: number; food_name: string; description: string; food_name_th: string; description_th: string }[]
-) {
-    if (!originalItems || originalItems.length === 0) {
-        return { error: 'No items to restore.' };
-    }
+export async function bulkRestoreItemTranslationsAction(restaurantId: number, originalItems: any[]) {
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        const restaurantsCollection = db.collection('restaurants');
 
         const bulkOps = originalItems.map(item => ({
             updateOne: {
-                filter: { id: restaurantId, "menu.foods.id": item.id },
-                update: {
-                    $set: {
-                        "menu.foods.$.food_name": item.food_name,
-                        "menu.foods.$.description": item.description,
-                        "menu.foods.$.food_name_th": item.food_name_th,
-                        "menu.foods.$.description_th": item.description_th,
-                    }
-                }
+                filter: { id: restaurantId, 'menu.foods.id': item.id },
+                update: { $set: { 'menu.foods.$.food_name_th': item.food_name_th, 'menu.foods.$.description_th': item.description_th } }
             }
         }));
 
-        if (bulkOps.length > 0) {
-            await restaurantsCollection.bulkWrite(bulkOps, { ordered: false });
-        }
-        
+        await db.collection('restaurants').bulkWrite(bulkOps);
+
         revalidatePath('/');
         return { success: true };
-
-    } catch (e) {
+    } catch (e: any) {
         console.error(e);
         return { error: 'Failed to restore item translations.' };
     }
 }
 
-export async function bulkTranslateChoiceGroupsAction(
-    restaurantId: number,
-    groupIds: number[],
-    overwrite: boolean = false
-) {
-    noStore();
-    if (!groupIds || groupIds.length === 0) {
-        return { error: 'No choice groups selected for translation.' };
-    }
 
+export async function bulkTranslateChoiceGroupsAction(restaurantId: number, groupIds: number[], overwrite: boolean = false) {
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        const restaurantsCollection = db.collection('restaurants');
-
-        const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
-        if (!restaurant) return { error: 'Restaurant not found.' };
-
-        const allGroups = Object.values(restaurant.menu.toppings || {}) as ToppingGroup[];
-        const selectedGroups = allGroups.filter(group => groupIds.includes(group.id));
-        const originalGroupsForUndo = JSON.parse(JSON.stringify(selectedGroups));
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+        if (!restaurant || !restaurant.menu?.toppings) {
+            return { error: 'Restaurant or choice groups not found.' };
+        }
+        
+        const allGroups = Object.values(restaurant.menu.toppings);
+        
+        const groupsToProcess = allGroups.filter((group: any) => groupIds.includes(group.id));
 
         if (!overwrite) {
-            const conflicts: { name: string; current_th: string }[] = [];
-            for (const group of selectedGroups) {
-                if (group.name_th && group.name_th.trim() !== '') {
-                    conflicts.push({ name: group.name, current_th: group.name_th });
-                }
-                for (const option of group.options) {
-                    if (option.name_th && option.name_th.trim() !== '') {
-                        conflicts.push({ name: `${group.name} > ${option.name}`, current_th: option.name_th });
-                    }
-                }
-            }
+            const conflicts = groupsToProcess
+                .filter((group: any) => group.name_th || group.options.some((opt: any) => opt.name_th))
+                .map((group: any) => ({ name: group.name, current_th: group.name_th || '(options have translation)' }));
+                
             if (conflicts.length > 0) {
-                return { success: true, count: 0, conflicts };
+                return { conflicts };
             }
         }
         
-        const textsToTranslate: {
-          original: string;
-          type: 'groupName' | 'groupDesc' | 'optionName';
-          groupId: number;
-          optionId?: number;
-        }[] = [];
+        const originalGroupsForUndo = JSON.parse(JSON.stringify(groupsToProcess));
 
-        for (const group of selectedGroups) {
-            if (group.name && (!group.name_th || overwrite)) {
-                textsToTranslate.push({ original: group.name, type: 'groupName', groupId: group.id });
-            }
-            if (group.description && (!group.description_th || overwrite)) {
-                 textsToTranslate.push({ original: group.description, type: 'groupDesc', groupId: group.id });
-            }
-            for (const option of group.options) {
-                if (option.name && (!option.name_th || overwrite)) {
-                    textsToTranslate.push({ original: option.name, type: 'optionName', groupId: group.id, optionId: option.id });
-                }
-            }
-        }
-        
-        if (textsToTranslate.length === 0) {
-            return { success: true, message: 'No fields with missing translations were found.', count: 0 };
-        }
+        const textsToTranslate = groupsToProcess.flatMap((group: any) => [
+            group.name,
+            group.description,
+            ...group.options.map((opt: any) => opt.name)
+        ]);
 
-        const { translations } = await translateText({ texts: textsToTranslate.map(t => t.original), targetLanguage: 'Thai' });
-
-        if (!translations || translations.length !== textsToTranslate.length) {
-            return { error: 'AI translation failed to return the expected number of translations.' };
-        }
-        
-        const groupUpdates = new Map<number, ToppingGroup>();
-        for (const group of selectedGroups) {
-            groupUpdates.set(group.id, JSON.parse(JSON.stringify(group)));
-        }
-
-        translations.forEach((translatedText, index) => {
-            const mapping = textsToTranslate[index];
-            const group = groupUpdates.get(mapping.groupId);
-            if (!group) return;
-
-            if (mapping.type === 'groupName') {
-                group.name_th = translatedText;
-            } else if (mapping.type === 'groupDesc') {
-                group.description_th = translatedText;
-            } else if (mapping.type === 'optionName' && mapping.optionId !== undefined) {
-                const option = group.options.find(o => o.id === mapping.optionId);
-                if (option) {
-                    option.name_th = translatedText;
-                }
-            }
+        const result = await translateText({
+            texts: textsToTranslate,
+            targetLanguage: 'Thai',
         });
         
+        if (!result.translations || result.translations.length !== textsToTranslate.length) {
+            return { error: 'AI translation failed or returned incomplete data.' };
+        }
+
+        let translationIndex = 0;
         const updatePayload: { [key: string]: any } = {};
-        for(const [groupId, updatedGroup] of groupUpdates.entries()) {
-            updatePayload[`menu.toppings.${groupId}`] = updatedGroup;
-        }
 
-        if (Object.keys(updatePayload).length > 0) {
-             await restaurantsCollection.updateOne({ id: restaurantId }, { $set: updatePayload });
-        }
+        for (const group of groupsToProcess) {
+            const translatedGroupName = result.translations[translationIndex++];
+            const translatedGroupDesc = result.translations[translationIndex++];
+            updatePayload[`menu.toppings.${group.id}.name_th`] = translatedGroupName;
+            updatePayload[`menu.toppings.${group.id}.description_th`] = translatedGroupDesc;
 
-        revalidatePath('/');
-        return { success: true, count: selectedGroups.length, originalGroups: originalGroupsForUndo };
-
-    } catch (e: any) {
-        console.error(e);
-        if (e instanceof Error && e.message.includes('conflict')) {
-            return { error: `Database path conflict detected. This is a bug. Error: ${e.message}`};
-        }
-        return { error: e.message || 'An unexpected error occurred during choice group translation.' };
-    }
-}
-
-
-export async function bulkRestoreChoiceGroupTranslationsAction(restaurantId: number, originalGroups: ToppingGroup[]) {
-    if (!originalGroups || originalGroups.length === 0) {
-        return { error: 'No groups to restore.' };
-    }
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        
-        const updatePayload: { [key: string]: any } = {};
-        for(const group of originalGroups) {
-            updatePayload[`menu.toppings.${group.id}`] = group;
+            const updatedOptions = group.options.map((opt: any) => ({
+                ...opt,
+                name_th: result.translations[translationIndex++]
+            }));
+            updatePayload[`menu.toppings.${group.id}.options`] = updatedOptions;
         }
 
         await db.collection('restaurants').updateOne(
             { id: restaurantId },
             { $set: updatePayload }
         );
-        
-        revalidatePath('/');
-        return { success: true };
 
-    } catch (e) {
+        revalidatePath('/choice-groups');
+        return { success: true, count: groupsToProcess.length, originalGroups: originalGroupsForUndo };
+    } catch (e: any) {
         console.error(e);
-        return { error: 'Failed to restore section translations.' };
+        return { error: 'An unexpected error occurred during bulk translation.' };
     }
 }
 
-export async function bulkUpdateChoiceGroupOptionPricesAction(
-    restaurantId: number,
-    groupId: number,
-    optionIds: number[],
-    adjustment: { type: 'increase' | 'decrease'; valueType: 'fixed' | 'percentage'; amount: number }
-) {
-    if (!optionIds || optionIds.length === 0) {
-        return { error: 'No options selected.' };
-    }
 
+export async function bulkRestoreChoiceGroupTranslationsAction(restaurantId: number, originalGroups: any[]) {
+     if (!originalGroups || originalGroups.length === 0) {
+        return { error: 'No groups to restore.' };
+    }
+    
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         
-        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
-        if (!restaurant) return { error: 'Restaurant not found.' };
-
-        const group = restaurant.menu.toppings?.[groupId];
-        if (!group) return { error: 'Choice group not found.' };
-
-        const originalOptions = JSON.parse(JSON.stringify(group.options.filter((opt: any) => optionIds.includes(opt.id))));
-
-        const updatedOptions = group.options.map((option: any) => {
-            if (optionIds.includes(option.id)) {
-                let newPrice = option.price;
-                if (adjustment.valueType === 'fixed') {
-                    newPrice = adjustment.type === 'increase' ? newPrice + adjustment.amount : newPrice - adjustment.amount;
-                } else { // percentage
-                    const multiplier = 1 + (adjustment.type === 'increase' ? adjustment.amount / 100 : -adjustment.amount / 100);
-                    newPrice *= multiplier;
-                }
-                option.price = Math.max(0, Math.round(newPrice * 100) / 100);
-            }
-            return option;
-        });
+        const updatePayload: { [key: string]: any } = {};
+        for(const group of originalGroups) {
+            updatePayload[`menu.toppings.${group.id}.name_th`] = group.name_th;
+            updatePayload[`menu.toppings.${group.id}.description_th`] = group.description_th;
+            updatePayload[`menu.toppings.${group.id}.options`] = group.options;
+        }
 
         await db.collection('restaurants').updateOne(
-          { id: restaurantId },
-          { $set: { [`menu.toppings.${groupId}.options`]: updatedOptions } }
+            { id: restaurantId },
+            { $set: updatePayload }
         );
 
-        revalidatePath('/choice-groups');
-        return { success: true, originalOptions };
-    } catch (e) {
-        console.error(e);
-        return { error: 'Failed to bulk update option prices.' };
-    }
-}
-
-
-export async function bulkRestoreChoiceGroupOptionPricesAction(
-    restaurantId: number,
-    groupId: number,
-    originalOptions: ToppingOption[]
-) {
-     if (!originalOptions || originalOptions.length === 0) {
-        return { error: 'No options to restore.' };
-    }
-
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        
-        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId });
-        if (!restaurant) return { error: 'Restaurant not found for undo.' };
-
-        const group = restaurant.menu.toppings?.[groupId];
-        if (!group) return { error: 'Choice group not found for undo.' };
-
-        const originalOptionsMap = new Map(originalOptions.map(opt => [opt.id, opt]));
-
-        const restoredOptions = group.options.map((option: any) => {
-            if (originalOptionsMap.has(option.id)) {
-                return originalOptionsMap.get(option.id);
-            }
-            return option;
-        });
-
-        await db.collection('restaurants').updateOne(
-          { id: restaurantId },
-          { $set: { [`menu.toppings.${groupId}.options`]: restoredOptions } }
-        );
-        
         revalidatePath('/choice-groups');
         return { success: true };
     } catch (e) {
         console.error(e);
-        return { error: 'Failed to restore option prices.' };
+        return { error: 'Failed to restore choice group translations.' };
     }
 }
 
-export async function translateAllSectionsAction(restaurantId: number, options?: { sections: string[] }) {
+
+export async function translateAllSectionsAction(restaurantId: number, options?: { sections?: string[] }) {
     noStore();
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
+        
         const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.menu_sections': 1 } });
         if (!restaurant || !restaurant.menu?.menu_sections) {
-            return { error: 'Menu sections not found.' };
+            return { error: 'Restaurant or sections not found.' };
         }
-
-        const originalSections = JSON.parse(JSON.stringify(restaurant.menu.menu_sections));
-        let sectionsToProcess = restaurant.menu.menu_sections;
         
-        if(options?.sections) {
-            sectionsToProcess = sectionsToProcess.filter((s: any) => options.sections.includes(s.name));
-        }
-
-        const textsToTranslate: { original: string; name: string }[] = [];
-        const conflicts: { name: string; current_th: string }[] = [];
-
-        for (const section of sectionsToProcess) {
-            if (section.name && (!section.name_th || options?.sections)) {
-                if (section.name_th && options?.sections) {
-                     conflicts.push({ name: section.name, current_th: section.name_th });
-                } else if (section.name) {
-                     textsToTranslate.push({ original: section.name, name: section.name });
-                }
+        const allSections = restaurant.menu.menu_sections;
+        let sectionsToTranslate;
+        let conflicts: { name: string; current_th: string }[] = [];
+        
+        if (options?.sections) {
+            sectionsToTranslate = allSections.filter(s => options.sections!.includes(s.name));
+        } else {
+            conflicts = allSections.filter(s => s.name_th).map(s => ({ name: s.name, current_th: s.name_th }));
+            if (conflicts.length > 0) {
+                return { conflicts };
             }
+            sectionsToTranslate = allSections.filter(s => !s.name_th);
+        }
+
+        if (sectionsToTranslate.length === 0) {
+            if (options?.sections) return { message: 'Selected sections already have translations.' };
+            return { translatedCount: 0 };
+        }
+
+        const originalSectionsForUndo = JSON.parse(JSON.stringify(sectionsToTranslate));
+
+        const namesToTranslate = sectionsToTranslate.map(s => s.name);
+        const result = await translateText({ texts: namesToTranslate, targetLanguage: 'Thai' });
+
+        if (!result.translations || result.translations.length !== namesToTranslate.length) {
+            return { error: 'AI translation failed.' };
         }
         
-        if (conflicts.length > 0 && !options?.sections) {
-            return { success: true, conflicts };
-        }
+        const bulkOps = sectionsToTranslate.map((section, index) => ({
+            updateOne: {
+                filter: { id: restaurantId, 'menu.menu_sections.name': section.name },
+                update: { $set: { 'menu.menu_sections.$.name_th': result.translations[index] } }
+            }
+        }));
+
+        await db.collection('restaurants').bulkWrite(bulkOps);
         
-        if (textsToTranslate.length === 0) {
-            return { success: true, translatedCount: 0, overwrittenCount: options?.sections?.length };
-        }
-
-        const { translations } = await translateText({ texts: textsToTranslate.map(t => t.original), targetLanguage: 'Thai' });
-        
-        if (!translations || translations.length !== textsToTranslate.length) {
-            return { error: 'AI translation failed to return expected number of translations.' };
-        }
-
-        const bulkOps = translations.map((translatedText, index) => {
-            const sectionName = textsToTranslate[index].name;
-            return {
-                updateOne: {
-                    filter: { id: restaurantId, 'menu.menu_sections.name': sectionName },
-                    update: { $set: { 'menu.menu_sections.$.name_th': translatedText } }
-                }
-            };
-        });
-
-        if (bulkOps.length > 0) {
-            await db.collection('restaurants').bulkWrite(bulkOps, { ordered: false });
-        }
-
         revalidatePath('/');
-        return { success: true, translatedCount: textsToTranslate.length, overwrittenCount: options?.sections?.length, originalSections };
+        return { 
+            translatedCount: sectionsToTranslate.length, 
+            overwrittenCount: options?.sections?.length || 0,
+            originalSections: originalSectionsForUndo 
+        };
     } catch (e: any) {
-        console.error(e);
-        return { error: e.message || 'An unexpected error occurred during section translation.' };
+        return { error: e.message };
     }
 }
 
-export async function restoreAllSectionTranslationsAction(restaurantId: number, originalSections: MenuSection[]) {
-     if (!originalSections || originalSections.length === 0) {
+export async function restoreAllSectionTranslationsAction(restaurantId: number, originalSections: any[]) {
+    if (!originalSections || originalSections.length === 0) {
         return { error: 'No sections to restore.' };
     }
+    
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         
-        await db.collection('restaurants').updateOne(
-            { id: restaurantId },
-            { $set: { 'menu.menu_sections': originalSections } }
-        );
+        const bulkOps = originalSections.map(section => ({
+            updateOne: {
+                filter: { id: restaurantId, 'menu.menu_sections.name': section.name },
+                update: { $set: { 'menu.menu_sections.$.name_th': section.name_th } }
+            }
+        }));
+
+        await db.collection('restaurants').bulkWrite(bulkOps);
         
         revalidatePath('/');
         return { success: true };
-
     } catch (e) {
         console.error(e);
         return { error: 'Failed to restore section translations.' };
