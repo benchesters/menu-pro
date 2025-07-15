@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { ScrollArea } from '../ui/scroll-area';
 
 interface ImportDialogProps {
   restaurantId: number;
@@ -79,7 +80,6 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
     for (const [dishNo, rows] of itemsByDishNo.entries()) {
         const firstRow = rows[0];
         
-        // Use the item_name from the first row and remove any variation text in parentheses
         const baseItemName = (firstRow.item_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
         const baseItemNameTh = (firstRow.item_name_th || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
 
@@ -134,6 +134,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
   const [wipeData, setWipeData] = useState(false);
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
   const [duplicateHandling, setDuplicateHandling] = useState<DuplicateHandling>('overwrite');
+  const [importLog, setImportLog] = useState<string[]>([]);
   const { toast } = useToast();
   const router = useRouter();
   const { t } = useTranslations();
@@ -154,6 +155,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     setCounts({ items: 0, variations: 0 });
     setWipeData(false);
     setDuplicateHandling('overwrite');
+    setImportLog([]);
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -244,20 +246,26 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
       return;
     }
     setError(null);
+    setImportLog([`Starting menu import for ${parsedData.length} items...`]);
     startTransition(async () => {
-      const result = await importMenuItemsAction(restaurantId, parsedData, { wipeData, duplicateHandling });
+      const result = await importMenuItemsAction(restaurantId, parsedData, { wipeData, duplicateHandling }, (message) => setImportLog(prev => [...prev, message]));
       if (result?.error) {
         setError(result.error);
+        setImportLog(prev => [...prev, `Error: ${result.error}`]);
       } else {
         let description = `Created ${result.created} new items, updated ${result.updated}, and skipped ${result.skipped}.`;
         if (result.wiped) {
             description = `Replaced the entire menu with ${result.created} new items.`
         }
+        setImportLog(prev => [...prev, `Import successful: ${description}`]);
         toast({
           title: 'Import Successful',
           description,
         });
-        setIsOpen(false);
+        setTimeout(() => {
+            setIsOpen(false);
+            router.refresh();
+        }, 2000);
       }
     });
   };
@@ -423,22 +431,28 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
                   <span>{error}</span>
               </div>
           )}
-          {!error && isReadyToImport && (
+          {!error && isReadyToImport && !isPending && (
               <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
                   <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  {isPending ? (
-                      <span>Importing... this may take a moment.</span>
-                  ) : wipeData ? (
-                  <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong>.</span>
-                  ) : (
-                  <span>Data processed successfully. Found <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong> to import.</span>
-                  )}
+                   { wipeData ? (
+                        <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong>.</span>
+                    ) : (
+                        <span>Data processed successfully. Found <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong> to import.</span>
+                    )}
               </div>
           )}
+           {isPending && (
+              <ScrollArea className="h-40 w-full rounded-md border p-4 bg-muted/50">
+                <div className="text-sm font-mono space-y-1">
+                  {importLog.map((log, i) => <p key={i}>{log}</p>)}
+                </div>
+              </ScrollArea>
+            )}
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setIsOpen(false)}>{t('CANCEL')}</Button>
             <Button onClick={handleImport} disabled={isPending || isFetching || !isReadyToImport || !!error}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isPending ? 'Processing...' : (wipeData ? 'Wipe & Import' : 'Import Menu')}
             </Button>
           </DialogFooter>

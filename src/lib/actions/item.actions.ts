@@ -62,7 +62,7 @@ async function saveImageFromDataUri(
 const VariationSchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1, 'Variation name cannot be empty.'),
-  price: z.string().transform(val => Number(val)).refine(val => !isNaN(val) && val >= 0, { message: 'Price must be a positive number.' }),
+  price: z.coerce.number().refine(val => !isNaN(val) && val >= 0, { message: 'Price must be a positive number.' }),
 });
 
 const ItemSchema = z.object({
@@ -112,8 +112,8 @@ export async function createItemAction(
     const newVariations = variations.map((v) => ({
       id: Math.floor(Math.random() * 1000000000),
       name: v.name,
-      price: v.price,
-      price_before_discount: v.price,
+      price: Number(v.price),
+      price_before_discount: Number(v.price),
       code: new ObjectId().toString(),
       remote_code: '',
       container_price: 0,
@@ -248,15 +248,15 @@ export async function updateItemAction(
           return {
             ...existingVar,
             name: v.name,
-            price: v.price,
+            price: Number(v.price),
             topping_ids: finalToppingIds,
           };
         }
         return {
           id: Math.floor(Math.random() * 1000000000),
           name: v.name,
-          price: v.price,
-          price_before_discount: v.price,
+          price: Number(v.price),
+          price_before_discount: Number(v.price),
           code: new ObjectId().toString(),
           remote_code: '',
           container_price: 0,
@@ -851,11 +851,13 @@ export async function _importMenuItems(
     restaurantId: number,
     parsedData: any[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
+    progressCallback?: (message: string) => void,
     choiceGroupsData?: any[]
 ) {
   noStore();
   
   if (!Array.isArray(parsedData)) {
+    progressCallback?.('Error: Invalid data format. Expected an array.');
     return { error: 'Invalid data format: expected array' };
   }
   
@@ -867,15 +869,17 @@ export async function _importMenuItems(
 
   const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
   if (!restaurant) {
+    progressCallback?.(`Error: Restaurant with ID ${restaurantId} not found.`);
     return { error: 'Restaurant not found.' };
   }
   
-  const finalChoiceGroups = Array.isArray(choiceGroupsData) ? choiceGroupsData : Object.values(restaurant?.menu?.toppings || {});
+  const finalChoiceGroups = Array.isArray(choiceGroupsData) && choiceGroupsData.length > 0 ? choiceGroupsData : Object.values(restaurant?.menu?.toppings || {});
   const choiceGroupMap = new Map((finalChoiceGroups || []).map((g: any) => [g.group_name || g.name, g.id]));
 
   let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
   
   if (wipeData) {
+    progressCallback?.('Wipe option is ON. Marking all active menu items as deleted...');
     existingFoods.forEach((food: any) => {
         if (!food.deletedAt) {
             food.deletedAt = new Date().toISOString();
@@ -883,21 +887,27 @@ export async function _importMenuItems(
     });
   }
 
-  const existingFoodMap = new Map(existingFoods.map((f: any) => [f.food_name, f]));
+  const existingFoodMap = new Map(existingFoods.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
   let createdCount = 0;
   let updatedCount = 0;
   let skippedCount = 0;
 
   for (const item of parsedData) {
-      if (!item || !item.item_name) continue; // Skip invalid items
+      if (!item || !item.item_name) {
+          progressCallback?.(`Skipping invalid row: ${JSON.stringify(item)}`);
+          continue;
+      }
       
-      if (existingFoodMap.has(item.item_name) && !wipeData) {
+      const itemName = item.item_name;
+      if (existingFoodMap.has(itemName) && !wipeData) {
           if (duplicateHandling === 'skip') {
               skippedCount++;
+              progressCallback?.(`Skipping duplicate item: "${itemName}"`);
               continue;
           }
-          // Overwrite logic
-          const existingItem = existingFoodMap.get(item.item_name);
+          
+          progressCallback?.(`Updating existing item: "${itemName}"`);
+          const existingItem = existingFoodMap.get(itemName);
           existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
           existingItem.description = item.item_description || existingItem.description;
           existingItem.description_th = item.item_description_th || existingItem.description_th;
@@ -917,7 +927,7 @@ export async function _importMenuItems(
                   code: new ObjectId().toString(),
               }),
               name: v.name,
-              price: v.price,
+              price: Number(v.price) || 0,
               topping_ids: toppingIds,
           }));
           
@@ -926,7 +936,7 @@ export async function _importMenuItems(
           }
           updatedCount++;
       } else {
-          // Create new item
+          progressCallback?.(`Creating new item: "${itemName}"`);
           const choiceGroupsString = item.choice_groups || '';
           const toppingIds = choiceGroupsString.split('|')
               .map((name: string) => choiceGroupMap.get(name?.trim()))
@@ -936,7 +946,7 @@ export async function _importMenuItems(
           const newVariations = variations.map((v: any) => ({
               id: Math.floor(Math.random() * 1000000000),
               name: v.name,
-              price: v.price,
+              price: Number(v.price) || 0,
               topping_ids: toppingIds
           }));
           
@@ -951,7 +961,13 @@ export async function _importMenuItems(
               food_image_url: item.image_url || '',
               variations: newVariations
           };
-          existingFoods.push(newFood);
+          
+          const existingIndex = existingFoods.findIndex((f: any) => f.food_name === itemName);
+          if (existingIndex > -1) {
+              existingFoods[existingIndex] = newFood;
+          } else {
+              existingFoods.push(newFood);
+          }
           createdCount++;
       }
   }
@@ -964,7 +980,9 @@ export async function _importMenuItems(
 export async function importMenuItemsAction(
   restaurantId: number,
   parsedData: any[],
-  options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' }
+  options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
+  progressCallback?: (message: string) => void,
+  choiceGroupsData?: any[]
 ) {
-    return _importMenuItems(restaurantId, parsedData, options);
+    return _importMenuItems(restaurantId, parsedData, options, progressCallback, choiceGroupsData);
 }
