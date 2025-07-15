@@ -58,7 +58,7 @@ export async function updateChoiceGroupAction(
 const UpdateChoiceGroupOptionSchema = z.object({
   name: z.string().optional(),
   name_th: z.string().optional(),
-  price: z.coerce.number().optional(),
+  price: z.string().transform(val => Number(val)).optional(),
 });
 
 export async function updateChoiceGroupOptionAction(
@@ -798,6 +798,7 @@ export async function _importChoiceGroups(
         }
     }
   const parsedData = Array.from(groupsMap.values());
+  const groupsForReturn = parsedData.map(g => ({ group_name: g.group_name, id: g.group_id ?? Math.floor(1000 + Math.random() * 9000) }));
 
   const mongo = await clientPromise;
   const db = mongo.db('Deegwa');
@@ -820,14 +821,21 @@ export async function _importChoiceGroups(
     });
   }
 
+  const conflicts: { trashed: string[] } = { trashed: [] };
+  let hasConflicts = false;
+
   for (const group of parsedData) {
     const existingGroup = Object.values(newToppings).find((g: any) => g.name === group.group_name);
     
     if (existingGroup && (existingGroup as any).deletedAt && !overwriteTrashed.includes(group.group_name)) {
+        conflicts.trashed.push(group.group_name);
+        hasConflicts = true;
         continue;
     }
 
     const groupId = (existingGroup as any)?.id ?? group.group_id ?? Math.floor(1000 + Math.random() * 9000);
+    const groupForReturn = groupsForReturn.find(g => g.group_name === group.group_name);
+    if(groupForReturn && !groupForReturn.id) groupForReturn.id = groupId;
     
     const newOptions = group.options.map(opt => ({
       id: opt.option_id ?? Math.floor(Math.random() * 1000000000),
@@ -850,13 +858,17 @@ export async function _importChoiceGroups(
       options: newOptions,
     };
   }
+
+  if (hasConflicts) {
+      return { success: false, conflicts };
+  }
   
   await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': newToppings } });
   
   revalidatePath('/choice-groups');
   revalidatePath('/');
   
-  return { success: true, count: parsedData.length, wipedCount };
+  return { success: true, count: parsedData.length, wipedCount, groups: groupsForReturn };
 }
 
 export async function importChoiceGroupsAction(
