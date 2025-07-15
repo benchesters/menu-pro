@@ -873,17 +873,16 @@ export async function importMenuItemsAction(
     const finalChoiceGroups = Array.isArray(choiceGroupsData) ? choiceGroupsData : Object.values(restaurant?.menu?.toppings || {});
     const choiceGroupMap = new Map(finalChoiceGroups.map((g: any) => [g.group_name || g.name, g.id]));
   
-    let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
+    let foodsToSave = wipeData ? [] : (Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : []);
     
+    // When wiping, we mark existing items as deleted instead of removing them immediately
     if (wipeData) {
-      existingFoods.forEach((food: any) => {
-          if (!food.deletedAt) {
-              food.deletedAt = new Date().toISOString();
-          }
-      });
+        const allFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
+        foodsToSave = allFoods.map(food => ({...food, deletedAt: new Date().toISOString()}));
     }
   
-    const existingFoodMap = new Map(existingFoods.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
+    const activeFoodMap = new Map(foodsToSave.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
+    
     let createdCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
@@ -894,13 +893,36 @@ export async function importMenuItemsAction(
         }
         
         const itemName = item.item_name;
-        if (existingFoodMap.has(itemName) && !wipeData) {
+        
+        const choiceGroupsString = item.choice_groups || '';
+        const toppingIds = choiceGroupsString.split('|')
+            .map((name: string) => choiceGroupMap.get(name?.trim()))
+            .filter(Boolean);
+            
+        const variations = Array.isArray(item.variations) ? item.variations : [];
+        const newVariations = variations.map((v: any) => ({
+            id: Math.floor(Math.random() * 1000000000),
+            name: v.name,
+            price: Number(v.price) || 0,
+            topping_ids: toppingIds,
+            // Add other default fields for variation
+            price_before_discount: Number(v.price) || 0,
+            code: new ObjectId().toString(),
+            remote_code: '',
+            container_price: 0,
+            topping_properties: [],
+            unit_pricing: null,
+            total_price: 0,
+            dietary_attributes: {},
+        }));
+            
+        if (activeFoodMap.has(itemName) && !wipeData) {
             if (duplicateHandling === 'skip') {
                 skippedCount++;
                 continue;
             }
             
-            const existingItem = existingFoodMap.get(itemName);
+            const existingItem = activeFoodMap.get(itemName);
             existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
             existingItem.description = item.item_description || existingItem.description;
             existingItem.description_th = item.item_description_th || existingItem.description_th;
@@ -908,40 +930,11 @@ export async function importMenuItemsAction(
             existingItem.section_th = item.section || existingItem.section;
             existingItem.food_image_url = item.image_url || existingItem.food_image_url;
             
-            const choiceGroupsString = item.choice_groups || '';
-            const toppingIds = choiceGroupsString.split('|')
-                .map((name: string) => choiceGroupMap.get(name?.trim()))
-                .filter(Boolean);
-            
-            const variations = Array.isArray(item.variations) ? item.variations : [];
-            existingItem.variations = variations.map((v: any) => ({
-                ...(existingItem.variations.find((ev: any) => ev.name === v.name) || {
-                    id: Math.floor(Math.random() * 1000000000),
-                    code: new ObjectId().toString(),
-                }),
-                name: v.name,
-                price: Number(v.price) || 0,
-                topping_ids: toppingIds,
-            }));
-            
-            if (existingItem.deletedAt) {
-                delete existingItem.deletedAt;
-            }
+            // This was the bug: not updating the variations
+            existingItem.variations = newVariations;
+
             updatedCount++;
         } else {
-            const choiceGroupsString = item.choice_groups || '';
-            const toppingIds = choiceGroupsString.split('|')
-                .map((name: string) => choiceGroupMap.get(name?.trim()))
-                .filter(Boolean);
-                
-            const variations = Array.isArray(item.variations) ? item.variations : [];
-            const newVariations = variations.map((v: any) => ({
-                id: Math.floor(Math.random() * 1000000000),
-                name: v.name,
-                price: Number(v.price) || 0,
-                topping_ids: toppingIds
-            }));
-            
             const newFood = {
                 id: Math.floor(Math.random() * 1000000000),
                 food_name: item.item_name,
@@ -954,163 +947,38 @@ export async function importMenuItemsAction(
                 variations: newVariations
             };
             
-            const existingIndex = existingFoods.findIndex((f: any) => f.food_name === itemName);
-            if (existingIndex > -1) {
-                existingFoods[existingIndex] = newFood;
-            } else {
-                existingFoods.push(newFood);
-            }
+            foodsToSave.push(newFood);
             createdCount++;
         }
     }
   
-    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.foods': existingFoods } });
+    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.foods': foodsToSave } });
     revalidatePath('/');
     return { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wiped: wipeData };
 }
 
-// Add this wrapper function for the UI to use with progress callback
 export async function importMenuItemsWithProgressAction(
     restaurantId: number,
     parsedData: any[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-    progressCallback?: (message: string) => void,
+    progressCallback: (message: string) => void,
     choiceGroupsData?: any[]
 ) {
     progressCallback?.(`Starting menu import for ${parsedData.length} items...`);
     
-    // The main logic is now inside this function, no need for a separate non-progress one
-    // as the callback is optional.
+    const result = await importMenuItemsAction(restaurantId, parsedData, options, choiceGroupsData);
     
-    noStore();
-    
-    if (!Array.isArray(parsedData)) {
-      progressCallback?.('Error: Invalid data format. Expected an array.');
-      return { error: 'Invalid data format: expected array' };
-    }
-    
-    const { wipeData = false, duplicateHandling = 'overwrite' } = options;
-  
-    const mongo = await clientPromise;
-    const db = mongo.db('Deegwa');
-    const restaurantsCollection = db.collection('restaurants');
-  
-    const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
-    if (!restaurant) {
-      progressCallback?.(`Error: Restaurant with ID ${restaurantId} not found.`);
-      return { error: 'Restaurant not found.' };
-    }
-    
-    const finalChoiceGroups = Array.isArray(choiceGroupsData) ? choiceGroupsData : Object.values(restaurant?.menu?.toppings || {});
-    const choiceGroupMap = new Map(finalChoiceGroups.map((g: any) => [g.group_name || g.name, g.id]));
-  
-    let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
-    
-    if (wipeData) {
-      progressCallback?.('Wipe option is ON. Marking all active menu items as deleted...');
-      existingFoods.forEach((food: any) => {
-          if (!food.deletedAt) {
-              food.deletedAt = new Date().toISOString();
-          }
-      });
-    }
-  
-    const existingFoodMap = new Map(existingFoods.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
-    let createdCount = 0;
-    let updatedCount = 0;
-    let skippedCount = 0;
-  
-    for (const item of parsedData) {
-        if (!item || !item.item_name) {
-            progressCallback?.(`Skipping invalid row: ${JSON.stringify(item)}`);
-            continue;
+    if (result.error) {
+        progressCallback?.(`Error: ${result.error}`);
+    } else {
+        let description = `Created ${result.created} new items, updated ${result.updated}, and skipped ${result.skipped}.`;
+        if (result.wiped) {
+            description = `Replaced the entire menu with ${result.created} new items.`
         }
-        
-        const itemName = item.item_name;
-        if (existingFoodMap.has(itemName) && !wipeData) {
-            if (duplicateHandling === 'skip') {
-                skippedCount++;
-                progressCallback?.(`Skipping duplicate item: "${itemName}"`);
-                continue;
-            }
-            
-            progressCallback?.(`Updating existing item: "${itemName}"`);
-            const existingItem = existingFoodMap.get(itemName);
-            existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
-            existingItem.description = item.item_description || existingItem.description;
-            existingItem.description_th = item.item_description_th || existingItem.description_th;
-            existingItem.section = item.section || existingItem.section;
-            existingItem.section_th = item.section || existingItem.section;
-            existingItem.food_image_url = item.image_url || existingItem.food_image_url;
-            
-            const choiceGroupsString = item.choice_groups || '';
-            const toppingIds = choiceGroupsString.split('|')
-                .map((name: string) => choiceGroupMap.get(name?.trim()))
-                .filter(Boolean);
-            
-            const variations = Array.isArray(item.variations) ? item.variations : [];
-            existingItem.variations = variations.map((v: any) => ({
-                ...(existingItem.variations.find((ev: any) => ev.name === v.name) || {
-                    id: Math.floor(Math.random() * 1000000000),
-                    code: new ObjectId().toString(),
-                }),
-                name: v.name,
-                price: Number(v.price) || 0,
-                topping_ids: toppingIds,
-            }));
-            
-            if (existingItem.deletedAt) {
-                delete existingItem.deletedAt;
-            }
-            updatedCount++;
-        } else {
-            progressCallback?.(`Creating new item: "${itemName}"`);
-            const choiceGroupsString = item.choice_groups || '';
-            const toppingIds = choiceGroupsString.split('|')
-                .map((name: string) => choiceGroupMap.get(name?.trim()))
-                .filter(Boolean);
-                
-            const variations = Array.isArray(item.variations) ? item.variations : [];
-            const newVariations = variations.map((v: any) => ({
-                id: Math.floor(Math.random() * 1000000000),
-                name: v.name,
-                price: Number(v.price) || 0,
-                topping_ids: toppingIds
-            }));
-            
-            const newFood = {
-                id: Math.floor(Math.random() * 1000000000),
-                food_name: item.item_name,
-                food_name_th: item.item_name_th || '',
-                description: item.item_description || '',
-                description_th: item.item_description_th || '',
-                section: item.section,
-                section_th: item.section,
-                food_image_url: item.image_url || '',
-                variations: newVariations
-            };
-            
-            const existingIndex = existingFoods.findIndex((f: any) => f.food_name === itemName);
-            if (existingIndex > -1) {
-                existingFoods[existingIndex] = newFood;
-            } else {
-                existingFoods.push(newFood);
-            }
-            createdCount++;
-        }
+        progressCallback?.(`Import successful: ${description}`);
     }
-  
-    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.foods': existingFoods } });
-    revalidatePath('/');
     
-    const result = { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wiped: wipeData };
-    
-    let description = `Created ${result.created} new items, updated ${result.updated}, and skipped ${result.skipped}.`;
-    if (result.wiped) {
-        description = `Replaced the entire menu with ${result.created} new items.`
-    }
-    progressCallback?.(`Import successful: ${description}`);
-
     return result;
 }
 
+    
