@@ -2,7 +2,7 @@
 'use server';
 
 import { ManagementDashboard } from '@/components/layout/ManagementDashboard';
-import { getRestaurantData } from '@/lib/data';
+import { getRestaurantData, getRestaurantList } from '@/lib/data';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import { sessionOptions, type SessionData } from '@/lib/session';
@@ -15,15 +15,34 @@ export default async function ManagementPage({
   const params = await searchParams;
   const session = await getIronSession<SessionData>(cookies(), sessionOptions);
 
-  // If a restaurant_id is specified in the URL, use it.
-  // Otherwise, if the user is a client, use their assigned restaurantId.
-  // Fallback to a default (or the first available restaurant for an admin).
-  const restaurantId = params.restaurant_id 
-    ? parseInt(params.restaurant_id as string) 
-    : session.restaurantId ?? 99999;
+  let restaurantId: number | undefined;
+
+  // 1. If a restaurant_id is specified in the URL, use it (highest priority).
+  if (params.restaurant_id) {
+    restaurantId = parseInt(params.restaurant_id as string);
+  }
+  // 2. If the user is a client, use their assigned restaurantId.
+  else if (session.role === 'client' && session.restaurantId) {
+    restaurantId = session.restaurantId;
+  }
+  // 3. If the user is an admin, use their saved default ID.
+  else if (session.role === 'admin' && session.defaultRestaurantId) {
+    restaurantId = session.defaultRestaurantId;
+  }
   
-  // We only fetch the minimal restaurant data needed for all views initially.
-  // The specific menu, choice groups, or trash data will be fetched inside the dashboard components.
+  // 4. Fallback for admins: get the first restaurant from the list.
+  if (!restaurantId && session.role === 'admin') {
+      const restaurants = await getRestaurantList();
+      if (restaurants.length > 0) {
+          restaurantId = restaurants[0].id;
+      }
+  }
+
+  // Final fallback if no restaurant could be determined.
+  if (!restaurantId) {
+      restaurantId = 99999;
+  }
+  
   const restaurantData = await getRestaurantData(restaurantId, { includeMenu: true });
 
   if (!restaurantData) {

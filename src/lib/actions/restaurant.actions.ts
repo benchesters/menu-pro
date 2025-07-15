@@ -12,6 +12,9 @@ import { parse } from 'papaparse';
 import { getRestaurantData } from '../data';
 import { _importChoiceGroups } from './choice-group.actions';
 import { _importMenuItems } from './item.actions';
+import { getIronSession } from 'iron-session';
+import { cookies } from 'next/headers';
+import { sessionOptions, type SessionData } from '../session';
 
 
 // This function is for internal use by other server actions to avoid circular dependencies
@@ -677,7 +680,9 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
                  choiceStatus = 'Failed';
              } else {
                  choiceStatus = 'Imported';
-                 choiceGroupsDataForMenuImport = groups || [];
+                 if (groups) {
+                    choiceGroupsDataForMenuImport = groups;
+                 }
              }
         } else if (choiceGroupImportUrl) {
              choiceStatus = 'No data in file';
@@ -705,5 +710,41 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
 
     } catch (e: any) {
         return { errors: [e.message] };
+    }
+}
+
+export async function setDefaultRestaurantAction(restaurantId: number) {
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    if (!session.isLoggedIn || !session.username) {
+        return { error: 'You must be logged in to perform this action.' };
+    }
+    
+    if (session.role !== 'admin') {
+        return { error: 'Only administrators can set a default restaurant.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        // Save to user profile in DB
+        await db.collection('users').updateOne(
+            { email: session.username },
+            { $set: { defaultRestaurantId: restaurantId } }
+        );
+
+        // Update session immediately
+        session.defaultRestaurantId = restaurantId;
+        
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { restaurant_name: 1 } });
+        session.defaultRestaurantName = restaurant?.restaurant_name;
+
+        await session.save();
+        
+        revalidatePath('/settings');
+        return { success: true };
+    } catch (e) {
+        console.error('Failed to set default restaurant:', e);
+        return { error: 'An unexpected error occurred.' };
     }
 }

@@ -6,6 +6,8 @@ export interface SessionData {
   username: string;
   role?: 'admin' | 'client';
   restaurantId?: number;
+  defaultRestaurantId?: number;
+  defaultRestaurantName?: string;
 }
 
 export const sessionOptions = {

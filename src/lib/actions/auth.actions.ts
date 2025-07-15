@@ -39,9 +39,25 @@ export async function loginAction(formData: FormData) {
   session.username = user.name;
   session.role = user.role;
   session.restaurantId = user.restaurantId;
+  session.defaultRestaurantId = user.defaultRestaurantId;
+
+  if (user.defaultRestaurantId) {
+      const restaurantsCollection = (await clientPromise).db('Deegwa').collection('restaurants');
+      const defaultRestaurant = await restaurantsCollection.findOne({ id: user.defaultRestaurantId }, { projection: { restaurant_name: 1 } });
+      if (defaultRestaurant) {
+          session.defaultRestaurantName = defaultRestaurant.restaurant_name;
+      }
+  }
+
   await session.save();
 
-  redirect(redirect_to || '/admin');
+  if (user.role === 'admin' && user.defaultRestaurantId) {
+    redirect(redirect_to || `/?restaurant_id=${user.defaultRestaurantId}`);
+  } else if (user.role === 'admin') {
+    redirect(redirect_to || '/admin');
+  } else {
+    redirect(redirect_to || '/');
+  }
 }
 
 export async function logoutAction() {

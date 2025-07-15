@@ -7,6 +7,7 @@ import { AppSidebar } from '@/components/layout/AppSidebar';
 import { Header } from '@/components/layout/Header';
 import { UndoProvider } from '@/components/providers/UndoProvider';
 import { LanguageProvider } from '@/components/providers/LanguageProvider';
+import { SessionProvider } from '@/components/providers/SessionProvider';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
 import { getRestaurantList } from '@/lib/data';
@@ -67,21 +68,23 @@ export default async function RootLayout({
       >
         <UndoProvider>
           <LanguageProvider>
-            {isAppPage ? (
-              // Render the full application layout for authenticated pages
-              <SidebarProvider>
-                <AppSidebar role={session?.role} />
-                <SidebarInset>
-                  <Header restaurants={restaurants} isLoggedIn={session?.isLoggedIn ?? false} username={session?.username} role={session?.role} />
-                  {children}
-                </SidebarInset>
-              </SidebarProvider>
-            ) : (
-              // Render only the page content for public pages
-              children
-            )}
-            <Toaster />
-            <UndoToast />
+            <SessionProvider session={JSON.parse(JSON.stringify(session))}>
+              {isAppPage ? (
+                // Render the full application layout for authenticated pages
+                <SidebarProvider>
+                  <AppSidebar role={session?.role} />
+                  <SidebarInset>
+                    <Header restaurants={restaurants} isLoggedIn={session?.isLoggedIn ?? false} username={session?.username} role={session?.role} />
+                    {children}
+                  </SidebarInset>
+                </SidebarProvider>
+              ) : (
+                // Render only the page content for public pages
+                children
+              )}
+              <Toaster />
+              <UndoToast />
+            </SessionProvider>
           </LanguageProvider>
         </UndoProvider>
       </body>

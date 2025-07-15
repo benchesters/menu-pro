@@ -1,23 +1,28 @@
-
 'use client';
 
-import { useTransition, useEffect } from 'react';
+import { useTransition, useEffect, useState, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import _debounce from 'lodash/debounce';
 import { useTranslations } from '@/hooks/use-translations';
 import type { Restaurant } from '@/lib/types';
-import { updateRestaurantSettingsAction } from '@/lib/actions/restaurant.actions';
+import { updateRestaurantSettingsAction, setDefaultRestaurantAction } from '@/lib/actions/restaurant.actions';
+import { searchRestaurantsAction } from '@/lib/actions/restaurant.actions';
 import { useToast } from '@/hooks/use-toast';
+import { useSession } from '@/hooks/use-session';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Loader2, Languages } from 'lucide-react';
+import { Loader2, Languages, ChevronsUpDown } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { translateText } from '@/ai/flows/translate-text-flow';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+
 
 const SettingsFormSchema = z.object({
   restaurant_name: z.string().min(1, 'Restaurant name is required.'),
@@ -46,8 +51,15 @@ interface SettingsDashboardProps {
 export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
   const { t, language } = useTranslations();
   const { toast } = useToast();
+  const { session } = useSession();
   const [isPending, startTransition] = useTransition();
   const [isAiTranslating, startAiTranslation] = useTransition();
+
+  const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<{ id: number; restaurant_name: string }[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [defaultRestaurantName, setDefaultRestaurantName] = useState('');
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(SettingsFormSchema),
@@ -73,7 +85,44 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
             translationsImportUrl: restaurantData.translationsImportUrl || '',
         });
     }
-  }, [restaurantData, form]);
+    if (session?.defaultRestaurantName) {
+        setDefaultRestaurantName(session.defaultRestaurantName);
+    }
+  }, [restaurantData, form, session]);
+
+  const debouncedSearch = useCallback(
+    _debounce(async (query: string) => {
+        if (query.trim().length < 2) {
+            setSearchResults([]);
+            setIsSearching(false);
+            return;
+        }
+        const results = await searchRestaurantsAction(query);
+        setSearchResults(results);
+        setIsSearching(false);
+    }, 300),
+    []
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    setIsSearching(true);
+    debouncedSearch(searchQuery);
+    return () => debouncedSearch.cancel();
+  }, [searchQuery, debouncedSearch, open]);
+
+  const handleSetDefaultRestaurant = (restaurantId: number, restaurantName: string) => {
+    startTransition(async () => {
+        const result = await setDefaultRestaurantAction(restaurantId);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Default Restaurant Set', description: `Your default restaurant is now ${restaurantName}.`});
+            setDefaultRestaurantName(restaurantName);
+            setOpen(false);
+        }
+    });
+  }
 
 
   const onSubmit = (data: SettingsFormValues) => {
@@ -192,6 +241,61 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
                     </Button>
                 </div>
             </div>
+
+            {session?.role === 'admin' && (
+                <Card className="mb-6">
+                    <CardHeader>
+                        <CardTitle>Admin Settings</CardTitle>
+                        <CardDescription>User-specific settings for administrators.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <FormItem>
+                           <FormLabel>Default Restaurant</FormLabel>
+                            <Popover open={open} onOpenChange={setOpen}>
+                                <PopoverTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        role="combobox"
+                                        className="w-full justify-between"
+                                        disabled={isPending}
+                                    >
+                                        <span className="truncate">
+                                            {defaultRestaurantName || "Select a default restaurant..."}
+                                        </span>
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                    <Command filter={() => 1}>
+                                        <CommandInput 
+                                            placeholder="Search restaurants..."
+                                            value={searchQuery}
+                                            onValueChange={setSearchQuery}
+                                        />
+                                        <CommandList>
+                                            {isSearching && searchQuery.length >= 2 && <div className="p-2 flex justify-center"><Loader2 className="h-4 w-4 animate-spin"/></div>}
+                                            {!isSearching && searchQuery.length >= 2 && searchResults.length === 0 && <CommandEmpty>No restaurant found.</CommandEmpty>}
+                                            <CommandGroup>
+                                                {searchResults.map((restaurant) => (
+                                                    <CommandItem
+                                                        key={restaurant.id}
+                                                        value={restaurant.restaurant_name}
+                                                        onSelect={() => handleSetDefaultRestaurant(restaurant.id, restaurant.restaurant_name)}
+                                                        className="cursor-pointer"
+                                                    >
+                                                        {restaurant.restaurant_name}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
+                           <p className="text-xs text-muted-foreground mt-2">This will be the default restaurant you see when logging in.</p>
+                        </FormItem>
+                    </CardContent>
+                </Card>
+            )}
             
             <Card>
                 <CardHeader>
