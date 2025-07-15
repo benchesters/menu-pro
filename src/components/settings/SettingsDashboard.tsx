@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useTransition, useEffect, useState, useCallback } from 'react';
@@ -63,6 +64,23 @@ export function SettingsDashboard({ restaurantData }: SettingsDashboardProps) {
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(SettingsFormSchema),
+    defaultValues: {
+      restaurant_name: '',
+      restaurant_name_th: '',
+      contactName: '',
+      contact_email: '',
+      phone_number: '',
+      street_address: '',
+      street_address_th: '',
+      city: '',
+      city_th: '',
+      postal_code: '',
+      cuisine: '',
+      cuisine_th: '',
+      menuImportUrl: '',
+      choiceGroupImportUrl: '',
+      translationsImportUrl: '',
+    },
   });
   
   useEffect(() => {
