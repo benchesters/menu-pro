@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -1656,6 +1657,49 @@ function processMenuImportData(rawData: any[]): { error?: string, data?: MenuIte
     return { data: finalItems };
 }
 
+function processChoiceGroupImportData(rawData: any[]): { error?: string; data?: z.infer<typeof ChoiceGroupImportSchema>[] } {
+    if (!rawData || rawData.length === 0) {
+        return { error: 'CSV file for choice groups is empty or invalid.' };
+    }
+    const requiredHeaders = ['group_name', 'quantity_minimum', 'quantity_maximum', 'option_name', 'option_price'];
+    const headers = Object.keys(rawData[0]);
+    if (!requiredHeaders.every(h => headers.includes(h))) {
+        return { error: `Choice group CSV is missing required headers. Required: ${requiredHeaders.join(', ')}` };
+    }
+
+    const groupsMap = new Map<string, z.infer<typeof ChoiceGroupImportSchema>>();
+
+    for (const row of rawData) {
+        if (!row.group_name) continue;
+
+        if (!groupsMap.has(row.group_name)) {
+            groupsMap.set(row.group_name, {
+                group_name: row.group_name,
+                group_name_th: row.group_name_th || '',
+                group_description: row.group_description || '',
+                group_description_th: row.group_description_th || '',
+                quantity_minimum: parseInt(row.quantity_minimum, 10) || 1,
+                quantity_maximum: parseInt(row.quantity_maximum, 10) || 1,
+                options: [],
+            });
+        }
+
+        const group = groupsMap.get(row.group_name)!;
+        if (row.option_name) {
+             group.options.push({
+                option_name: row.option_name,
+                option_name_th: row.option_name_th || '',
+                option_price: parseFloat(row.option_price) || 0,
+            });
+        }
+    }
+
+    const finalData = Array.from(groupsMap.values());
+    if (finalData.length === 0) {
+        return { error: 'No valid group data found in the choice group CSV.' };
+    }
+    return { data: finalData };
+}
 
 export async function refreshAllFromSheetsAction(restaurantId: number) {
     try {
@@ -1683,11 +1727,16 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
             if (choiceCsv.error || !choiceCsv.data) {
                 errors.push(`Choice Group Import Failed: ${choiceCsv.error || 'No data found'}`);
             } else {
-                const choiceResult = await importChoiceGroupsAction(restaurantId, choiceCsv.data, { wipeData: true });
-                if (choiceResult?.error) {
-                    errors.push(`Choice Group Import Failed: ${choiceResult.error}`);
+                const processedChoiceData = processChoiceGroupImportData(choiceCsv.data);
+                if (processedChoiceData.error || !processedChoiceData.data) {
+                    errors.push(`Choice Group Import Failed: ${processedChoiceData.error || 'Processing resulted in no data'}`);
                 } else {
-                    choiceStatus = `Success (${choiceResult.count} groups imported).`;
+                    const choiceResult = await importChoiceGroupsAction(restaurantId, processedChoiceData.data, { wipeData: true });
+                    if (choiceResult?.error) {
+                        errors.push(`Choice Group Import Failed: ${choiceResult.error}`);
+                    } else {
+                        choiceStatus = `Success (${choiceResult.count} groups imported).`;
+                    }
                 }
             }
         }
