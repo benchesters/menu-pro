@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -1063,31 +1064,34 @@ type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 
 export async function importMenuItemsAction(
     restaurantId: number,
-    data: MenuItemImportData[],
+    menuData: MenuItemImportData[],
+    choiceData: z.infer<typeof ChoiceGroupImportSchema>[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' } = {}
 ) {
-    const validatedData = z.array(MenuItemImportSchema).safeParse(data);
-    if (!validatedData.success) {
-        return { error: 'Invalid data format passed to server action.' };
-    }
-    
     const { wipeData = false, duplicateHandling = 'overwrite' } = options;
 
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
-        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
-        if (!restaurant) return { error: 'Restaurant not found.' };
+        const restaurantsCollection = db.collection('restaurants');
 
+        // First, process and update choice groups
+        const choiceResult = await importChoiceGroupsAction(restaurantId, choiceData, { wipeData });
+        if (choiceResult.error) return choiceResult;
+        
+        // Then, process menu items
+        const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
+        if (!restaurant) return { error: 'Restaurant not found after choice group import.' };
+        
         const choiceGroupMap = new Map<string, number>();
         Object.values(restaurant.menu.toppings || {}).forEach((g: any) => {
-            if (g && g.name) {
+            if (g && g.name && !g.deletedAt) {
                 choiceGroupMap.set(normalizeName(g.name), g.id);
             }
         });
-
+        
         const missingGroups = new Set<string>();
-        validatedData.data.forEach(item => {
+        menuData.forEach(item => {
             (item.choice_groups || '').split('|').forEach(rawName => {
                 const name = rawName.trim();
                 if (name && !choiceGroupMap.has(normalizeName(name))) {
@@ -1100,7 +1104,7 @@ export async function importMenuItemsAction(
             const missingGroupsArray = Array.from(missingGroups).map(name => `"${name}"`);
             const formattedList = new Intl.ListFormat('en').format(missingGroupsArray);
             return {
-                error: `The following choice groups were not found: ${formattedList}. Please import them first or correct the names in your file.`
+                error: `Menu Import Failed: The following choice groups were not found: ${formattedList}. Please import them first or correct the names in your file.`
             };
         }
 
@@ -1108,7 +1112,7 @@ export async function importMenuItemsAction(
         let updatedCount = 0;
         let skippedCount = 0;
         
-        const foodsFromCsv = validatedData.data.map((item) => {
+        const foodsFromCsv = menuData.map((item) => {
             const itemId = Math.floor(Math.random() * 1000000000);
             
             const topping_ids = (item.choice_groups || '')
@@ -1703,9 +1707,6 @@ function processChoiceGroupImportData(rawData: any[]): { error?: string; data?: 
 
 export async function refreshAllFromSheetsAction(restaurantId: number) {
     try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        
         const restaurantDetails = await getRestaurantHeaderData(restaurantId);
         if (!restaurantDetails) {
             return { errors: ['Restaurant not found.'] };
@@ -1720,6 +1721,7 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         const errors: string[] = [];
         let menuStatus = "Not attempted.";
         let choiceStatus = "Not attempted.";
+        let choiceData: z.infer<typeof ChoiceGroupImportSchema>[] = [];
 
         // Import Choice Groups FIRST
         if (choiceGroupImportUrl) {
@@ -1731,7 +1733,8 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
                 if (processedChoiceData.error || !processedChoiceData.data) {
                     errors.push(`Choice Group Import Failed: ${processedChoiceData.error || 'Processing resulted in no data'}`);
                 } else {
-                    const choiceResult = await importChoiceGroupsAction(restaurantId, processedChoiceData.data, { wipeData: true });
+                    choiceData = processedChoiceData.data; // Store for menu import
+                    const choiceResult = await importChoiceGroupsAction(restaurantId, choiceData, { wipeData: true });
                     if (choiceResult?.error) {
                         errors.push(`Choice Group Import Failed: ${choiceResult.error}`);
                     } else {
@@ -1751,9 +1754,9 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
                 if (processingResult.error || !processingResult.data) {
                     errors.push(`Menu Import Failed: ${processingResult.error || 'Processing resulted in no data.'}`);
                 } else {
-                    const menuResult = await importMenuItemsAction(restaurantId, processingResult.data, { wipeData: true });
+                    const menuResult = await importMenuItemsAction(restaurantId, processingResult.data, choiceData, { wipeData: true });
                     if (menuResult?.error) {
-                        errors.push(`Menu Import Failed: ${menuResult.error}`);
+                        errors.push(menuResult.error);
                     } else {
                         menuStatus = `Success (${menuResult.created} items imported).`;
                     }
