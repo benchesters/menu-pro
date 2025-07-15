@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Upload, Download, Loader2, FileCheck2, AlertCircle, Trash2, ExternalLink, ChevronsRight, Link, FileUp, Save } from 'lucide-react';
 import { parse, unparse } from 'papaparse';
-import { importChoiceGroupsAction, saveImportUrlAction } from '@/lib/actions/restaurant.actions';
+import { importChoiceGroupsAction, saveImportUrlAction } from '@/lib/actions/choice-group.actions';
 import { useRouter } from 'next/navigation';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
@@ -170,13 +170,13 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
         if (!row.group_name) continue;
 
         if (!groupsMap.has(row.group_name)) {
-            groupsMap.set(row.group_name, {
+             groupsMap.set(row.group_name, {
                 group_name: row.group_name,
                 group_name_th: row.group_name_th || '',
                 group_description: row.group_description || '',
                 group_description_th: row.group_description_th || '',
-                quantity_minimum: parseInt(row.quantity_minimum, 10) || 1,
-                quantity_maximum: parseInt(row.quantity_maximum, 10) || 1,
+                quantity_minimum: row.quantity_minimum != null ? Number(row.quantity_minimum) : 1,
+                quantity_maximum: row.quantity_maximum != null ? Number(row.quantity_maximum) : 1,
                 options: [],
             });
         }
@@ -186,7 +186,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
              group.options.push({
                 option_name: row.option_name,
                 option_name_th: row.option_name_th || '',
-                option_price: parseFloat(row.option_price) || 0,
+                option_price: row.option_price != null ? Number(row.option_price) : 0,
             });
         }
     }
