@@ -644,13 +644,9 @@ export async function bulkRestoreItemPricesAction(
       originalItems.map((item) => [item.itemId, item.variations])
     );
 
-    const foodsToRestore = restaurant.menu.foods.map((food: any) => {
-      const originalVariations = originalItemsMap.get(food.id);
-      if (originalVariations) {
-        return { ...food, variations: originalVariations };
-      }
-      return food;
-    });
+    const foodsToRestore = restaurant.menu.foods.map(
+      (opt: any) => originalItemsMap.get(opt.id) || opt
+    );
 
     await db
       .collection('restaurants')
@@ -853,33 +849,31 @@ export async function bulkRestoreItemTranslationsAction(
 
 export async function _importMenuItems(
     restaurantId: number,
-    parsedData: any[], // Consider defining a stricter type for this
+    parsedData: any[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
     choiceGroupsData?: any[]
 ) {
   noStore();
+  
+  if (!Array.isArray(parsedData)) {
+    return { error: 'Invalid data format: expected array' };
+  }
+  
   const { wipeData = false, duplicateHandling = 'overwrite' } = options;
 
   const mongo = await clientPromise;
   const db = mongo.db('Deegwa');
   const restaurantsCollection = db.collection('restaurants');
 
-  let finalChoiceGroups;
-  if (choiceGroupsData) {
-      finalChoiceGroups = choiceGroupsData;
-  } else {
-      const restaurantForChoices = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
-      finalChoiceGroups = Object.values(restaurantForChoices?.menu?.toppings || {});
-  }
-  
-  const choiceGroupMap = new Map((finalChoiceGroups || []).map((g: any) => [g.group_name || g.name, g.id]));
-
-  const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
+  const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
   if (!restaurant) {
     return { error: 'Restaurant not found.' };
   }
   
-  let existingFoods = restaurant.menu?.foods || [];
+  const finalChoiceGroups = Array.isArray(choiceGroupsData) ? choiceGroupsData : Object.values(restaurant?.menu?.toppings || {});
+  const choiceGroupMap = new Map((finalChoiceGroups || []).map((g: any) => [g.group_name || g.name, g.id]));
+
+  let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
   
   if (wipeData) {
     existingFoods.forEach((food: any) => {
@@ -895,6 +889,8 @@ export async function _importMenuItems(
   let skippedCount = 0;
 
   for (const item of parsedData) {
+      if (!item || !item.item_name) continue; // Skip invalid items
+      
       if (existingFoodMap.has(item.item_name) && !wipeData) {
           if (duplicateHandling === 'skip') {
               skippedCount++;
@@ -909,9 +905,13 @@ export async function _importMenuItems(
           existingItem.section_th = item.section || existingItem.section;
           existingItem.food_image_url = item.image_url || existingItem.food_image_url;
           
-          const toppingIds = (item.choice_groups || '').split('|').map((name: string) => choiceGroupMap.get(name?.trim())).filter(Boolean);
+          const choiceGroupsString = item.choice_groups || '';
+          const toppingIds = choiceGroupsString.split('|')
+              .map((name: string) => choiceGroupMap.get(name?.trim()))
+              .filter(Boolean);
           
-          existingItem.variations = item.variations.map((v: any) => ({
+          const variations = Array.isArray(item.variations) ? item.variations : [];
+          existingItem.variations = variations.map((v: any) => ({
               ...(existingItem.variations.find((ev: any) => ev.name === v.name) || {
                   id: Math.floor(Math.random() * 1000000000),
                   code: new ObjectId().toString(),
@@ -920,14 +920,20 @@ export async function _importMenuItems(
               price: v.price,
               topping_ids: toppingIds,
           }));
+          
           if (existingItem.deletedAt) {
               delete existingItem.deletedAt;
           }
           updatedCount++;
       } else {
           // Create new item
-          const toppingIds = (item.choice_groups || '').split('|').map((name: string) => choiceGroupMap.get(name?.trim())).filter(Boolean);
-          const newVariations = item.variations.map((v: any) => ({
+          const choiceGroupsString = item.choice_groups || '';
+          const toppingIds = choiceGroupsString.split('|')
+              .map((name: string) => choiceGroupMap.get(name?.trim()))
+              .filter(Boolean);
+              
+          const variations = Array.isArray(item.variations) ? item.variations : [];
+          const newVariations = variations.map((v: any) => ({
               id: Math.floor(Math.random() * 1000000000),
               name: v.name,
               price: v.price,

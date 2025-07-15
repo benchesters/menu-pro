@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -625,7 +626,7 @@ async function fetchAndParseCsv(url: string): Promise<{ data: any[], error: stri
              parse(csvText, {
                 header: true,
                 skipEmptyLines: true,
-                complete: (results) => resolve({ data: results.data, error: null }),
+                complete: (results) => resolve({ data: results.data || [], error: null }),
                 error: (error) => resolve({ data: [], error: error.message }),
             });
         });
@@ -644,7 +645,7 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         const errors: string[] = [];
         let menuStatus = 'No URL';
         let choiceStatus = 'No URL';
-        let choiceGroupsForMenuImport: any[] = [];
+        let choiceGroupsDataForMenuImport: any[] = [];
 
         const [menuResult, choiceResult] = await Promise.all([
             fetchAndParseCsv(menuImportUrl || ''),
@@ -653,31 +654,35 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
 
         if (menuImportUrl && menuResult.error) {
             errors.push(`Menu import failed: ${menuResult.error}`);
+            menuStatus = 'Failed';
         }
         
         if (choiceGroupImportUrl && choiceResult.error) {
             errors.push(`Choice group import failed: ${choiceResult.error}`);
+            choiceStatus = 'Failed';
         }
         
         if (errors.length > 0) {
             return { errors };
         }
         
-        if (choiceGroupImportUrl && choiceResult.data.length > 0) {
+        if (choiceGroupImportUrl && Array.isArray(choiceResult.data) && choiceResult.data.length > 0) {
              const choiceImportResult = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
-             if (choiceImportResult.error || !choiceImportResult.groups) {
-                 errors.push(`Choice group processing error: ${choiceImportResult.error || 'Unknown error'}`);
+             if (choiceImportResult.error) {
+                 errors.push(`Choice group processing error: ${choiceImportResult.error}`);
                  choiceStatus = 'Failed';
              } else {
                  choiceStatus = 'Imported';
-                 choiceGroupsForMenuImport = choiceImportResult.groups;
+                 if (choiceImportResult.groups && Array.isArray(choiceImportResult.groups)) {
+                    choiceGroupsDataForMenuImport = choiceImportResult.groups;
+                 }
              }
         } else if (choiceGroupImportUrl) {
              choiceStatus = 'No data in file';
         }
         
-        if (menuImportUrl && menuResult.data.length > 0) {
-             const menuImportResult = await _importMenuItems(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' }, choiceGroupsForMenuImport);
+        if (menuImportUrl && Array.isArray(menuResult.data) && menuResult.data.length > 0) {
+             const menuImportResult = await _importMenuItems(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' }, choiceGroupsDataForMenuImport);
              if (menuImportResult.error) {
                  errors.push(`Menu processing error: ${menuImportResult.error}`);
                  menuStatus = 'Failed';

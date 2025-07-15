@@ -9,7 +9,7 @@ async function getRestaurantsCollection() {
     return db.collection('restaurants');
 }
 
-export async function getRestaurantList(): Promise<Pick<Restaurant, 'id' | 'restaurant_name'>[]> {
+export async function getRestaurantList(): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl' | 'choiceGroupImportUrl' | 'clientDetails'>[]> {
   noStore();
   try {
     const restaurantsCollection = await getRestaurantsCollection();
@@ -17,15 +17,19 @@ export async function getRestaurantList(): Promise<Pick<Restaurant, 'id' | 'rest
       clientDetails: { $exists: true, $ne: null },
       "clientDetails.deletedAt": { $exists: false }
     }, {
-      projection: { id: 1, restaurant_name: 1, _id: 0 }
+      projection: { 
+          id: 1, 
+          restaurant_name: 1, 
+          menuImportUrl: 1, 
+          choiceGroupImportUrl: 1, 
+          clientDetails: 1, 
+          _id: 0 
+        }
     }).toArray();
 
     restaurants.sort((a, b) => (a.restaurant_name || '').localeCompare(b.restaurant_name || ''));
 
-    return restaurants.map((r: any) => ({
-      id: r.id,
-      restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
-    }));
+    return JSON.parse(JSON.stringify(restaurants));
   } catch (error) {
     console.error('Failed to fetch restaurants:', error);
     return [];
@@ -82,15 +86,7 @@ export async function getRestaurantHeaderData(id: number): Promise<Pick<Restaura
             projection: { id: 1, restaurant_name: 1, street_address: 1, city: 1, menuImportUrl: 1, choiceGroupImportUrl: 1, clientDetails: 1, _id: 0 }
         });
         if (!restaurant) return null;
-        return {
-            id: restaurant.id,
-            restaurant_name: restaurant.restaurant_name || 'Unnamed Restaurant',
-            street_address: restaurant.street_address || 'No address',
-            city: restaurant.city || 'No city',
-            menuImportUrl: restaurant.menuImportUrl,
-            choiceGroupImportUrl: restaurant.choiceGroupImportUrl,
-            clientDetails: restaurant.clientDetails
-        };
+        return JSON.parse(JSON.stringify(restaurant));
     } catch (error) {
         console.error(`Failed to fetch header data for restaurant id ${id}:`, error);
         return null;
@@ -347,6 +343,3 @@ export async function getOnboardedClients() {
     return [];
   }
 }
-    
-
-    
