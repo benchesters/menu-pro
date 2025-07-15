@@ -91,15 +91,23 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
         const variations = rows.map(row => {
             const variationMatch = (row.item_name || '').match(/\(([^)]+)\)/);
             const variationName = variationMatch ? variationMatch[1].trim() : 'Regular';
+            const price = parseFloat(row.price);
+            if (isNaN(price)) return null;
+
             return {
                 name: variationName,
-                price: parseFloat(row.price)
+                price: price
             };
-        }).filter(v => v.name && !isNaN(v.price));
+        }).filter((v): v is { name: string; price: number } => v !== null);
 
         if (variations.length === 0) {
-            console.warn(`Skipping Dish No ${dishNo} as no valid variations with prices were found.`);
-            continue;
+             const price = parseFloat(firstRow.price);
+             if(!isNaN(price)) {
+                variations.push({ name: 'Regular', price });
+             } else {
+                console.warn(`Skipping Dish No ${dishNo} as no valid variations with prices were found.`);
+                continue;
+             }
         };
 
         finalItems.push({
@@ -321,21 +329,29 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
 
   return (
     <>
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog open={isOpen} onOpenChange={(open) => {
+        if (!open && !isPending) {
+          setIsOpen(false);
+          resetState();
+        } else if (isPending) {
+          return;
+        }
+        setIsOpen(open);
+      }}>
         <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DialogTrigger asChild>
-              <Button variant="outline" size="icon" className="h-12 w-12">
-                  <Upload className="h-5 w-5" />
-                  <span className="sr-only">{t('IMPORT_MENU')}</span>
-              </Button>
-            </DialogTrigger>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>{t('IMPORT_MENU')}</p>
-          </TooltipContent>
-        </Tooltip>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <DialogTrigger asChild>
+                        <Button variant="outline" size="icon" className="h-12 w-12">
+                            <Upload className="h-5 w-5" />
+                            <span className="sr-only">{t('IMPORT_MENU')}</span>
+                        </Button>
+                    </DialogTrigger>
+                </TooltipTrigger>
+                <TooltipContent>
+                    <p>{t('IMPORT_MENU')}</p>
+                </TooltipContent>
+            </Tooltip>
         </TooltipProvider>
 
         <DialogContent>
@@ -431,7 +447,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
                   <span>{error}</span>
               </div>
           )}
-          {!error && isReadyToImport && !isPending && (
+          {!isPending && !error && parsedData.length > 0 && (
               <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
                   <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
                    { wipeData ? (
