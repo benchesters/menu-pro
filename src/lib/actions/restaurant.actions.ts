@@ -674,14 +674,14 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
 
         // Process and import choice groups first
         if (choiceGroupImportUrl && choiceResult.data.length > 0) {
-             const { error, groups } = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
-             if (error) {
-                 errors.push(`Choice group processing error: ${error}`);
+             const choiceImportResult = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
+             if (choiceImportResult.error) {
+                 errors.push(`Choice group processing error: ${choiceImportResult.error}`);
                  choiceStatus = 'Failed';
              } else {
                  choiceStatus = 'Imported';
-                 if (groups) {
-                    choiceGroupsDataForMenuImport = groups;
+                 if (choiceImportResult.groups) {
+                    choiceGroupsDataForMenuImport = choiceImportResult.groups;
                  }
              }
         } else if (choiceGroupImportUrl) {
@@ -690,9 +690,9 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         
         // Then process and import menu items
         if (menuImportUrl && menuResult.data.length > 0) {
-             const { error } = await _importMenuItems(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' }, choiceGroupsDataForMenuImport);
-             if (error) {
-                 errors.push(`Menu processing error: ${error}`);
+             const menuImportResult = await _importMenuItems(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' }, choiceGroupsDataForMenuImport);
+             if (menuImportResult.error) {
+                 errors.push(`Menu processing error: ${menuImportResult.error}`);
                  menuStatus = 'Failed';
              } else {
                  menuStatus = 'Imported';

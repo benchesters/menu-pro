@@ -865,8 +865,8 @@ export async function _importMenuItems(
     return { error: 'Restaurant not found.' };
   }
   
-  const finalChoiceGroups = choiceGroupsData || Object.values(restaurant?.menu?.toppings || {});
-  const choiceGroupMap = new Map(finalChoiceGroups.map(g => [g.group_name, g.id]));
+  const finalChoiceGroups = choiceGroupsData || Object.values(restaurant?.menu?.toppings || []);
+  const choiceGroupMap = new Map(finalChoiceGroups.map((g: any) => [g.group_name, g.id]));
 
   let existingFoods = restaurant.menu?.foods || [];
   
