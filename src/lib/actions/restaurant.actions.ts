@@ -669,7 +669,6 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
             return { errors };
         }
         
-        // At this point, fetches were successful (if URLs were provided)
         let choiceGroupsDataForMenuImport: any[] = [];
 
         // Process and import choice groups first
@@ -678,7 +677,7 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
              if (choiceImportResult.error) {
                  errors.push(`Choice group processing error: ${choiceImportResult.error}`);
                  choiceStatus = 'Failed';
-             } else {
+             } else if (choiceImportResult.success) {
                  choiceStatus = 'Imported';
                  if (choiceImportResult.groups && Array.isArray(choiceImportResult.groups)) {
                     choiceGroupsDataForMenuImport = choiceImportResult.groups;
@@ -690,12 +689,9 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         
         // Then process and import menu items
         if (menuImportUrl && Array.isArray(menuResult.data) && menuResult.data.length > 0) {
-             // If choice groups were imported, we need to get the fresh restaurant data
-             // to ensure we have the latest choice groups for the menu import
              let finalChoiceGroupsData = choiceGroupsDataForMenuImport;
              
              if (choiceGroupsDataForMenuImport.length === 0) {
-                 // No choice groups were imported in this operation, get existing ones from DB
                  const freshRestaurant = await getRestaurantData(restaurantId, { includeMenu: false, includeChoiceGroups: true });
                  if (freshRestaurant && freshRestaurant.menu && freshRestaurant.menu.toppings) {
                      finalChoiceGroupsData = Object.values(freshRestaurant.menu.toppings);

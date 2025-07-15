@@ -873,8 +873,12 @@ export async function _importMenuItems(
     return { error: 'Restaurant not found.' };
   }
   
-  const finalChoiceGroups = Array.isArray(choiceGroupsData) && choiceGroupsData.length > 0 ? choiceGroupsData : Object.values(restaurant?.menu?.toppings || {});
-  const choiceGroupMap = new Map((finalChoiceGroups || []).map((g: any) => [g.group_name || g.name, g.id]));
+  const finalChoiceGroups = Array.isArray(choiceGroupsData) && choiceGroupsData.length > 0
+    ? choiceGroupsData 
+    : Object.values(restaurant?.menu?.toppings || {});
+
+  const choiceGroupMap = new Map(finalChoiceGroups.map((g: any) => [g.group_name || g.name, g.id]));
+
 
   let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
   

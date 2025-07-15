@@ -821,18 +821,21 @@ export async function _importChoiceGroups(
         return { error: 'Restaurant not found.' };
     }
 
-    let existingToppings = restaurant.menu?.toppings || {};
+    let newToppings: { [key: string]: any } = {};
+    const existingToppings = restaurant.menu?.toppings || {};
     let wipedCount = 0;
   
     if (wipeData) {
-        progressCallback?.('Wipe option is ON. Marking all active choice groups as deleted...');
-        const activeGroups = Object.values(existingToppings).filter((group: any) => !group.deletedAt);
-        wipedCount = activeGroups.length;
-        
-        activeGroups.forEach((group: any) => {
-            existingToppings[group.id].deletedAt = new Date().toISOString();
+        progressCallback?.('Wipe option is ON. Retaining deleted groups and preparing for new import...');
+        Object.values(existingToppings).forEach((group: any) => {
+            if (group.deletedAt) {
+                newToppings[group.id] = group;
+            }
         });
-        progressCallback?.(`Marked ${wipedCount} groups for deletion.`);
+        wipedCount = Object.keys(existingToppings).length - Object.keys(newToppings).length;
+        progressCallback?.(`Wiped ${wipedCount} active groups.`);
+    } else {
+        newToppings = { ...existingToppings };
     }
 
     const conflicts: { trashed: string[] } = { trashed: [] };
@@ -842,7 +845,7 @@ export async function _importChoiceGroups(
     let createdCount = 0;
 
     for (const group of parsedData) {
-        const existingGroup = Object.values(existingToppings).find((g: any) => g.name === group.group_name);
+        const existingGroup = Object.values(newToppings).find((g: any) => g.name === group.group_name);
     
         if (existingGroup && (existingGroup as any).deletedAt && !overwriteTrashed.includes(group.group_name)) {
             conflicts.trashed.push(group.group_name);
@@ -851,9 +854,7 @@ export async function _importChoiceGroups(
             continue;
         }
 
-        const groupId = wipeData || !existingGroup
-            ? Math.floor(1000 + Math.random() * 900000) 
-            : (existingGroup as any).id;
+        const groupId = (existingGroup && !wipeData) ? (existingGroup as any).id : Math.floor(1000 + Math.random() * 900000);
         
         progressCallback?.(`Processing group: "${group.group_name}" with ID: ${groupId}`);
         
@@ -879,7 +880,7 @@ export async function _importChoiceGroups(
         };
         
         createdCount++;
-        existingToppings[groupId] = newGroupPayload;
+        newToppings[groupId] = newGroupPayload;
         
         groupsForReturn.push({ 
             group_name: group.group_name, 
@@ -892,7 +893,7 @@ export async function _importChoiceGroups(
     }
 
     progressCallback?.('Saving changes to the database...');
-    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': existingToppings } });
+    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': newToppings } });
     progressCallback?.('Done!');
     
     revalidatePath('/choice-groups');
