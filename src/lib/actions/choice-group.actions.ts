@@ -809,16 +809,15 @@ export async function _importChoiceGroups(
     return { error: 'Restaurant not found.' };
   }
 
-  const existingToppings = restaurant.menu?.toppings || {};
-  let newToppings = { ...existingToppings };
+  let newToppings: { [key: string]: any } = {};
+  if (!wipeData) {
+      newToppings = { ...(restaurant.menu?.toppings || {}) };
+  }
+  
   let wipedCount = 0;
-
   if (wipeData) {
-    const activeGroups = Object.keys(newToppings).filter(key => !newToppings[key].deletedAt);
+    const activeGroups = Object.keys(restaurant.menu?.toppings || {}).filter(key => !restaurant.menu?.toppings[key].deletedAt);
     wipedCount = activeGroups.length;
-    activeGroups.forEach(key => {
-        newToppings[key].deletedAt = new Date().toISOString();
-    });
   }
 
   const conflicts: { trashed: string[] } = { trashed: [] };
@@ -883,3 +882,4 @@ export async function importChoiceGroupsAction(
     return { error: 'An unexpected error occurred during import.' };
   }
 }
+
