@@ -851,17 +851,16 @@ export async function importMenuItemsAction(
     restaurantId: number,
     parsedData: any[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-    progressCallback?: (message: string) => void,
     choiceGroupsData?: any[]
 ) {
-    return _importMenuItems(restaurantId, parsedData, options, progressCallback, choiceGroupsData);
+    return _importMenuItems(restaurantId, parsedData, options, () => {}, choiceGroupsData);
 }
 
 async function _importMenuItems(
   restaurantId: number,
   parsedData: any[],
   options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-  progressCallback?: (message: string) => void,
+  progressCallback: (message: string) => void,
   choiceGroupsData?: any[]
 ) {
   noStore();
@@ -883,10 +882,7 @@ async function _importMenuItems(
     return { error: 'Restaurant not found.' };
   }
   
-  const finalChoiceGroups = Array.isArray(choiceGroupsData) && choiceGroupsData.length > 0
-    ? choiceGroupsData 
-    : Object.values(restaurant?.menu?.toppings || {});
-
+  const finalChoiceGroups = Array.isArray(choiceGroupsData) ? choiceGroupsData : Object.values(restaurant?.menu?.toppings || {});
   const choiceGroupMap = new Map(finalChoiceGroups.map((g: any) => [g.group_name || g.name, g.id]));
 
 

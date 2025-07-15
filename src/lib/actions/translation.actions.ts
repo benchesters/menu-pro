@@ -61,4 +61,3 @@ export async function importTranslationsAction(data: z.infer<typeof ImportTransl
 
     return saveTranslationsAction(newTranslations);
 }
-

@@ -821,7 +821,7 @@ export async function _importChoiceGroups(
         return { error: 'Restaurant not found.' };
     }
 
-    let newToppings: { [key: string]: any } = {};
+    let toppingsToSave: { [key: string]: any } = {};
     const existingToppings = restaurant.menu?.toppings || {};
     let wipedCount = 0;
   
@@ -829,13 +829,13 @@ export async function _importChoiceGroups(
         progressCallback?.('Wipe option is ON. Clearing all active groups...');
         Object.values(existingToppings).forEach((group: any) => {
             if (group.deletedAt) {
-                newToppings[group.id] = group; // Keep deleted groups
+                toppingsToSave[group.id] = group; // Keep deleted groups
             }
         });
-        wipedCount = Object.keys(existingToppings).length - Object.keys(newToppings).length;
+        wipedCount = Object.keys(existingToppings).length - Object.keys(toppingsToSave).length;
         progressCallback?.(`Wiped ${wipedCount} active groups.`);
     } else {
-        newToppings = { ...existingToppings };
+        toppingsToSave = { ...existingToppings };
     }
 
     const conflicts: { trashed: string[] } = { trashed: [] };
@@ -845,7 +845,7 @@ export async function _importChoiceGroups(
     let createdCount = 0;
 
     for (const group of parsedData) {
-        const existingGroup = Object.values(newToppings).find((g: any) => g.name === group.group_name);
+        const existingGroup = Object.values(toppingsToSave).find((g: any) => g.name === group.group_name);
     
         if (existingGroup && (existingGroup as any).deletedAt && !overwriteTrashed.includes(group.group_name)) {
             conflicts.trashed.push(group.group_name);
@@ -883,7 +883,7 @@ export async function _importChoiceGroups(
             createdCount++;
         }
         
-        newToppings[groupId] = newGroupPayload;
+        toppingsToSave[groupId] = newGroupPayload;
         
         groupsForReturn.push({ 
             group_name: group.group_name, 
@@ -896,7 +896,7 @@ export async function _importChoiceGroups(
     }
 
     progressCallback?.('Saving changes to the database...');
-    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': newToppings } });
+    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': toppingsToSave } });
     progressCallback?.('Done!');
     
     revalidatePath('/choice-groups');
@@ -914,4 +914,3 @@ export async function importChoiceGroupsAction(
 ) {
     return _importChoiceGroups(restaurantId, data, options, progressCallback);
 }
-

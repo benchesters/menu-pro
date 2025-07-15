@@ -10,8 +10,8 @@ import path from 'path';
 import { unstable_noStore as noStore } from 'next/cache';
 import { parse } from 'papaparse';
 import { getRestaurantData } from '../data';
-import { _importChoiceGroups } from './choice-group.actions';
-import { _importMenuItems } from './item.actions';
+import { importChoiceGroupsAction } from './choice-group.actions';
+import { importMenuItemsAction } from './item.actions';
 import { getIronSession } from 'iron-session';
 import { cookies } from 'next/headers';
 import { sessionOptions, type SessionData } from '../session';
@@ -652,14 +652,14 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         ]);
 
         if (menuImportUrl) {
-            if (menuResult.error) {
+            if (menuResult.error && menuResult.error !== 'URL not provided') {
                 errors.push(`Menu import failed: ${menuResult.error}`);
                 menuStatus = 'Failed';
             }
         }
         
         if (choiceGroupImportUrl) {
-            if (choiceResult.error) {
+            if (choiceResult.error && choiceResult.error !== 'URL not provided') {
                 errors.push(`Choice group import failed: ${choiceResult.error}`);
                 choiceStatus = 'Failed';
             }
@@ -669,15 +669,16 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
             return { errors };
         }
         
+        // At this point, fetches were successful (if URLs were provided)
         let choiceGroupsDataForMenuImport: any[] = [];
 
         // Process and import choice groups first
         if (choiceGroupImportUrl && Array.isArray(choiceResult.data) && choiceResult.data.length > 0) {
-             const choiceImportResult = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
+             const choiceImportResult = await importChoiceGroupsAction(restaurantId, choiceResult.data, { wipeData: true });
              if (choiceImportResult.error) {
                  errors.push(`Choice group processing error: ${choiceImportResult.error}`);
                  choiceStatus = 'Failed';
-             } else if (choiceImportResult.success) {
+             } else {
                  choiceStatus = 'Imported';
                  if (choiceImportResult.groups && Array.isArray(choiceImportResult.groups)) {
                     choiceGroupsDataForMenuImport = choiceImportResult.groups;
@@ -698,10 +699,10 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
                  }
              }
              
-             const menuImportResult = await _importMenuItems(
+             const menuImportResult = await importMenuItemsAction(
                  restaurantId, 
                  menuResult.data, 
-                 { wipeData: false, duplicateHandling: 'overwrite' }, 
+                 { wipeData: true, duplicateHandling: 'overwrite' }, 
                  finalChoiceGroupsData
              );
              
@@ -741,13 +742,11 @@ export async function setDefaultRestaurantAction(restaurantId: number) {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         
-        // Save to user profile in DB
         await db.collection('users').updateOne(
             { email: session.username },
             { $set: { defaultRestaurantId: restaurantId } }
         );
 
-        // Update session immediately
         session.defaultRestaurantId = restaurantId;
         
         const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { restaurant_name: 1 } });
