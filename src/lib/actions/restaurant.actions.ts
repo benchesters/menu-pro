@@ -645,27 +645,34 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         const errors: string[] = [];
         let menuStatus = 'No URL';
         let choiceStatus = 'No URL';
-        let choiceGroupsDataForMenuImport: any[] = [];
 
         const [menuResult, choiceResult] = await Promise.all([
             fetchAndParseCsv(menuImportUrl || ''),
             fetchAndParseCsv(choiceGroupImportUrl || '')
         ]);
 
-        if (menuImportUrl && menuResult.error) {
-            errors.push(`Menu import failed: ${menuResult.error}`);
-            menuStatus = 'Failed';
+        if (menuImportUrl) {
+            if (menuResult.error) {
+                errors.push(`Menu import failed: ${menuResult.error}`);
+                menuStatus = 'Failed';
+            }
         }
         
-        if (choiceGroupImportUrl && choiceResult.error) {
-            errors.push(`Choice group import failed: ${choiceResult.error}`);
-            choiceStatus = 'Failed';
+        if (choiceGroupImportUrl) {
+            if (choiceResult.error) {
+                errors.push(`Choice group import failed: ${choiceResult.error}`);
+                choiceStatus = 'Failed';
+            }
         }
         
         if (errors.length > 0) {
             return { errors };
         }
         
+        // At this point, fetches were successful (if URLs were provided)
+        let choiceGroupsDataForMenuImport: any[] = [];
+
+        // Process and import choice groups first
         if (choiceGroupImportUrl && Array.isArray(choiceResult.data) && choiceResult.data.length > 0) {
              const choiceImportResult = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
              if (choiceImportResult.error) {
@@ -681,8 +688,27 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
              choiceStatus = 'No data in file';
         }
         
+        // Then process and import menu items
         if (menuImportUrl && Array.isArray(menuResult.data) && menuResult.data.length > 0) {
-             const menuImportResult = await _importMenuItems(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' }, choiceGroupsDataForMenuImport);
+             // If choice groups were imported, we need to get the fresh restaurant data
+             // to ensure we have the latest choice groups for the menu import
+             let finalChoiceGroupsData = choiceGroupsDataForMenuImport;
+             
+             if (choiceGroupsDataForMenuImport.length === 0) {
+                 // No choice groups were imported in this operation, get existing ones from DB
+                 const freshRestaurant = await getRestaurantData(restaurantId, { includeMenu: false, includeChoiceGroups: true });
+                 if (freshRestaurant && freshRestaurant.menu && freshRestaurant.menu.toppings) {
+                     finalChoiceGroupsData = Object.values(freshRestaurant.menu.toppings);
+                 }
+             }
+             
+             const menuImportResult = await _importMenuItems(
+                 restaurantId, 
+                 menuResult.data, 
+                 { wipeData: false, duplicateHandling: 'overwrite' }, 
+                 finalChoiceGroupsData
+             );
+             
              if (menuImportResult.error) {
                  errors.push(`Menu processing error: ${menuImportResult.error}`);
                  menuStatus = 'Failed';
