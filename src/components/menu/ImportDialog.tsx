@@ -247,7 +247,6 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     });
   };
   
-
   const handleImport = () => {
     if (parsedData.length === 0) {
       toast({ variant: 'destructive', title: 'No data to import' });
@@ -257,9 +256,9 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     setImportLog([`Starting menu import for ${parsedData.length} items...`]);
     startTransition(async () => {
       const result = await importMenuItemsWithProgressAction(
-        restaurantId, 
-        parsedData, 
-        { wipeData, duplicateHandling }, 
+        restaurantId,
+        parsedData,
+        { wipeData, duplicateHandling },
         (message) => setImportLog(prev => [...prev, message])
       );
       
@@ -347,12 +346,12 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <DialogTrigger asChild>
-                        <Button variant="outline" size="icon" className="h-12 w-12">
-                            <Upload className="h-5 w-5" />
-                            <span className="sr-only">{t('IMPORT_MENU')}</span>
-                        </Button>
-                    </DialogTrigger>
+                  <DialogTrigger asChild>
+                      <Button variant="outline" size="icon" className="h-12 w-12">
+                          <Upload className="h-5 w-5" />
+                          <span className="sr-only">{t('IMPORT_MENU')}</span>
+                      </Button>
+                  </DialogTrigger>
                 </TooltipTrigger>
                 <TooltipContent>
                     <p>{t('IMPORT_MENU')}</p>
@@ -363,30 +362,30 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('IMPORT_MENU')}</DialogTitle>
-            <DialogDescription>
+             <DialogDescription>
               Import items via Google Sheets URL or CSV file. Choice groups must be separated by a pipe (|).
-              <div className="flex items-center gap-4 mt-2">
-                  <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
-                      <Download className="mr-1.5 h-3 w-3" /> Download Template
-                  </Button>
-                  <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <span className="text-sm text-primary underline-offset-4 hover:underline flex items-center cursor-help">
-                                <HelpCircle className="mr-1.5 h-3 w-3" /> Required Fields
-                            </span>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-xs">
-                            <p className="font-semibold">Required Fields:</p>
-                            <p className="text-muted-foreground font-mono text-xs">Dish No, item_name, section, price</p>
-                            <br />
-                            <p className="font-semibold">Optional Fields:</p>
-                            <p className="text-muted-foreground font-mono text-xs">item_name_th, item_description, item_description_th, image_url, choice_groups</p>
-                        </TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
-            </div>
             </DialogDescription>
+             <div className="flex items-center gap-4 pt-1">
+                <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
+                    <Download className="mr-1.5 h-3 w-3" /> Download Template
+                </Button>
+                <TooltipProvider>
+                  <Tooltip>
+                      <TooltipTrigger asChild>
+                          <span className="text-sm text-primary underline-offset-4 hover:underline flex items-center cursor-help">
+                              <HelpCircle className="mr-1.5 h-3 w-3" /> Required Fields
+                          </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs">
+                          <p className="font-semibold">Required Fields:</p>
+                          <p className="text-muted-foreground font-mono text-xs">Dish No, item_name, section, price</p>
+                          <br />
+                          <p className="font-semibold">Optional Fields:</p>
+                          <p className="text-muted-foreground font-mono text-xs">item_name_th, item_description, item_description_th, image_url, choice_groups</p>
+                      </TooltipContent>
+                  </Tooltip>
+              </TooltipProvider>
+            </div>
           </DialogHeader>
 
           <Tabs defaultValue="url" className="w-full pt-4">

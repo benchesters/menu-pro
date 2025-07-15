@@ -873,16 +873,17 @@ export async function importMenuItemsAction(
     const finalChoiceGroups = Array.isArray(choiceGroupsData) ? choiceGroupsData : Object.values(restaurant?.menu?.toppings || {});
     const choiceGroupMap = new Map(finalChoiceGroups.map((g: any) => [g.group_name || g.name, g.id]));
   
-    let foodsToSave = wipeData ? [] : (Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : []);
+    let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
     
-    // When wiping, we mark existing items as deleted instead of removing them immediately
     if (wipeData) {
-        const allFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
-        foodsToSave = allFoods.map(food => ({...food, deletedAt: new Date().toISOString()}));
+      existingFoods.forEach((food: any) => {
+          if (!food.deletedAt) {
+              food.deletedAt = new Date().toISOString();
+          }
+      });
     }
   
-    const activeFoodMap = new Map(foodsToSave.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
-    
+    const existingFoodMap = new Map(existingFoods.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
     let createdCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
@@ -905,7 +906,6 @@ export async function importMenuItemsAction(
             name: v.name,
             price: Number(v.price) || 0,
             topping_ids: toppingIds,
-            // Add other default fields for variation
             price_before_discount: Number(v.price) || 0,
             code: new ObjectId().toString(),
             remote_code: '',
@@ -930,9 +930,11 @@ export async function importMenuItemsAction(
             existingItem.section_th = item.section || existingItem.section;
             existingItem.food_image_url = item.image_url || existingItem.food_image_url;
             
-            // This was the bug: not updating the variations
             existingItem.variations = newVariations;
 
+            if (existingItem.deletedAt) {
+                delete existingItem.deletedAt;
+            }
             updatedCount++;
         } else {
             const newFood = {
@@ -947,12 +949,17 @@ export async function importMenuItemsAction(
                 variations: newVariations
             };
             
-            foodsToSave.push(newFood);
+            const existingIndex = existingFoods.findIndex((f: any) => f.food_name === itemName);
+            if (existingIndex > -1) {
+                existingFoods[existingIndex] = newFood;
+            } else {
+                existingFoods.push(newFood);
+            }
             createdCount++;
         }
     }
   
-    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.foods': foodsToSave } });
+    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.foods': existingFoods } });
     revalidatePath('/');
     return { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wiped: wipeData };
 }
