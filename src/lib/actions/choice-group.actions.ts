@@ -7,6 +7,7 @@ import clientPromise from '../mongodb';
 import type { ToppingOption, ToppingGroup } from '../types';
 import { translateText } from '@/ai/flows/translate-text-flow';
 import { unstable_noStore as noStore } from 'next/cache';
+import { ObjectId } from 'mongodb';
 
 const UpdateChoiceGroupSchema = z.object({
   name: z.string().optional(),
@@ -58,14 +59,15 @@ export async function updateChoiceGroupAction(
 const UpdateChoiceGroupOptionSchema = z.object({
   name: z.string().optional(),
   name_th: z.string().optional(),
-  price: z.string().transform(val => Number(val)).optional(),
+  price: z.coerce.number().optional(),
 });
+
 
 export async function updateChoiceGroupOptionAction(
   restaurantId: number,
   groupId: number,
   optionId: number,
-  data: z.infer<typeof UpdateChoiceGroupOptionSchema>
+  data: Partial<ToppingOption>
 ) {
   const validatedFields = UpdateChoiceGroupOptionSchema.safeParse(data);
   if (!validatedFields.success) {
@@ -198,7 +200,7 @@ const ChoiceOptionInputSchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1, 'Option name cannot be empty.'),
   name_th: z.string().optional().default(''),
-  price: z.string().transform(val => Number(val)).refine(val => !isNaN(val) && val >= 0, { message: 'Price must be a positive number.' }),
+  price: z.coerce.number().refine(val => !isNaN(val) && val >= 0, { message: 'Price must be a positive number.' }),
 });
 
 const ChoiceGroupFormSchema = z
@@ -209,8 +211,8 @@ const ChoiceGroupFormSchema = z
     description: z.string().optional().default(''),
     description_th: z.string().optional().default(''),
     isRequired: z.boolean().default(false),
-    quantity_minimum: z.string().transform(val => Number(val)).refine(val => !isNaN(val) && val >= 0, { message: 'Must be 0 or more.' }),
-    quantity_maximum: z.string().transform(val => Number(val)).refine(val => !isNaN(val) && val >= 0, { message: 'Must be 0 or more.' }),
+    quantity_minimum: z.coerce.number().refine(val => !isNaN(val) && val >= 0, { message: 'Must be 0 or more.' }),
+    quantity_maximum: z.coerce.number().refine(val => !isNaN(val) && val >= 0, { message: 'Must be 0 or more.' }),
     options: z
       .array(ChoiceOptionInputSchema)
       .min(1, 'At least one option is required.'),
@@ -761,22 +763,26 @@ interface ChoiceGroupImportData {
     }[];
 }
 
-// Internal function for shared logic
 export async function _importChoiceGroups(
   restaurantId: number,
   data: any[],
   options: { wipeData?: boolean; overwriteTrashed?: string[] },
   progressCallback?: (message: string) => void
 ) {
-  noStore();
-  const { wipeData = false, overwriteTrashed = [] } = options;
-  const groupsMap = new Map<string, ChoiceGroupImportData>();
+    noStore();
+    const { wipeData = false, overwriteTrashed = [] } = options;
+    
+    if (!Array.isArray(data)) {
+        return { error: 'Invalid data format: expected array' };
+    }
+    
+    const groupsMap = new Map<string, ChoiceGroupImportData>();
     
     for (const row of data) {
-        if (!row.group_name) continue;
+        if (!row || !row.group_name) continue;
 
         if (!groupsMap.has(row.group_name)) {
-             groupsMap.set(row.group_name, {
+            groupsMap.set(row.group_name, {
                 group_id: row.group_id ? Number(row.group_id) : undefined,
                 group_name: row.group_name,
                 group_name_th: row.group_name_th || '',
@@ -790,7 +796,7 @@ export async function _importChoiceGroups(
         
         const group = groupsMap.get(row.group_name)!;
         if (row.option_name) {
-             group.options.push({
+            group.options.push({
                 option_id: row.option_id ? Number(row.option_id) : undefined,
                 option_name: row.option_name,
                 option_name_th: row.option_name_th || '',
@@ -798,90 +804,87 @@ export async function _importChoiceGroups(
             });
         }
     }
-  const parsedData = Array.from(groupsMap.values());
   
-  const mongo = await clientPromise;
-  const db = mongo.db('Deegwa');
-  const restaurantsCollection = db.collection('restaurants');
-
-  const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
-  if (!restaurant) {
-    return { error: 'Restaurant not found.' };
-  }
-
-  let newToppings: { [key: string]: any } = {};
-  let wipedCount = 0;
+    const parsedData = Array.from(groupsMap.values());
   
-  if (wipeData) {
-    progressCallback?.('Wiping existing choice groups...');
-    const activeGroups = Object.values(restaurant.menu?.toppings || {}).filter((group: any) => !group.deletedAt);
-    wipedCount = activeGroups.length;
-    
-    const toppingsToKeep = Object.values(restaurant.menu?.toppings || {}).filter((group: any) => group.deletedAt);
-    newToppings = toppingsToKeep.reduce((acc: any, group: any) => {
-        acc[group.id] = group;
-        return acc;
-    }, {});
-  } else {
-    newToppings = { ...(restaurant.menu?.toppings || {}) };
-  }
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const restaurantsCollection = db.collection('restaurants');
 
-  const conflicts: { trashed: string[] } = { trashed: [] };
-  let hasConflicts = false;
-
-  const groupsForReturn = [];
-
-  for (const group of parsedData) {
-    const existingGroup = Object.values(newToppings).find((g: any) => g.name === group.group_name);
-    
-    if (existingGroup && (existingGroup as any).deletedAt && !overwriteTrashed.includes(group.group_name)) {
-        conflicts.trashed.push(group.group_name);
-        hasConflicts = true;
-        continue;
+    const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+    if (!restaurant) {
+        return { error: 'Restaurant not found.' };
     }
-    
-    // Always generate a new ID for wiped data or if no existing group is found
-    const groupId = wipeData 
-      ? Math.floor(1000 + Math.random() * 9000)
-      : ((existingGroup as any)?.id ?? Math.floor(1000 + Math.random() * 9000));
-    
-    groupsForReturn.push({ group_name: group.group_name, id: groupId });
-    progressCallback?.(`Processing group: ${group.group_name}`);
-    
-    const newOptions = group.options.map(opt => ({
-      id: Math.floor(Math.random() * 1000000000),
-      product_id: 0,
-      name: opt.option_name,
-      name_th: opt.option_name_th || '',
-      description: '',
-      description_th: '',
-      price: opt.option_price,
-    }));
 
-    newToppings[groupId] = {
-      id: groupId,
-      name: group.group_name,
-      name_th: group.group_name_th || '',
-      description: group.group_description || '',
-      description_th: group.group_description_th || '',
-      quantity_minimum: group.quantity_minimum ?? 1,
-      quantity_maximum: group.quantity_maximum ?? 1,
-      options: newOptions,
-    };
-  }
+    let newToppings: { [key: string]: any } = {};
+    let wipedCount = 0;
+  
+    if (wipeData) {
+        progressCallback?.('Wiping existing choice groups...');
+        const existingToppings = restaurant.menu?.toppings || {};
+        const activeGroups = Object.values(existingToppings).filter((group: any) => !group.deletedAt);
+        wipedCount = activeGroups.length;
+        
+        const deletedGroups = Object.values(existingToppings).filter((group: any) => group.deletedAt);
+        newToppings = {};
+        deletedGroups.forEach((group: any) => {
+            newToppings[group.id] = group;
+        });
+    } else {
+        newToppings = { ...(restaurant.menu?.toppings || {}) };
+    }
 
-  if (hasConflicts) {
-      return { success: false, conflicts };
-  }
-  
-  progressCallback?.('Saving changes to the database...');
-  await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': newToppings } });
-  progressCallback?.('Done!');
-  
-  revalidatePath('/choice-groups');
-  revalidatePath('/');
-  
-  return { success: true, count: parsedData.length, wipedCount, groups: groupsForReturn };
+    const conflicts: { trashed: string[] } = { trashed: [] };
+    let hasConflicts = false;
+
+    const groupsForReturn = [];
+
+    for (const group of parsedData) {
+        const existingGroup = Object.values(newToppings).find((g: any) => g.name === group.group_name);
+    
+        if (existingGroup && (existingGroup as any).deletedAt && !overwriteTrashed.includes(group.group_name)) {
+            conflicts.trashed.push(group.group_name);
+            hasConflicts = true;
+            continue;
+        }
+
+        const groupId = wipeData || !existingGroup ? Math.floor(1000 + Math.random() * 900000) : existingGroup.id;
+        
+        const newOptions = group.options.map((opt, index) => ({
+            id: opt.option_id ?? Math.floor(100000 + Math.random() * 9000000),
+            product_id: 0,
+            name: opt.option_name,
+            name_th: opt.option_name_th || '',
+            description: '',
+            description_th: '',
+            price: opt.option_price,
+        }));
+    
+        const newGroupPayload = {
+            id: groupId,
+            name: group.group_name,
+            name_th: group.group_name_th,
+            description: group.group_description,
+            description_th: group.group_description_th,
+            quantity_minimum: group.quantity_minimum,
+            quantity_maximum: group.quantity_maximum,
+            options: newOptions,
+        };
+        
+        progressCallback?.(`Importing group: ${group.group_name} with ${newOptions.length} options...`);
+        newToppings[groupId] = newGroupPayload;
+        groupsForReturn.push(newGroupPayload);
+    } // This is the added closing brace
+
+    if (hasConflicts) {
+        return { success: false, conflicts };
+    }
+
+    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': newToppings } });
+    revalidatePath('/choice-groups');
+    revalidatePath('/');
+    
+    return { success: true, count: parsedData.length, wipedCount: wipedCount, groups: groupsForReturn };
 }
 
 export async function importChoiceGroupsAction(
@@ -890,10 +893,5 @@ export async function importChoiceGroupsAction(
     options: { wipeData?: boolean, overwriteTrashed?: string[] },
     progressCallback?: (message: string) => void
 ) {
-  try {
-    return await _importChoiceGroups(restaurantId, data, options, progressCallback);
-  } catch (e: any) {
-    console.error(e);
-    return { error: 'An unexpected error occurred during import.' };
-  }
+    return _importChoiceGroups(restaurantId, data, options, progressCallback);
 }

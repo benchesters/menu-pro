@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useTransition, useRef, useEffect } from 'react';
@@ -155,12 +154,17 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     });
   };
 
-
   const processParsedData = (data: any[]) => {
+    if (!Array.isArray(data)) {
+        setError('Invalid data format: expected array');
+        return;
+    }
+    
     if (data.length === 0) {
         setError('CSV file is empty or invalid.');
         return;
     }
+    
     const requiredHeaders = ['group_name', 'quantity_minimum', 'quantity_maximum', 'option_name', 'option_price'];
     const headers = Object.keys(data[0]);
     if (!requiredHeaders.every(h => headers.includes(h))) {
@@ -171,7 +175,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     const groupsMap = new Map<string, ChoiceGroupImportData>();
     
     for (const row of data) {
-        if (!row.group_name) continue;
+        if (!row || !row.group_name) continue;
 
         if (!groupsMap.has(row.group_name)) {
              groupsMap.set(row.group_name, {
