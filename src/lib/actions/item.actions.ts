@@ -860,14 +860,21 @@ export async function _importMenuItems(
   const db = mongo.db('Deegwa');
   const restaurantsCollection = db.collection('restaurants');
 
-  const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
+  let finalChoiceGroups;
+  if (choiceGroupsData) {
+      finalChoiceGroups = choiceGroupsData;
+  } else {
+      const restaurantForChoices = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+      finalChoiceGroups = Object.values(restaurantForChoices?.menu?.toppings || {});
+  }
+  
+  const choiceGroupMap = new Map((finalChoiceGroups || []).map((g: any) => [g.group_name || g.name, g.id]));
+
+  const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
   if (!restaurant) {
     return { error: 'Restaurant not found.' };
   }
   
-  const finalChoiceGroups = choiceGroupsData || Object.values(restaurant?.menu?.toppings || []);
-  const choiceGroupMap = new Map(finalChoiceGroups.map((g: any) => [g.group_name, g.id]));
-
   let existingFoods = restaurant.menu?.foods || [];
   
   if (wipeData) {
@@ -949,9 +956,5 @@ export async function importMenuItemsAction(
   parsedData: any[],
   options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' }
 ) {
-    const mongo = await clientPromise;
-    const db = mongo.db('Deegwa');
-    const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
-    const choiceGroupsData = Object.values(restaurant?.menu?.toppings || {});
-    return _importMenuItems(restaurantId, parsedData, options, choiceGroupsData);
+    return _importMenuItems(restaurantId, parsedData, options);
 }

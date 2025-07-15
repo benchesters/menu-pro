@@ -651,28 +651,20 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
             fetchAndParseCsv(choiceGroupImportUrl || '')
         ]);
 
-        if (menuImportUrl) {
-            if (menuResult.error) {
-                errors.push(`Menu import failed: ${menuResult.error}`);
-                menuStatus = 'Failed';
-            }
+        if (menuImportUrl && menuResult.error) {
+            errors.push(`Menu import failed: ${menuResult.error}`);
         }
         
-        if (choiceGroupImportUrl) {
-            if (choiceResult.error) {
-                errors.push(`Choice group import failed: ${choiceResult.error}`);
-                choiceStatus = 'Failed';
-            }
+        if (choiceGroupImportUrl && choiceResult.error) {
+            errors.push(`Choice group import failed: ${choiceResult.error}`);
         }
         
         if (errors.length > 0) {
             return { errors };
         }
         
-        // At this point, fetches were successful (if URLs were provided)
-        let choiceGroupsDataForMenuImport: any[] = [];
+        let choiceGroupsForMenuImport: any[] | undefined = undefined;
 
-        // Process and import choice groups first
         if (choiceGroupImportUrl && choiceResult.data.length > 0) {
              const choiceImportResult = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
              if (choiceImportResult.error) {
@@ -680,17 +672,14 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
                  choiceStatus = 'Failed';
              } else {
                  choiceStatus = 'Imported';
-                 if (choiceImportResult.groups) {
-                    choiceGroupsDataForMenuImport = choiceImportResult.groups;
-                 }
+                 choiceGroupsForMenuImport = choiceImportResult.groups;
              }
         } else if (choiceGroupImportUrl) {
              choiceStatus = 'No data in file';
         }
         
-        // Then process and import menu items
         if (menuImportUrl && menuResult.data.length > 0) {
-             const menuImportResult = await _importMenuItems(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' }, choiceGroupsDataForMenuImport);
+             const menuImportResult = await _importMenuItems(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' }, choiceGroupsForMenuImport);
              if (menuImportResult.error) {
                  errors.push(`Menu processing error: ${menuImportResult.error}`);
                  menuStatus = 'Failed';
