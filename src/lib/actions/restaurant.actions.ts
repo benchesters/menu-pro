@@ -663,12 +663,12 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
             return { errors };
         }
         
-        let choiceGroupsForMenuImport: any[] | undefined = undefined;
+        let choiceGroupsForMenuImport: any[] = [];
 
         if (choiceGroupImportUrl && choiceResult.data.length > 0) {
              const choiceImportResult = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
-             if (choiceImportResult.error) {
-                 errors.push(`Choice group processing error: ${choiceImportResult.error}`);
+             if (choiceImportResult.error || !choiceImportResult.groups) {
+                 errors.push(`Choice group processing error: ${choiceImportResult.error || 'Unknown error'}`);
                  choiceStatus = 'Failed';
              } else {
                  choiceStatus = 'Imported';
