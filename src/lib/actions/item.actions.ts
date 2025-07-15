@@ -900,29 +900,33 @@ export async function importMenuItemsAction(
             .map((name: string) => choiceGroupMap.get(name?.trim()))
             .filter(Boolean);
             
-        const variations = Array.isArray(item.variations) ? item.variations : [];
+        let variations = Array.isArray(item.variations) ? item.variations : [];
+        if (variations.length === 0) {
+            variations.push({ name: 'Regular', price: item.price || 0 });
+        }
+
         const newVariations = variations.map((v: any) => ({
             id: Math.floor(Math.random() * 1000000000),
             name: v.name,
             price: Number(v.price) || 0,
-            topping_ids: toppingIds,
             price_before_discount: Number(v.price) || 0,
             code: new ObjectId().toString(),
             remote_code: '',
             container_price: 0,
+            topping_ids: toppingIds,
             topping_properties: [],
             unit_pricing: null,
             total_price: 0,
             dietary_attributes: {},
         }));
             
-        if (activeFoodMap.has(itemName) && !wipeData) {
+        if (existingFoodMap.has(itemName) && !wipeData) {
             if (duplicateHandling === 'skip') {
                 skippedCount++;
                 continue;
             }
             
-            const existingItem = activeFoodMap.get(itemName);
+            const existingItem = existingFoodMap.get(itemName);
             existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
             existingItem.description = item.item_description || existingItem.description;
             existingItem.description_th = item.item_description_th || existingItem.description_th;
@@ -931,7 +935,7 @@ export async function importMenuItemsAction(
             existingItem.food_image_url = item.image_url || existingItem.food_image_url;
             
             existingItem.variations = newVariations;
-
+            
             if (existingItem.deletedAt) {
                 delete existingItem.deletedAt;
             }
@@ -968,7 +972,7 @@ export async function importMenuItemsWithProgressAction(
     restaurantId: number,
     parsedData: any[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-    progressCallback: (message: string) => void,
+    progressCallback?: (message: string) => void,
     choiceGroupsData?: any[]
 ) {
     progressCallback?.(`Starting menu import for ${parsedData.length} items...`);
