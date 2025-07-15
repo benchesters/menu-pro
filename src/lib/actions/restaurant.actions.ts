@@ -10,7 +10,7 @@ import path from 'path';
 import { unstable_noStore as noStore } from 'next/cache';
 import { parse } from 'papaparse';
 import { getRestaurantData } from '../data';
-import { importChoiceGroupsAction } from './choice-group.actions';
+import { _importChoiceGroups } from './choice-group.actions';
 import { importMenuItemsAction } from './item.actions';
 
 
@@ -199,7 +199,7 @@ const ClientDetailsUpdateSchema = z
       .object({
         amount: z.string().transform(val => Number(val)).optional(),
         frequency: z.enum(['monthly', 'annual']).optional(),
-        lengthInMonths: z.string().transform(val => Number(val)).refine(val => Number.isInteger(val)).optional(),
+        lengthInMonths: z.string().transform(val => Number(val)).refine(val => Number.isInteger(val), { message: 'Must be a whole number.' }).optional(),
       })
       .deepPartial()
       .optional(),
@@ -613,7 +613,7 @@ export async function saveImportUrlAction(
 
 // --- Combined Refresh Action ---
 
-async function fetchAndParseCsv(url: string) {
+async function fetchAndParseCsv(url: string): Promise<{ data: any[], error: string | null }> {
     if (!url) return { data: [], error: 'URL not provided' };
     try {
         const response = await fetch(url);
@@ -670,7 +670,7 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
 
         // Process and import choice groups first
         if (choiceGroupImportUrl && choiceResult.data.length > 0) {
-             const { error } = await importChoiceGroupsAction(restaurantId, choiceResult.data, { wipeData: false });
+             const { error } = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
              if (error) {
                  errors.push(`Choice group processing error: ${error}`);
                  choiceStatus = 'Failed';

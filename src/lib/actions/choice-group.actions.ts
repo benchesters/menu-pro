@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -5,6 +6,7 @@ import { z } from 'zod';
 import clientPromise from '../mongodb';
 import type { ToppingOption, ToppingGroup } from '../types';
 import { translateText } from '@/ai/flows/translate-text-flow';
+import { unstable_noStore as noStore } from 'next/cache';
 
 const UpdateChoiceGroupSchema = z.object({
   name: z.string().optional(),
@@ -196,7 +198,7 @@ const ChoiceOptionInputSchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1, 'Option name cannot be empty.'),
   name_th: z.string().optional().default(''),
-  price: z.coerce.number().min(0, 'Price must be a positive number.'),
+  price: z.string().transform(val => Number(val)).refine(val => !isNaN(val) && val >= 0, { message: 'Price must be a positive number.' }),
 });
 
 const ChoiceGroupFormSchema = z
@@ -207,8 +209,8 @@ const ChoiceGroupFormSchema = z
     description: z.string().optional().default(''),
     description_th: z.string().optional().default(''),
     isRequired: z.boolean().default(false),
-    quantity_minimum: z.coerce.number().min(0),
-    quantity_maximum: z.coerce.number().min(0),
+    quantity_minimum: z.string().transform(val => Number(val)).refine(val => !isNaN(val) && val >= 0, { message: 'Must be 0 or more.' }),
+    quantity_maximum: z.string().transform(val => Number(val)).refine(val => !isNaN(val) && val >= 0, { message: 'Must be 0 or more.' }),
     options: z
       .array(ChoiceOptionInputSchema)
       .min(1, 'At least one option is required.'),
@@ -740,5 +742,132 @@ export async function bulkRestoreChoiceGroupTranslationsAction(
   } catch (e) {
     console.error(e);
     return { error: 'Failed to restore choice group translations.' };
+  }
+}
+
+interface ChoiceGroupImportData {
+    group_id?: number;
+    group_name: string;
+    group_name_th?: string;
+    group_description?: string;
+    group_description_th?: string;
+    quantity_minimum?: number;
+    quantity_maximum?: number;
+    options: {
+        option_id?: number;
+        option_name: string;
+        option_name_th?: string;
+        option_price: number;
+    }[];
+}
+
+// Internal function for shared logic
+export async function _importChoiceGroups(
+  restaurantId: number,
+  data: any[],
+  options: { wipeData?: boolean, overwriteTrashed?: string[] }
+) {
+  noStore();
+  const { wipeData = false, overwriteTrashed = [] } = options;
+  const groupsMap = new Map<string, ChoiceGroupImportData>();
+    
+    for (const row of data) {
+        if (!row.group_name) continue;
+
+        if (!groupsMap.has(row.group_name)) {
+             groupsMap.set(row.group_name, {
+                group_id: row.group_id ? Number(row.group_id) : undefined,
+                group_name: row.group_name,
+                group_name_th: row.group_name_th || '',
+                group_description: row.group_description || '',
+                group_description_th: row.group_description_th || '',
+                quantity_minimum: row.quantity_minimum != null ? Number(row.quantity_minimum) : 1,
+                quantity_maximum: row.quantity_maximum != null ? Number(row.quantity_maximum) : 1,
+                options: [],
+            });
+        }
+        
+        const group = groupsMap.get(row.group_name)!;
+        if (row.option_name) {
+             group.options.push({
+                option_id: row.option_id ? Number(row.option_id) : undefined,
+                option_name: row.option_name,
+                option_name_th: row.option_name_th || '',
+                option_price: row.option_price != null ? Number(row.option_price) : 0,
+            });
+        }
+    }
+  const parsedData = Array.from(groupsMap.values());
+
+  const mongo = await clientPromise;
+  const db = mongo.db('Deegwa');
+  const restaurantsCollection = db.collection('restaurants');
+
+  const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+  if (!restaurant) {
+    return { error: 'Restaurant not found.' };
+  }
+
+  const existingToppings = restaurant.menu?.toppings || {};
+  let newToppings = { ...existingToppings };
+  let wipedCount = 0;
+
+  if (wipeData) {
+    const activeGroups = Object.keys(newToppings).filter(key => !newToppings[key].deletedAt);
+    wipedCount = activeGroups.length;
+    activeGroups.forEach(key => {
+        newToppings[key].deletedAt = new Date().toISOString();
+    });
+  }
+
+  for (const group of parsedData) {
+    const existingGroup = Object.values(newToppings).find((g: any) => g.name === group.group_name);
+    
+    if (existingGroup && (existingGroup as any).deletedAt && !overwriteTrashed.includes(group.group_name)) {
+        continue;
+    }
+
+    const groupId = (existingGroup as any)?.id ?? group.group_id ?? Math.floor(1000 + Math.random() * 9000);
+    
+    const newOptions = group.options.map(opt => ({
+      id: opt.option_id ?? Math.floor(Math.random() * 1000000000),
+      product_id: 0,
+      name: opt.option_name,
+      name_th: opt.option_name_th || '',
+      description: '',
+      description_th: '',
+      price: opt.option_price,
+    }));
+
+    newToppings[groupId] = {
+      id: groupId,
+      name: group.group_name,
+      name_th: group.group_name_th || '',
+      description: group.group_description || '',
+      description_th: group.group_description_th || '',
+      quantity_minimum: group.quantity_minimum ?? 1,
+      quantity_maximum: group.quantity_maximum ?? 1,
+      options: newOptions,
+    };
+  }
+  
+  await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': newToppings } });
+  
+  revalidatePath('/choice-groups');
+  revalidatePath('/');
+  
+  return { success: true, count: parsedData.length, wipedCount };
+}
+
+export async function importChoiceGroupsAction(
+    restaurantId: number,
+    data: any[],
+    options: { wipeData?: boolean, overwriteTrashed?: string[] }
+) {
+  try {
+    return await _importChoiceGroups(restaurantId, data, options);
+  } catch (e: any) {
+    console.error(e);
+    return { error: 'An unexpected error occurred during import.' };
   }
 }
