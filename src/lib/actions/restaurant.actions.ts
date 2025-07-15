@@ -10,6 +10,8 @@ import path from 'path';
 import { unstable_noStore as noStore } from 'next/cache';
 import { parse } from 'papaparse';
 import { getRestaurantData } from '../data';
+import { importChoiceGroupsAction } from './choice-group.actions';
+import { importMenuItemsAction } from './item.actions';
 
 
 // This function is for internal use by other server actions to avoid circular dependencies
@@ -702,11 +704,4 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
     } catch (e: any) {
         return { errors: [e.message] };
     }
-}
-
-// NOTE: This is a placeholder for a proper choice group import action
-async function importChoiceGroupsAction(restaurantId: number, data: any[], options: { wipeData: boolean }) {
-    if (data.length === 0) return { success: true };
-    // This function needs to be fully implemented based on the choice group CSV structure
-    return { success: true };
 }
