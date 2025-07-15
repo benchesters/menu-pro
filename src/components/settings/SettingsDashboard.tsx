@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslations } from '@/hooks/use-translations';
 import type { Restaurant } from '@/lib/types';
-import { updateRestaurantSettingsAction } from '@/lib/actions';
+import { updateRestaurantSettingsAction } from '@/lib/actions/restaurant.actions';
 import { useToast } from '@/hooks/use-toast';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';

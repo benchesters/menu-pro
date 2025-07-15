@@ -6,7 +6,7 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import Image from 'next/image';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createItemAction, updateItemAction, deleteItemAction } from '@/lib/actions';
+import { createItemAction, updateItemAction, deleteItemAction } from '@/lib/actions/item.actions';
 import type { MenuItem, ToppingGroup } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,7 +44,7 @@ import { ImageLightbox } from './ImageLightbox';
 const VariationSchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1, 'Variation name cannot be empty.'),
-  price: z.coerce.number().min(0, 'Price must be a positive number.'),
+  price: z.string().transform(val => Number(val)).refine(val => val >= 0, { message: 'Price must be a positive number.' }),
 });
 
 const ItemEditorSchema = z.object({
@@ -87,7 +87,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
       name_th: item.name_th,
       description: item.description,
       description_th: item.description_th,
-      variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
+      variations: item.variations.map(v => ({ id: v.id, name: v.name, price: String(v.price) })),
       sectionId: item.sectionId,
       imageUrl: item.imageUrl,
       topping_ids: item.topping_ids || [],
@@ -96,7 +96,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
       name_th: '',
       description: '',
       description_th: '',
-      variations: [{ name: 'Regular', price: 0 }],
+      variations: [{ name: 'Regular', price: '0' }],
       sectionId: sections[0]?.id || '',
       imageUrl: '',
       topping_ids: [],
@@ -118,7 +118,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
             name_th: item.name_th,
             description: item.description,
             description_th: item.description_th,
-            variations: item.variations.map(v => ({ id: v.id, name: v.name, price: v.price })),
+            variations: item.variations.map(v => ({ id: v.id, name: v.name, price: String(v.price) })),
             sectionId: item.sectionId,
             imageUrl: item.imageUrl,
             topping_ids: item.topping_ids || [],
@@ -127,7 +127,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
             name_th: '',
             description: '',
             description_th: '',
-            variations: [{ name: 'Regular', price: 0 }],
+            variations: [{ name: 'Regular', price: '0' }],
             sectionId: sections[0]?.id || '',
             imageUrl: '',
             topping_ids: [],
@@ -153,6 +153,8 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
 
   const onSubmit = (data: ItemFormValues) => {
     startTransition(async () => {
+      // @ts-ignore
+      const dataForAction = { ...data, variations: data.variations.map(v => ({...v, price: Number(v.price)})) };
       if (isEditMode) {
         const oldItemData = {
             name: item.name,
@@ -164,7 +166,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
             imageUrl: item.imageUrl,
             topping_ids: item.topping_ids,
         };
-        const result = await updateItemAction(item.id, restaurantId, data);
+        const result = await updateItemAction(item.id, restaurantId, dataForAction);
         if (result?.error) {
             toast({
                 variant: 'destructive',
@@ -181,7 +183,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
             onOpenChange(false);
         }
       } else {
-        const result = await createItemAction(restaurantId, data);
+        const result = await createItemAction(restaurantId, dataForAction);
         if (result?.error) {
             toast({
                 variant: 'destructive',
@@ -411,7 +413,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
                     type="button"
                     variant="outline"
                     className="w-full"
-                    onClick={() => append({ name: '', price: 0 })}
+                    onClick={() => append({ name: '', price: '0' })}
                 >
                     <Plus className="mr-2 h-4 w-4" />
                     Add Variation

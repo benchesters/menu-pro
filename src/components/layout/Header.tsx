@@ -28,9 +28,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { searchRestaurants, getRestaurantHeaderData } from '@/lib/data';
 import { logoutAction } from '@/lib/actions/auth.actions';
-import { refreshAllFromSheetsAction } from '@/lib/actions/restaurant.actions';
+import { refreshAllFromSheetsAction, searchRestaurantsAction, getRestaurantHeaderDataAction } from '@/lib/actions/restaurant.actions';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -77,7 +76,7 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
             if (foundInList) {
                 setCurrentRestaurantDetails(foundInList);
             } else if (restaurantToLoadId) {
-                const details = await getRestaurantHeaderData(restaurantToLoadId);
+                const details = await getRestaurantHeaderDataAction(restaurantToLoadId);
                 if (details) setCurrentRestaurantDetails(details);
             }
             setIsLoadingDetails(false);
@@ -93,7 +92,7 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
                 setIsSearching(false);
                 return;
             }
-            const results = await searchRestaurants(query);
+            const results = await searchRestaurantsAction(query);
             setSearchResults(results);
             setIsSearching(false);
         }, 300),
@@ -145,7 +144,7 @@ export function Header({ restaurants, isLoggedIn, username, role }: HeaderProps)
     const handleRefresh = () => {
         startRefreshTransition(async () => {
             setIsConfirmOpen(false);
-            const freshDetails = await getRestaurantHeaderData(Number(currentRestaurantId));
+            const freshDetails = await getRestaurantHeaderDataAction(Number(currentRestaurantId));
             
             if (!freshDetails?.menuImportUrl && !freshDetails?.choiceGroupImportUrl) {
                 toast({

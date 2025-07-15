@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -98,14 +99,10 @@ const OnboardingFormSchema = z.object({
   contactEmail: z.string().email('Please enter a valid email.'),
   isLive: z.boolean().default(false),
   subscription: z.object({
-    amount: z.coerce.number().min(0, 'Amount must be positive.'),
+    amount: z.number().refine(val => val >= 0, { message: 'Amount must be positive.' }),
     frequency: z.enum(['monthly', 'annual']),
-    lengthInMonths: z
-      .coerce()
-      .number()
-      .int()
-      .min(1, 'Subscription must be at least 1 month.'),
-  }),
+    lengthInMonths: z.number().refine(val => Number.isInteger(val) && val >= 1, { message: 'Subscription must be at least 1 month.' }),
+  })
 });
 type OnboardingFormValues = z.infer<typeof OnboardingFormSchema>;
 

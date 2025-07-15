@@ -29,7 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { bulkDeleteItemsAction, bulkRestoreItemsAction, bulkTranslateItemsAction, bulkRestoreItemTranslationsAction } from '@/lib/actions';
+import { bulkDeleteItemsAction, bulkRestoreItemsAction, bulkTranslateItemsAction, bulkRestoreItemTranslationsAction } from '@/lib/actions/item.actions';
 import { BulkPriceEditorDialog } from './BulkPriceEditorDialog';
 import { BulkItemEditorDialog } from './BulkItemEditorDialog';
 import { BulkMoveDialog } from './BulkMoveDialog';

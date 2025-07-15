@@ -19,7 +19,7 @@ import {
 } from '@dnd-kit/sortable';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { updateMenuOrderAction } from '@/lib/actions';
+import { updateMenuOrderAction } from '@/lib/actions/item.actions';
 import type { Language } from '@/hooks/use-language';
 
 interface MenuListProps {

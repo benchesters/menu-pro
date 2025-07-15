@@ -8,7 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { Settings, Eye, Languages, Loader2 } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
-import { updateSectionVisibilityAction, translateAllSectionsAction, restoreAllSectionTranslationsAction } from '@/lib/actions';
+import { updateSectionVisibilityAction, translateAllSectionsAction, restoreAllSectionTranslationsAction } from '@/lib/actions/section.actions';
 import { cn } from '@/lib/utils';
 import { HideSectionDialog } from './HideSectionDialog';
 import type { Language } from '@/hooks/use-language';

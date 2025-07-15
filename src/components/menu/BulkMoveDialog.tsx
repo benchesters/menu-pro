@@ -11,7 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { bulkMoveItemsAction, bulkRestoreItemsSectionAction } from '@/lib/actions';
+import { bulkMoveItemsAction, bulkRestoreItemsSectionAction } from '@/lib/actions/item.actions';
 import { Loader2 } from 'lucide-react';
 import type { MenuCategory } from '@/lib/types';
 import { useTranslations } from '@/hooks/use-translations';

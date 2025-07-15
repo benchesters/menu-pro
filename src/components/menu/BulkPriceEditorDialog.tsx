@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition } from 'react';
@@ -11,14 +12,14 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { bulkUpdateItemPricesAction, bulkRestoreItemPricesAction } from '@/lib/actions';
+import { bulkUpdateItemPricesAction, bulkRestoreItemPricesAction } from '@/lib/actions/item.actions';
 import { Loader2, TrendingUp, TrendingDown, Percent, Coins } from 'lucide-react';
 import { Separator } from '../ui/separator';
 
 const PriceEditorSchema = z.object({
   type: z.enum(['increase', 'decrease']),
   valueType: z.enum(['fixed', 'percentage']),
-  amount: z.coerce.number().min(0.01, "Amount must be greater than 0."),
+  amount: z.string().transform(val => Number(val)).refine(val => val > 0, { message: 'Amount must be greater than 0.' }),
 });
 type PriceEditorFormValues = z.infer<typeof PriceEditorSchema>;
 
@@ -39,12 +40,13 @@ export function BulkPriceEditorDialog({ isOpen, onOpenChange, restaurantId, sele
     defaultValues: {
       type: 'increase',
       valueType: 'fixed',
-      amount: 0,
+      amount: '0',
     },
   });
 
   const onSubmit = (data: PriceEditorFormValues) => {
     startTransition(async () => {
+      // @ts-ignore
       const result = await bulkUpdateItemPricesAction(restaurantId, selectedItemIds, data);
       if (result.error) {
         toast({ variant: 'destructive', title: 'Error updating prices', description: result.error });

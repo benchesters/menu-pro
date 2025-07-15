@@ -25,7 +25,7 @@ import {
     bulkRestoreChoiceGroupOptionsAction,
     bulkTranslateChoiceGroupsAction,
     bulkRestoreChoiceGroupTranslationsAction,
-} from '@/lib/actions';
+} from '@/lib/actions/choice-group.actions';
 import { ChoiceGroupEditorDrawer } from './ChoiceGroupEditorDrawer';
 import {
   AlertDialog,

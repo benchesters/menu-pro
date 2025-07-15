@@ -22,7 +22,7 @@ import { Loader2 } from 'lucide-react';
 const BulkEditClientsSchema = z.object({
   field: z.enum(['isLive', 'subscription.amount'], { required_error: "Please select a field to edit." }),
   isLiveValue: z.boolean().optional(),
-  subscriptionAmountValue: z.coerce.number().optional(),
+  subscriptionAmountValue: z.string().transform(val => Number(val)).optional(),
 }).refine(data => {
     if (data.field === 'isLive') return typeof data.isLiveValue === 'boolean';
     if (data.field === 'subscription.amount') return typeof data.subscriptionAmountValue === 'number';

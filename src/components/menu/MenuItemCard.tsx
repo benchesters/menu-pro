@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -10,7 +11,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
 import { ItemEditorDrawer } from './ItemEditorDrawer';
 import { EditableField } from './EditableField';
-import { updateItemAction, deleteItemAction, restoreItemAction } from '@/lib/actions';
+import { updateItemAction, deleteItemAction, createItemAction } from '@/lib/actions/item.actions';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
 import { Button, buttonVariants } from '../ui/button';
@@ -127,14 +128,24 @@ export function MenuItemCard({ item, restaurantId, sections, language, allChoice
                     description: result.error,
                 });
             } else {
+                const itemToRecreate = {
+                    name: item.name,
+                    name_th: item.name_th,
+                    description: item.description,
+                    description_th: item.description_th,
+                    variations: item.variations.map(v => ({name: v.name, price: v.price})),
+                    sectionId: item.sectionId,
+                    imageUrl: item.imageUrl,
+                    topping_ids: item.topping_ids,
+                };
                 setUndoAction({
                     description: `Deleted item "${item.name}"`,
                     execute: async () => {
-                        await restoreItemAction(item.restaurantId, item.id);
-                        router.refresh();
+                        // @ts-ignore
+                        await createItemAction(item.restaurantId, itemToRecreate, parseInt(item.id));
                     }
                 });
-                router.refresh();
+                onOpenChange(false);
             }
         });
     }

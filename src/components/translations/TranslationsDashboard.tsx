@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { saveTranslationsAction } from '@/lib/actions';
+import { saveTranslationsAction } from '@/lib/actions/translation.actions';
 import { Loader2, Search, Languages } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { TranslationKey, TranslationDict } from '@/lib/i18n';

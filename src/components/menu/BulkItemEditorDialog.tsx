@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { useUndo } from '@/hooks/use-undo';
-import { updateItemAction } from '@/lib/actions';
+import { updateItemAction } from '@/lib/actions/item.actions';
 import { Loader2 } from 'lucide-react';
 import { MenuItem, ProductVariation } from '@/lib/types';
 import _isEqual from 'lodash/isEqual';

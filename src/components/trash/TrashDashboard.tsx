@@ -11,10 +11,12 @@ import { Loader2, RefreshCcw, Trash, Utensils } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
     restoreItemAction,
-    restoreChoiceGroupAction,
     permanentlyDeleteItemAction,
+} from '@/lib/actions/item.actions';
+import {
+    restoreChoiceGroupAction,
     permanentlyDeleteChoiceGroupAction
-} from '@/lib/actions';
+} from '@/lib/actions/choice-group.actions';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
