@@ -31,6 +31,8 @@ import { useUndo } from '@/hooks/use-undo';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslations } from '@/hooks/use-translations';
+import { Switch } from '../ui/switch';
+import { Separator } from '../ui/separator';
 
 const ChoiceOptionInputSchema = z.object({
   id: z.number().optional(),
@@ -45,6 +47,7 @@ const ChoiceGroupFormSchema = z.object({
   name_th: z.string().optional().default(''),
   description: z.string().optional().default(''),
   description_th: z.string().optional().default(''),
+  isRequired: z.boolean().default(false),
   quantity_minimum: z.coerce.number().min(0, 'Must be 0 or more.'),
   quantity_maximum: z.coerce.number().min(0, 'Must be 0 or more.'),
   options: z.array(ChoiceOptionInputSchema).min(1, 'At least one option is required.'),
@@ -71,12 +74,13 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
 
   const form = useForm<ChoiceGroupFormValues>({
     resolver: zodResolver(ChoiceGroupFormSchema),
-    defaultValues: isEditMode ? group : {
+    defaultValues: {
       name: '',
       name_th: '',
       description: '',
       description_th: '',
-      quantity_minimum: 1,
+      isRequired: false,
+      quantity_minimum: 0,
       quantity_maximum: 1,
       options: [{ name: '', name_th: '', price: 0 }],
     },
@@ -86,27 +90,41 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
     control: form.control,
     name: "options"
   });
+  
+  const isRequired = form.watch('isRequired');
+
+  useEffect(() => {
+    if (isRequired) {
+        form.setValue('quantity_minimum', 1);
+        form.setValue('quantity_maximum', 1);
+    } else {
+        // You can set default non-required values here if needed
+    }
+  }, [isRequired, form]);
 
   useEffect(() => {
     if (isOpen) {
-      form.reset(isEditMode && group ? {
-        id: group.id,
-        name: group.name,
-        name_th: group.name_th,
-        description: group.description,
-        description_th: group.description_th,
-        quantity_minimum: group.quantity_minimum,
-        quantity_maximum: group.quantity_maximum,
-        options: group.options.map(opt => ({ id: opt.id, name: opt.name, name_th: opt.name_th, price: opt.price })),
-      } : {
-        name: '',
-        name_th: '',
-        description: '',
-        description_th: '',
-        quantity_minimum: 1,
-        quantity_maximum: 1,
-        options: [{ name: '', name_th: '', price: 0 }],
-      });
+        const isGroupRequired = isEditMode && group ? group.quantity_minimum === 1 && group.quantity_maximum === 1 : false;
+        form.reset(isEditMode && group ? {
+            id: group.id,
+            name: group.name,
+            name_th: group.name_th,
+            description: group.description,
+            description_th: group.description_th,
+            isRequired: isGroupRequired,
+            quantity_minimum: group.quantity_minimum,
+            quantity_maximum: group.quantity_maximum,
+            options: group.options.map(opt => ({ id: opt.id, name: opt.name, name_th: opt.name_th, price: opt.price })),
+        } : {
+            name: '',
+            name_th: '',
+            description: '',
+            description_th: '',
+            isRequired: false,
+            quantity_minimum: 0,
+            quantity_maximum: 1,
+            options: [{ name: '', name_th: '', price: 0 }],
+        });
     }
   }, [group, isEditMode, form, isOpen]);
 
@@ -180,18 +198,44 @@ export function ChoiceGroupEditorDrawer({ group, restaurantId, isOpen, onOpenCha
                   </FormItem>
                 )} />
               </div>
-              <div className="grid wide:grid-cols-2 gap-6">
+
+              <Separator />
+
+              <FormField
+                control={form.control}
+                name="isRequired"
+                render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                        <div className="space-y-0.5">
+                            <FormLabel className="text-base">
+                                Required Choice
+                            </FormLabel>
+                            <p className="text-sm text-muted-foreground">
+                                Customer must select exactly one option.
+                            </p>
+                        </div>
+                        <FormControl>
+                            <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                            />
+                        </FormControl>
+                    </FormItem>
+                )}
+                />
+
+              <div className={cn("grid wide:grid-cols-2 gap-6", isRequired && "hidden")}>
                 <FormField control={form.control} name="quantity_minimum" render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t('MIN_CHOICES')}</FormLabel>
-                    <FormControl><Input type="number" {...field} /></FormControl>
+                    <FormControl><Input type="number" {...field} disabled={isRequired} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="quantity_maximum" render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t('MAX_CHOICES')}</FormLabel>
-                    <FormControl><Input type="number" {...field} /></FormControl>
+                    <FormControl><Input type="number" {...field} disabled={isRequired} /></FormControl>
                      <p className="text-xs text-muted-foreground">Set to 0 for unlimited choices.</p>
                     <FormMessage />
                   </FormItem>

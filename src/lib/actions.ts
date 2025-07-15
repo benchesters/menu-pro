@@ -684,6 +684,7 @@ const ChoiceGroupFormSchema = z.object({
     name_th: z.string().optional().default(''),
     description: z.string().optional().default(''),
     description_th: z.string().optional().default(''),
+    isRequired: z.boolean().default(false),
     quantity_minimum: z.coerce.number().min(0),
     quantity_maximum: z.coerce.number().min(0),
     options: z.array(ChoiceOptionInputSchema).min(1, 'At least one option is required.'),
@@ -698,7 +699,7 @@ export async function saveChoiceGroupAction(restaurantId: number, data: z.infer<
         return { error: 'Invalid data.', details: validatedFields.error.flatten() };
     }
 
-    const { id, ...groupData } = validatedFields.data;
+    const { id, isRequired, ...groupData } = validatedFields.data;
     const isEditMode = id !== undefined;
 
     try {
@@ -723,8 +724,8 @@ export async function saveChoiceGroupAction(restaurantId: number, data: z.infer<
             name_th: groupData.name_th,
             description: groupData.description,
             description_th: groupData.description_th,
-            quantity_minimum: groupData.quantity_minimum,
-            quantity_maximum: groupData.quantity_maximum,
+            quantity_minimum: isRequired ? 1 : groupData.quantity_minimum,
+            quantity_maximum: isRequired ? 1 : groupData.quantity_maximum,
             options: newOptions,
         };
 
