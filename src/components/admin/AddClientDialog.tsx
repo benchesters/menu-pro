@@ -27,8 +27,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import { PlusCircle, Loader2, ChevronsUpDown, Building, ArrowLeft } from 'lucide-react';
 
-import { searchRestaurants } from '@/lib/data';
-import { onboardClientAction, createRestaurantAction } from '@/lib/actions/restaurant.actions';
+import { onboardClientAction, createRestaurantAction, searchRestaurantsAction } from '@/lib/actions/restaurant.actions';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '../ui/separator';
 
@@ -94,7 +93,7 @@ export function AddClientDialog() {
                 setIsSearching(false);
                 return;
             }
-            const results = await searchRestaurants(query);
+            const results = await searchRestaurantsAction(query);
             setSearchResults(results);
             setIsSearching(false);
         }, 300),

@@ -15,7 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Loader2, ChevronsUpDown, ArrowLeft, PartyPopper } from 'lucide-react';
 
-import { searchRestaurants } from '@/lib/data';
+import { searchRestaurantsAction } from '@/lib/actions/restaurant.actions';
 import { signUpAndOnboardClientAction } from '@/lib/actions/auth.actions';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '../ui/progress';
@@ -120,7 +120,7 @@ export function SignUpForm() {
                 setIsSearching(false);
                 return;
             }
-            const results = await searchRestaurants(query);
+            const results = await searchRestaurantsAction(query);
             setSearchResults(results);
             setIsSearching(false);
         }, 300),

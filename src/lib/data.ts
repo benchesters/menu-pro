@@ -36,64 +36,6 @@ export async function getRestaurantList(): Promise<Pick<Restaurant, 'id' | 'rest
   }
 }
 
-export async function searchRestaurants(query: string, limit: number = 200): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city'>[]> {
-  noStore();
-  if (!query || query.trim().length < 2) {
-    return [];
-  }
-
-  const restaurantsCollection = await getRestaurantsCollection();
-  
-  const searchString = query.trim().split(' ').map(word => `"${word}"`).join(' ');
-
-  try {
-    const results = await restaurantsCollection.find(
-      { $text: { $search: searchString } },
-      { 
-        projection: {
-          id: 1,
-          restaurant_name: 1,
-          street_address: 1,
-          city: 1,
-          score: { $meta: "textScore" },
-          _id: 0
-        }
-      }
-    )
-    .sort({ score: { $meta: "textScore" } })
-    .limit(limit)
-    .toArray();
-    
-    return results.map((r: any) => ({
-      id: r.id,
-      restaurant_name: r.restaurant_name || 'Unnamed Restaurant',
-      street_address: r.street_address || 'No address provided',
-      city: r.city || 'No city provided'
-    }));
-
-  } catch (err: any) {
-    console.error('Restaurant search failed:', err.message);
-    return [];
-  }
-}
-
-
-export async function getRestaurantHeaderData(id: number): Promise<Pick<Restaurant, 'id' | 'restaurant_name' | 'street_address' | 'city' | 'menuImportUrl' | 'choiceGroupImportUrl' | 'clientDetails'> | null> {
-    noStore();
-    try {
-        const restaurantsCollection = await getRestaurantsCollection();
-        const restaurant = await restaurantsCollection.findOne({ id: id }, {
-            projection: { id: 1, restaurant_name: 1, street_address: 1, city: 1, menuImportUrl: 1, choiceGroupImportUrl: 1, clientDetails: 1, _id: 0 }
-        });
-        if (!restaurant) return null;
-        return JSON.parse(JSON.stringify(restaurant));
-    } catch (error) {
-        console.error(`Failed to fetch header data for restaurant id ${id}:`, error);
-        return null;
-    }
-}
-
-
 interface RestaurantDataOptions {
     includeDeleted?: boolean;
     includeMenu?: boolean;
