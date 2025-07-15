@@ -847,12 +847,22 @@ export async function bulkRestoreItemTranslationsAction(
   }
 }
 
-export async function _importMenuItems(
+export async function importMenuItemsAction(
     restaurantId: number,
     parsedData: any[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
     progressCallback?: (message: string) => void,
     choiceGroupsData?: any[]
+) {
+    return _importMenuItems(restaurantId, parsedData, options, progressCallback, choiceGroupsData);
+}
+
+async function _importMenuItems(
+  restaurantId: number,
+  parsedData: any[],
+  options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
+  progressCallback?: (message: string) => void,
+  choiceGroupsData?: any[]
 ) {
   noStore();
   
@@ -979,14 +989,4 @@ export async function _importMenuItems(
   await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.foods': existingFoods } });
   revalidatePath('/');
   return { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wiped: wipeData };
-}
-
-export async function importMenuItemsAction(
-  restaurantId: number,
-  parsedData: any[],
-  options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-  progressCallback?: (message: string) => void,
-  choiceGroupsData?: any[]
-) {
-    return _importMenuItems(restaurantId, parsedData, options, progressCallback, choiceGroupsData);
 }

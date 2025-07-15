@@ -826,10 +826,10 @@ export async function _importChoiceGroups(
     let wipedCount = 0;
   
     if (wipeData) {
-        progressCallback?.('Wipe option is ON. Retaining deleted groups and preparing for new import...');
+        progressCallback?.('Wipe option is ON. Clearing all active groups...');
         Object.values(existingToppings).forEach((group: any) => {
             if (group.deletedAt) {
-                newToppings[group.id] = group;
+                newToppings[group.id] = group; // Keep deleted groups
             }
         });
         wipedCount = Object.keys(existingToppings).length - Object.keys(newToppings).length;
@@ -879,7 +879,10 @@ export async function _importChoiceGroups(
             options: newOptions,
         };
         
-        createdCount++;
+        if (!existingGroup || wipeData) {
+            createdCount++;
+        }
+        
         newToppings[groupId] = newGroupPayload;
         
         groupsForReturn.push({ 
@@ -902,6 +905,7 @@ export async function _importChoiceGroups(
     return { success: true, created: createdCount, wipedCount, groups: groupsForReturn };
 }
 
+
 export async function importChoiceGroupsAction(
     restaurantId: number,
     data: any[],
@@ -910,3 +914,4 @@ export async function importChoiceGroupsAction(
 ) {
     return _importChoiceGroups(restaurantId, data, options, progressCallback);
 }
+
