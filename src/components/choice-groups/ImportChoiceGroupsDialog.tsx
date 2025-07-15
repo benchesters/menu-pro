@@ -67,6 +67,8 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
 
   const [trashedConflicts, setTrashedConflicts] = useState<string[]>([]);
   const [groupsToOverwrite, setGroupsToOverwrite] = useState<string[]>([]);
+  
+  const [importLog, setImportLog] = useState<string[]>([]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -85,6 +87,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     setWipeData(false);
     setTrashedConflicts([]);
     setGroupsToOverwrite([]);
+    setImportLog([]);
   }
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -207,15 +210,23 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     }
     setError(null);
     setTrashedConflicts([]);
+    setImportLog([`Starting import for ${parsedData.length} groups...`]);
 
     startTransition(async () => {
-        const result = await importChoiceGroupsAction(restaurantId, parsedData, { wipeData, overwriteTrashed: groupsToOverwrite });
+        const result = await importChoiceGroupsAction(
+            restaurantId, 
+            parsedData, 
+            { wipeData, overwriteTrashed: groupsToOverwrite },
+            (message: string) => setImportLog(prev => [...prev, message]) // Progress callback
+        );
 
         if (result?.error) {
             setError(result.error);
+            setImportLog(prev => [...prev, `Error: ${result.error}`]);
         } else if (result.success === false && result.conflicts?.trashed) {
             setTrashedConflicts(result.conflicts.trashed);
             setGroupsToOverwrite(result.conflicts.trashed); // Pre-select all for convenience
+            setImportLog(prev => [...prev, 'Conflict: Found groups in trash. Please resolve.']);
         } else if (result.success) {
             let description = `${result.count ?? 0} new groups have been added.`;
             if (result.wipedCount && result.wipedCount > 0) {
@@ -225,8 +236,11 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
             }
 
             toast({ title: 'Import successful', description });
-            setIsOpen(false);
-            router.refresh();
+            setImportLog(prev => [...prev, `Import successful: ${description}`]);
+            setTimeout(() => {
+              setIsOpen(false);
+              router.refresh();
+            }, 2000);
         }
     });
   };
@@ -343,7 +357,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
                 </div>
             )}
 
-            {!error && !isConflictState && isReadyToImport && (
+            {!error && !isConflictState && isReadyToImport && !isPending && (
                 <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
                     <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
                     { wipeData ? (
@@ -352,6 +366,13 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
                         <span>Data processed successfully. Found <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong> to import.</span>
                     )}
                 </div>
+            )}
+            {isPending && (
+              <ScrollArea className="h-40 w-full rounded-md border p-4 bg-muted/50">
+                <div className="text-sm font-mono space-y-1">
+                  {importLog.map((log, i) => <p key={i}>{log}</p>)}
+                </div>
+              </ScrollArea>
             )}
         </div>
         <DialogFooter>

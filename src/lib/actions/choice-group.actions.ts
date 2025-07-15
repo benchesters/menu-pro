@@ -765,7 +765,8 @@ interface ChoiceGroupImportData {
 export async function _importChoiceGroups(
   restaurantId: number,
   data: any[],
-  options: { wipeData?: boolean, overwriteTrashed?: string[] }
+  options: { wipeData?: boolean; overwriteTrashed?: string[] },
+  progressCallback?: (message: string) => void
 ) {
   noStore();
   const { wipeData = false, overwriteTrashed = [] } = options;
@@ -812,9 +813,15 @@ export async function _importChoiceGroups(
   let wipedCount = 0;
   
   if (wipeData) {
+    progressCallback?.('Wiping existing choice groups...');
     const activeGroups = Object.values(restaurant.menu?.toppings || {}).filter((group: any) => !group.deletedAt);
     wipedCount = activeGroups.length;
-    // When wiping, we start with an empty object for new toppings.
+    
+    const toppingsToKeep = Object.values(restaurant.menu?.toppings || {}).filter((group: any) => group.deletedAt);
+    newToppings = toppingsToKeep.reduce((acc: any, group: any) => {
+        acc[group.id] = group;
+        return acc;
+    }, {});
   } else {
     newToppings = { ...(restaurant.menu?.toppings || {}) };
   }
@@ -832,15 +839,17 @@ export async function _importChoiceGroups(
         hasConflicts = true;
         continue;
     }
-
+    
+    // Always generate a new ID for wiped data or if no existing group is found
     const groupId = wipeData 
-      ? (group.group_id ?? Math.floor(1000 + Math.random() * 9000))
-      : ((existingGroup as any)?.id ?? group.group_id ?? Math.floor(1000 + Math.random() * 9000));
+      ? Math.floor(1000 + Math.random() * 9000)
+      : ((existingGroup as any)?.id ?? Math.floor(1000 + Math.random() * 9000));
     
     groupsForReturn.push({ group_name: group.group_name, id: groupId });
+    progressCallback?.(`Processing group: ${group.group_name}`);
     
     const newOptions = group.options.map(opt => ({
-      id: opt.option_id ?? Math.floor(Math.random() * 1000000000),
+      id: Math.floor(Math.random() * 1000000000),
       product_id: 0,
       name: opt.option_name,
       name_th: opt.option_name_th || '',
@@ -865,7 +874,9 @@ export async function _importChoiceGroups(
       return { success: false, conflicts };
   }
   
+  progressCallback?.('Saving changes to the database...');
   await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': newToppings } });
+  progressCallback?.('Done!');
   
   revalidatePath('/choice-groups');
   revalidatePath('/');
@@ -876,10 +887,11 @@ export async function _importChoiceGroups(
 export async function importChoiceGroupsAction(
     restaurantId: number,
     data: any[],
-    options: { wipeData?: boolean, overwriteTrashed?: string[] }
+    options: { wipeData?: boolean, overwriteTrashed?: string[] },
+    progressCallback?: (message: string) => void
 ) {
   try {
-    return await _importChoiceGroups(restaurantId, data, options);
+    return await _importChoiceGroups(restaurantId, data, options, progressCallback);
   } catch (e: any) {
     console.error(e);
     return { error: 'An unexpected error occurred during import.' };
