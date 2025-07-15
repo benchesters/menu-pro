@@ -644,9 +644,13 @@ export async function bulkRestoreItemPricesAction(
       originalItems.map((item) => [item.itemId, item.variations])
     );
 
-    const foodsToRestore = restaurant.menu.foods.map(
-      (food: any) => originalItemsMap.get(food.id) || opt
-    );
+    const foodsToRestore = restaurant.menu.foods.map((food: any) => {
+      const originalVariations = originalItemsMap.get(food.id);
+      if (originalVariations) {
+        return { ...food, variations: originalVariations };
+      }
+      return food;
+    });
 
     await db
       .collection('restaurants')

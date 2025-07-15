@@ -1,4 +1,3 @@
-
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -645,6 +644,7 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         const errors: string[] = [];
         let menuStatus = 'No URL';
         let choiceStatus = 'No URL';
+        let choiceGroupsForMenuImport: any[] = [];
 
         const [menuResult, choiceResult] = await Promise.all([
             fetchAndParseCsv(menuImportUrl || ''),
@@ -663,8 +663,6 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
             return { errors };
         }
         
-        let choiceGroupsForMenuImport: any[] = [];
-
         if (choiceGroupImportUrl && choiceResult.data.length > 0) {
              const choiceImportResult = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
              if (choiceImportResult.error || !choiceImportResult.groups) {

@@ -46,6 +46,10 @@ export default async function RootLayout({
     if (session.isLoggedIn && session.role === 'client' && session.restaurantId) {
         const restaurant = await getRestaurantHeaderData(session.restaurantId);
         restaurants = restaurant ? [restaurant] : [];
+    } else if (session.isLoggedIn && session.role === 'admin' && session.defaultRestaurantId) {
+        // For admins, prioritize their default restaurant
+        const restaurant = await getRestaurantHeaderData(session.defaultRestaurantId);
+        restaurants = restaurant ? [restaurant] : [];
     } else if (session.isLoggedIn) { // Assumes admin or other roles that see all
         restaurants = await getRestaurantList();
     }
