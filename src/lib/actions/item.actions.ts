@@ -62,7 +62,7 @@ async function saveImageFromDataUri(
 const VariationSchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1, 'Variation name cannot be empty.'),
-  price: z.coerce.number().min(0, 'Price cannot be negative.'),
+  price: z.string().transform(val => Number(val)).refine(val => !isNaN(val) && val >= 0, { message: 'Price must be a positive number.' }),
 });
 
 const ItemSchema = z.object({
@@ -644,12 +644,9 @@ export async function bulkRestoreItemPricesAction(
       originalItems.map((item) => [item.itemId, item.variations])
     );
 
-    const foodsToRestore = restaurant.menu.foods.map((food: any) => {
-      if (originalItemsMap.has(food.id)) {
-        return { ...food, variations: originalItemsMap.get(food.id) };
-      }
-      return food;
-    });
+    const foodsToRestore = restaurant.menu.foods.map(
+      (food: any) => originalItemsMap.get(food.id) || opt
+    );
 
     await db
       .collection('restaurants')
@@ -854,7 +851,7 @@ export async function _importMenuItems(
     restaurantId: number,
     parsedData: any[], // Consider defining a stricter type for this
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-    choiceGroupsData: any[]
+    choiceGroupsData?: any[]
 ) {
   noStore();
   const { wipeData = false, duplicateHandling = 'overwrite' } = options;
@@ -868,8 +865,8 @@ export async function _importMenuItems(
     return { error: 'Restaurant not found.' };
   }
   
-  // Use the freshly parsed choice group data instead of stale DB data
-  const choiceGroupMap = new Map(choiceGroupsData.map(g => [g.group_name, g.id]));
+  const finalChoiceGroups = choiceGroupsData || Object.values(restaurant?.menu?.toppings || {});
+  const choiceGroupMap = new Map(finalChoiceGroups.map(g => [g.group_name, g.id]));
 
   let existingFoods = restaurant.menu?.foods || [];
   
@@ -946,7 +943,6 @@ export async function _importMenuItems(
   revalidatePath('/');
   return { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wiped: wipeData };
 }
-
 
 export async function importMenuItemsAction(
   restaurantId: number,

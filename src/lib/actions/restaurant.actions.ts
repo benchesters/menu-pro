@@ -202,7 +202,7 @@ const ClientDetailsUpdateSchema = z
       .object({
         amount: z.coerce.number().optional(),
         frequency: z.enum(['monthly', 'annual']).optional(),
-        lengthInMonths: z.coerce.number().int().optional(),
+        lengthInMonths: z.string().transform(val => Number(val)).refine(val => Number.isInteger(val), 'Length must be a whole number.').optional()
       })
       .deepPartial()
       .optional(),
