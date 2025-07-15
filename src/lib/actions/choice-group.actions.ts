@@ -243,7 +243,7 @@ export async function saveChoiceGroupAction(
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
 
-    const groupId = isEditMode ? id : Math.floor(1000 + Math.random() * 9000);
+    const groupId = isEditMode ? id : Math.floor(1000 + Math.random() * 900000);
 
     const newOptions = groupData.options.map((opt) => ({
       id: opt.id ?? Math.floor(Math.random() * 1000000000),
@@ -748,26 +748,24 @@ export async function bulkRestoreChoiceGroupTranslationsAction(
 }
 
 interface ChoiceGroupImportData {
-    group_id?: number;
     group_name: string;
     group_name_th?: string;
     group_description?: string;
     group_description_th?: string;
-    quantity_minimum?: number;
-    quantity_maximum?: number;
+    quantity_minimum: number;
+    quantity_maximum: number;
     options: {
-        option_id?: number;
         option_name: string;
         option_name_th?: string;
         option_price: number;
     }[];
 }
 
-export async function _importChoiceGroups(
-  restaurantId: number,
-  data: any[],
-  options: { wipeData?: boolean; overwriteTrashed?: string[] },
-  progressCallback?: (message: string) => void
+export async function importChoiceGroupsAction(
+    restaurantId: number,
+    data: any[],
+    options: { wipeData?: boolean; overwriteTrashed?: string[] },
+    progressCallback?: (message: string) => void
 ) {
     noStore();
     const { wipeData = false, overwriteTrashed = [] } = options;
@@ -786,7 +784,6 @@ export async function _importChoiceGroups(
 
         if (!groupsMap.has(row.group_name)) {
              groupsMap.set(row.group_name, {
-                group_id: row.group_id ? Number(row.group_id) : undefined,
                 group_name: row.group_name,
                 group_name_th: row.group_name_th || '',
                 group_description: row.group_description || '',
@@ -800,7 +797,6 @@ export async function _importChoiceGroups(
         const group = groupsMap.get(row.group_name)!;
         if (row.option_name) {
             group.options.push({
-                option_id: row.option_id ? Number(row.option_id) : undefined,
                 option_name: row.option_name,
                 option_name_th: row.option_name_th || '',
                 option_price: row.option_price != null ? Number(row.option_price) : 0,
@@ -843,18 +839,20 @@ export async function _importChoiceGroups(
 
     const groupsForReturn = [];
     let createdCount = 0;
+    
+    const existingGroupsByName = new Map(Object.values(toppingsToSave).map((g: any) => [g.name, g]));
 
     for (const group of parsedData) {
-        const existingGroup = Object.values(toppingsToSave).find((g: any) => g.name === group.group_name);
+        const existingGroup = existingGroupsByName.get(group.group_name);
     
-        if (existingGroup && (existingGroup as any).deletedAt && !overwriteTrashed.includes(group.group_name)) {
+        if (existingGroup && existingGroup.deletedAt && !overwriteTrashed.includes(group.group_name)) {
             conflicts.trashed.push(group.group_name);
             hasConflicts = true;
             progressCallback?.(`Conflict: Found deleted group "${group.group_name}". Asking user...`);
             continue;
         }
 
-        const groupId = (existingGroup && !wipeData) ? (existingGroup as any).id : Math.floor(1000 + Math.random() * 900000);
+        const groupId = (existingGroup && !wipeData) ? existingGroup.id : Math.floor(1000 + Math.random() * 900000);
         
         progressCallback?.(`Processing group: "${group.group_name}" with ID: ${groupId}`);
         
@@ -903,14 +901,4 @@ export async function _importChoiceGroups(
     revalidatePath('/');
     
     return { success: true, created: createdCount, wipedCount, groups: groupsForReturn };
-}
-
-
-export async function importChoiceGroupsAction(
-    restaurantId: number,
-    data: any[],
-    options: { wipeData?: boolean, overwriteTrashed?: string[] },
-    progressCallback?: (message: string) => void
-) {
-    return _importChoiceGroups(restaurantId, data, options, progressCallback);
 }

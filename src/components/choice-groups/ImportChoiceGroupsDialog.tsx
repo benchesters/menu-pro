@@ -27,7 +27,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { useTranslations } from '@/hooks/use-translations';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { ScrollArea } from '../ui/scroll-area';
 
 interface ImportChoiceGroupsDialogProps {
   restaurantId: number;
@@ -42,6 +42,7 @@ interface ChoiceGroupImportData {
     quantity_minimum: number;
     quantity_maximum: number;
     options: {
+        option_id?: number;
         option_name: string;
         option_name_th?: string;
         option_price: number;
@@ -102,7 +103,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
         header: true,
         skipEmptyLines: true,
         complete: (results) => {
-            processParsedData(results.data);
+            processParsedData(results.data as any[]);
             setIsFetching(false);
         },
         error: (err) => {
@@ -131,7 +132,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
             header: true,
             skipEmptyLines: true,
             complete: (results) => {
-                processParsedData(results.data);
+                processParsedData(results.data as any[]);
             },
             error: (err) => {
                 setError(`Error parsing CSV from URL: ${err.message}`);
@@ -193,6 +194,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
         const group = groupsMap.get(row.group_name)!;
         if (row.option_name) {
              group.options.push({
+                option_id: row.option_id ? Number(row.option_id) : undefined,
                 option_name: row.option_name,
                 option_name_th: row.option_name_th || '',
                 option_price: row.option_price != null ? Number(row.option_price) : 0,
@@ -426,4 +428,3 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     </>
   );
 }
-
