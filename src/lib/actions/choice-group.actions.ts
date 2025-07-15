@@ -747,65 +747,49 @@ export async function bulkRestoreChoiceGroupTranslationsAction(
   }
 }
 
-interface ChoiceGroupImportData {
-    group_name: string;
-    group_name_th?: string;
-    group_description?: string;
-    group_description_th?: string;
-    quantity_minimum: number;
-    quantity_maximum: number;
-    options: {
-        option_name: string;
-        option_name_th?: string;
-        option_price: number;
-    }[];
-}
-
 export async function importChoiceGroupsAction(
     restaurantId: number,
     data: any[],
-    options: { wipeData?: boolean; overwriteTrashed?: string[] },
-    progressCallback?: (message: string) => void
+    options: { wipeData?: boolean; overwriteTrashed?: string[] }
 ) {
     noStore();
+    const logs: string[] = [];
+    try {
+        const result = await _importChoiceGroups(restaurantId, data, options, (message) => logs.push(message));
+        return { ...result, logs };
+    } catch(e: any) {
+        logs.push(`Fatal Error: ${e.message}`);
+        return { error: e.message, logs };
+    }
+}
+
+async function _importChoiceGroups(
+    restaurantId: number,
+    data: any[],
+    options: { wipeData?: boolean; overwriteTrashed?: string[] },
+    progressCallback: (message: string) => void
+) {
     const { wipeData = false, overwriteTrashed = [] } = options;
-    progressCallback?.(`Starting import. Wipe data: ${wipeData}.`);
+    progressCallback(`Starting import. Wipe data: ${wipeData}.`);
     
     if (!Array.isArray(data)) {
-        progressCallback?.('Error: Invalid data format. Expected an array.');
+        progressCallback('Error: Invalid data format. Expected an array.');
         return { error: 'Invalid data format: expected array' };
     }
     
-    const groupsMap = new Map<string, ChoiceGroupImportData>();
-    progressCallback?.(`Parsing ${data.length} rows from CSV...`);
+    const groupsMap = new Map<string, any[]>();
+    progressCallback(`Parsing ${data.length} rows from CSV...`);
     
     for (const row of data) {
         if (!row || !row.group_name) continue;
-
         if (!groupsMap.has(row.group_name)) {
-             groupsMap.set(row.group_name, {
-                group_name: row.group_name,
-                group_name_th: row.group_name_th || '',
-                group_description: row.group_description || '',
-                group_description_th: row.group_description_th || '',
-                quantity_minimum: row.quantity_minimum != null ? Number(row.quantity_minimum) : 1,
-                quantity_maximum: row.quantity_maximum != null ? Number(row.quantity_maximum) : 1,
-                options: [],
-            });
+             groupsMap.set(row.group_name, []);
         }
-        
-        const group = groupsMap.get(row.group_name)!;
-        if (row.option_name) {
-            group.options.push({
-                option_name: row.option_name,
-                option_name_th: row.option_name_th || '',
-                option_price: row.option_price != null ? Number(row.option_price) : 0,
-            });
-        }
+        groupsMap.get(row.group_name)!.push(row);
     }
   
     const parsedData = Array.from(groupsMap.values());
-    progressCallback?.(`Found ${parsedData.length} unique choice groups to process.`);
+    progressCallback(`Found ${parsedData.length} unique choice groups to process.`);
   
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
@@ -813,7 +797,7 @@ export async function importChoiceGroupsAction(
 
     const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
     if (!restaurant) {
-        progressCallback?.('Error: Restaurant not found in database.');
+        progressCallback('Error: Restaurant not found in database.');
         return { error: 'Restaurant not found.' };
     }
 
@@ -822,14 +806,14 @@ export async function importChoiceGroupsAction(
     let wipedCount = 0;
   
     if (wipeData) {
-        progressCallback?.('Wipe option is ON. Clearing all active groups...');
+        progressCallback('Wipe option is ON. Keeping only deleted groups...');
         Object.values(existingToppings).forEach((group: any) => {
             if (group.deletedAt) {
-                toppingsToSave[group.id] = group; // Keep deleted groups
+                toppingsToSave[group.id] = group;
             }
         });
         wipedCount = Object.keys(existingToppings).length - Object.keys(toppingsToSave).length;
-        progressCallback?.(`Wiped ${wipedCount} active groups.`);
+        progressCallback(`Wiped ${wipedCount} active groups.`);
     } else {
         toppingsToSave = { ...existingToppings };
     }
@@ -842,38 +826,39 @@ export async function importChoiceGroupsAction(
     
     const existingGroupsByName = new Map(Object.values(toppingsToSave).map((g: any) => [g.name, g]));
 
-    for (const group of parsedData) {
-        const existingGroup = existingGroupsByName.get(group.group_name);
+    for (const groupRows of parsedData) {
+        const firstRow = groupRows[0];
+        const groupName = firstRow.group_name;
+        const existingGroup = existingGroupsByName.get(groupName);
     
-        if (existingGroup && existingGroup.deletedAt && !overwriteTrashed.includes(group.group_name)) {
-            conflicts.trashed.push(group.group_name);
+        if (existingGroup && existingGroup.deletedAt && !overwriteTrashed.includes(groupName)) {
+            conflicts.trashed.push(groupName);
             hasConflicts = true;
-            progressCallback?.(`Conflict: Found deleted group "${group.group_name}". Asking user...`);
+            progressCallback(`Conflict: Found deleted group "${groupName}". Asking user...`);
             continue;
         }
 
-        const groupId = (existingGroup && !wipeData) ? existingGroup.id : Math.floor(1000 + Math.random() * 900000);
+        const groupId = (existingGroup && !wipeData) ? existingGroup.id : Math.floor(1000000 + Math.random() * 9000000);
+        progressCallback(`Processing group: "${groupName}" with ID: ${groupId}`);
         
-        progressCallback?.(`Processing group: "${group.group_name}" with ID: ${groupId}`);
-        
-        const newOptions = group.options.map((opt, index) => ({
-            id: opt.option_id ?? Math.floor(100000 + Math.random() * 9000000),
+        const newOptions = groupRows.map((row) => ({
+            id: row.option_id ? Number(row.option_id) : Math.floor(100000 + Math.random() * 9000000),
             product_id: 0,
-            name: opt.option_name,
-            name_th: opt.option_name_th || '',
+            name: row.option_name,
+            name_th: row.option_name_th || '',
             description: '',
             description_th: '',
-            price: opt.option_price,
+            price: row.option_price != null ? Number(row.option_price) : 0,
         }));
     
         const newGroupPayload = {
             id: groupId,
-            name: group.group_name,
-            name_th: group.group_name_th || '',
-            description: group.group_description || '',
-            description_th: group.group_description_th || '',
-            quantity_minimum: group.quantity_minimum ?? 1,
-            quantity_maximum: group.quantity_maximum ?? 1,
+            name: groupName,
+            name_th: firstRow.group_name_th || '',
+            description: firstRow.group_description || '',
+            description_th: firstRow.group_description_th || '',
+            quantity_minimum: firstRow.quantity_minimum != null ? Number(firstRow.quantity_minimum) : 1,
+            quantity_maximum: firstRow.quantity_maximum != null ? Number(firstRow.quantity_maximum) : 1,
             options: newOptions,
         };
         
@@ -881,12 +866,8 @@ export async function importChoiceGroupsAction(
             createdCount++;
         }
         
-        toppingsToSave[groupId] = newGroupPayload;
-        
-        groupsForReturn.push({ 
-            group_name: group.group_name, 
-            id: groupId 
-        });
+        toppingsToSave[String(groupId)] = newGroupPayload;
+        groupsForReturn.push({ group_name: groupName, id: groupId });
     }
 
     if (hasConflicts) {
