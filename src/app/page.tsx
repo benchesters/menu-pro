@@ -1,4 +1,3 @@
-
 'use server';
 
 import { ManagementDashboard } from '@/components/layout/ManagementDashboard';

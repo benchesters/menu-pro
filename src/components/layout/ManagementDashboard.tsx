@@ -1,17 +1,29 @@
-
 'use client';
 
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import type { Restaurant, MenuItem, ToppingGroup } from '@/lib/types';
-import { MenuDashboard } from '@/components/menu/MenuDashboard';
-import { ChoiceGroupsDashboard } from '@/components/choice-groups/ChoiceGroupsDashboard';
-import { TrashDashboard } from '@/components/trash/TrashDashboard';
-import { getDeletedDataAction, getRestaurantChoiceGroups } from '@/lib/actions';
+import dynamic from 'next/dynamic';
+import { getDeletedDataAction, getRestaurantChoiceGroupsAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { SettingsDashboard } from '../settings/SettingsDashboard';
-import { TranslationsDashboard } from '../translations/TranslationsDashboard';
+
+const MenuDashboard = dynamic(() => import('@/components/menu/MenuDashboard').then(mod => mod.MenuDashboard), {
+  loading: () => <DashboardSkeleton />,
+});
+const ChoiceGroupsDashboard = dynamic(() => import('@/components/choice-groups/ChoiceGroupsDashboard').then(mod => mod.ChoiceGroupsDashboard), {
+  loading: () => <DashboardSkeleton />,
+});
+const TrashDashboard = dynamic(() => import('@/components/trash/TrashDashboard').then(mod => mod.TrashDashboard), {
+  loading: () => <DashboardSkeleton />,
+});
+const SettingsDashboard = dynamic(() => import('../settings/SettingsDashboard').then(mod => mod.SettingsDashboard), {
+  loading: () => <DashboardSkeleton />,
+});
+const TranslationsDashboard = dynamic(() => import('../translations/TranslationsDashboard').then(mod => mod.TranslationsDashboard), {
+  loading: () => <DashboardSkeleton />,
+});
+
 import { translations } from '@/lib/i18n';
 
 interface ManagementDashboardProps {
@@ -32,9 +44,9 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
       setIsLoading(true);
       try {
         if (view === 'choices' && !restaurantData.menu.toppings) {
-          const data = await getRestaurantChoiceGroups(restaurantData.id);
-          if (data) setRestaurantData(data);
-          else throw new Error();
+          const data = await getRestaurantChoiceGroupsAction(restaurantData.id);
+          if (data) setRestaurantData(prev => ({ ...prev, menu: { ...prev.menu, toppings: data } }));
+          else throw new Error('Failed to load choice groups.');
         } else if (view === 'trash' && !(restaurantData.menu as any).deletedDishes) {
           const data = await getDeletedDataAction(restaurantData.id);
            if (data) {

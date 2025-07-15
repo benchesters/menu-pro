@@ -40,7 +40,7 @@ export default async function RootLayout({
   let session: IronSession<SessionData> | null = null;
   let restaurants: Awaited<ReturnType<typeof getRestaurantListAction>> = [];
   if (isAppPage) {
-    session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    session = await getIronSession<SessionData>(await cookies(), sessionOptions);
     if (session.isLoggedIn && session.role === 'client' && session.restaurantId) {
         const restaurant = await getRestaurantHeaderDataAction(session.restaurantId);
         restaurants = restaurant ? [restaurant] : [];
