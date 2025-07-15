@@ -1,3 +1,4 @@
+
 'use server';
 
 import { ManagementDashboard } from '@/components/layout/ManagementDashboard';
@@ -33,7 +34,7 @@ export default async function ManagementPage({
 
   return (
     <div className="p-4 wide:p-6 bg-white wide:bg-transparent">
-      <ManagementDashboard initialData={plainRestaurantData} />
+      <ManagementDashboard key={restaurantId} initialData={plainRestaurantData} />
     </div>
   );
 }

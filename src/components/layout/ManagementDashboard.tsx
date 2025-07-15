@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import type { Restaurant, MenuItem, ToppingGroup } from '@/lib/types';
 import dynamic from 'next/dynamic';
-import { getDeletedDataAction, getRestaurantChoiceGroupsAction } from '@/lib/actions';
+import { getDeletedData, getRestaurantChoiceGroupsAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -39,6 +40,10 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
+    setRestaurantData(initialData);
+  }, [initialData]);
+
+  useEffect(() => {
     // This effect handles lazy-loading data when the view changes.
     const loadViewData = async () => {
       setIsLoading(true);
@@ -48,7 +53,7 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
           if (data) setRestaurantData(prev => ({ ...prev, menu: { ...prev.menu, toppings: data } }));
           else throw new Error('Failed to load choice groups.');
         } else if (view === 'trash' && !(restaurantData.menu as any).deletedDishes) {
-          const data = await getDeletedDataAction(restaurantData.id);
+          const data = await getDeletedData(restaurantData.id);
            if (data) {
              setRestaurantData(prev => ({
               ...prev,
@@ -70,7 +75,7 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
     };
     
     loadViewData();
-  }, [view, restaurantData.id, restaurantData.menu.toppings, (restaurantData.menu as any).deletedDishes, toast]);
+  }, [view, restaurantData.id, restaurantData.menu, toast]);
 
   const renderContent = () => {
     if (isLoading) {
@@ -79,7 +84,7 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
     
     switch (view) {
       case 'menu':
-        return <MenuDashboard restaurantData={restaurantData} />;
+        return <MenuDashboard key={restaurantData.id} restaurantData={restaurantData} />;
       case 'choices':
         return <ChoiceGroupsDashboard restaurantData={restaurantData} />;
       case 'trash':
@@ -98,7 +103,7 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
       case 'settings':
         return <SettingsDashboard restaurantData={restaurantData} />;
       default:
-        return <MenuDashboard restaurantData={restaurantData} />;
+        return <MenuDashboard key={restaurantData.id} restaurantData={restaurantData} />;
     }
   };
 
