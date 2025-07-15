@@ -11,7 +11,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import { parse } from 'papaparse';
 import { getRestaurantData } from '../data';
 import { _importChoiceGroups } from './choice-group.actions';
-import { importMenuItemsAction } from './item.actions';
+import { _importMenuItems } from './item.actions';
 
 
 // This function is for internal use by other server actions to avoid circular dependencies
@@ -137,14 +137,14 @@ export async function createRestaurantAction(data: AddRestaurantValues) {
 }
 
 const OnboardingFormSchema = z.object({
-  contactName: z.string().min(1, 'Contact name is required.'),
-  contactEmail: z.string().email('Please enter a valid email.'),
-  isLive: z.boolean().default(false),
-  subscription: z.object({
-    amount: z.string().transform(val => Number(val)).refine(val => val >= 0, { message: 'Amount must be positive.' }),
-    frequency: z.enum(['monthly', 'annual']),
-    lengthInMonths: z.string().transform(val => Number(val)).refine(val => Number.isInteger(val) && val >= 1, { message: 'Subscription must be at least 1 month.' }),
-  })
+    contactName: z.string().min(1, 'Contact name is required.'),
+    contactEmail: z.string().email('Please enter a valid email.'),
+    isLive: z.boolean().default(false),
+    subscription: z.object({
+        amount: z.string().transform(val => Number(val)).refine(val => val >= 0, { message: 'Amount must be positive.' }),
+        frequency: z.enum(['monthly', 'annual']),
+        lengthInMonths: z.string().transform(val => Number(val)).refine(val => Number.isInteger(val) && val >= 1, { message: 'Subscription must be at least 1 month.' }),
+    })
 });
 type OnboardingFormValues = z.infer<typeof OnboardingFormSchema>;
 
@@ -197,9 +197,9 @@ const ClientDetailsUpdateSchema = z
     isApproved: z.boolean().optional(),
     subscription: z
       .object({
-        amount: z.string().transform(val => Number(val)).optional(),
+        amount: z.coerce.number().optional(),
         frequency: z.enum(['monthly', 'annual']).optional(),
-        lengthInMonths: z.string().transform(val => Number(val)).refine(val => Number.isInteger(val), { message: 'Must be a whole number.' }).optional(),
+        lengthInMonths: z.coerce.number().int().optional(),
       })
       .deepPartial()
       .optional(),
@@ -667,15 +667,17 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         }
         
         // At this point, fetches were successful (if URLs were provided)
+        let choiceGroupsDataForMenuImport: any[] = [];
 
         // Process and import choice groups first
         if (choiceGroupImportUrl && choiceResult.data.length > 0) {
-             const { error } = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
+             const { error, groups } = await _importChoiceGroups(restaurantId, choiceResult.data, { wipeData: false });
              if (error) {
                  errors.push(`Choice group processing error: ${error}`);
                  choiceStatus = 'Failed';
              } else {
                  choiceStatus = 'Imported';
+                 choiceGroupsDataForMenuImport = groups || [];
              }
         } else if (choiceGroupImportUrl) {
              choiceStatus = 'No data in file';
@@ -683,7 +685,7 @@ export async function refreshAllFromSheetsAction(restaurantId: number) {
         
         // Then process and import menu items
         if (menuImportUrl && menuResult.data.length > 0) {
-             const { error } = await importMenuItemsAction(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' });
+             const { error } = await _importMenuItems(restaurantId, menuResult.data, { wipeData: false, duplicateHandling: 'overwrite' }, choiceGroupsDataForMenuImport);
              if (error) {
                  errors.push(`Menu processing error: ${error}`);
                  menuStatus = 'Failed';

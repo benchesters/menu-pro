@@ -1,3 +1,4 @@
+
 'use server';
 
 import { revalidatePath } from 'next/cache';
@@ -7,6 +8,7 @@ import { ObjectId } from 'mongodb';
 import fs from 'fs/promises';
 import path from 'path';
 import { translateText } from '@/ai/flows/translate-text-flow';
+import { unstable_noStore as noStore } from 'next/cache';
 
 // --- IMAGE HANDLING HELPERS ---
 
@@ -761,7 +763,7 @@ export async function bulkTranslateItemsAction(
 
     const itemsToTranslate = restaurant.menu.foods.filter(
       (item: any) =>
-        numericItemIds.includes(item.id) && (!item.name_th || !item.description_th)
+        numericItemIds.includes(item.id) && (!item.food_name_th || !item.description_th)
     );
 
     if (itemsToTranslate.length === 0) {
@@ -842,8 +844,118 @@ export async function bulkRestoreItemTranslationsAction(
 
     revalidatePath('/');
     return { success: true };
-  } catch (e: any) {
+  } catch (e) {
     console.error(e);
     return { error: 'Failed to restore item translations.' };
   }
+}
+
+export async function _importMenuItems(
+    restaurantId: number,
+    parsedData: any[], // Consider defining a stricter type for this
+    options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
+    choiceGroupsData: any[]
+) {
+  noStore();
+  const { wipeData = false, duplicateHandling = 'overwrite' } = options;
+
+  const mongo = await clientPromise;
+  const db = mongo.db('Deegwa');
+  const restaurantsCollection = db.collection('restaurants');
+
+  const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
+  if (!restaurant) {
+    return { error: 'Restaurant not found.' };
+  }
+  
+  // Use the freshly parsed choice group data instead of stale DB data
+  const choiceGroupMap = new Map(choiceGroupsData.map(g => [g.group_name, g.id]));
+
+  let existingFoods = restaurant.menu?.foods || [];
+  
+  if (wipeData) {
+    existingFoods.forEach((food: any) => {
+        if (!food.deletedAt) {
+            food.deletedAt = new Date().toISOString();
+        }
+    });
+  }
+
+  const existingFoodMap = new Map(existingFoods.map((f: any) => [f.food_name, f]));
+  let createdCount = 0;
+  let updatedCount = 0;
+  let skippedCount = 0;
+
+  for (const item of parsedData) {
+      if (existingFoodMap.has(item.item_name) && !wipeData) {
+          if (duplicateHandling === 'skip') {
+              skippedCount++;
+              continue;
+          }
+          // Overwrite logic
+          const existingItem = existingFoodMap.get(item.item_name);
+          existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
+          existingItem.description = item.item_description || existingItem.description;
+          existingItem.description_th = item.item_description_th || existingItem.description_th;
+          existingItem.section = item.section || existingItem.section;
+          existingItem.section_th = item.section || existingItem.section;
+          existingItem.food_image_url = item.image_url || existingItem.food_image_url;
+          
+          const toppingIds = (item.choice_groups || '').split('|').map((name: string) => choiceGroupMap.get(name?.trim())).filter(Boolean);
+          
+          existingItem.variations = item.variations.map((v: any) => ({
+              ...(existingItem.variations.find((ev: any) => ev.name === v.name) || {
+                  id: Math.floor(Math.random() * 1000000000),
+                  code: new ObjectId().toString(),
+              }),
+              name: v.name,
+              price: v.price,
+              topping_ids: toppingIds,
+          }));
+          if (existingItem.deletedAt) {
+              delete existingItem.deletedAt;
+          }
+          updatedCount++;
+      } else {
+          // Create new item
+          const toppingIds = (item.choice_groups || '').split('|').map((name: string) => choiceGroupMap.get(name?.trim())).filter(Boolean);
+          const newVariations = item.variations.map((v: any) => ({
+              id: Math.floor(Math.random() * 1000000000),
+              name: v.name,
+              price: v.price,
+              topping_ids: toppingIds
+          }));
+          
+          const newFood = {
+              id: Math.floor(Math.random() * 1000000000),
+              food_name: item.item_name,
+              food_name_th: item.item_name_th || '',
+              description: item.item_description || '',
+              description_th: item.item_description_th || '',
+              section: item.section,
+              section_th: item.section,
+              food_image_url: item.image_url || '',
+              variations: newVariations
+          };
+          existingFoods.push(newFood);
+          createdCount++;
+      }
+  }
+
+  await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.foods': existingFoods } });
+  revalidatePath('/');
+  return { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wiped: wipeData };
+}
+
+
+export async function importMenuItemsAction(
+  restaurantId: number,
+  parsedData: any[],
+  options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' }
+) {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+    const choiceGroupsData = Object.values(restaurant?.menu?.toppings || {});
+    return _importMenuItems(restaurantId, parsedData, options, choiceGroupsData);
 }
