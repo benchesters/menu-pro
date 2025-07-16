@@ -127,7 +127,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
         form.reset(defaultValues);
         setChoiceGroupSearch('');
     }
-  }, [item, isEditMode, form, isOpen, sections]);
+  }, [item, isEditMode, isOpen, sections, form]);
 
   const filteredAndSortedGroups = useMemo(() => {
     return allChoiceGroups
