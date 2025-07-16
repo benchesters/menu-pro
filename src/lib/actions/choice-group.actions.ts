@@ -844,18 +844,15 @@ async function _importChoiceGroups(
     return { success: true, created: createdCount, wipedCount, logs: ['Import process completed.'] };
 }
 
-
 export async function importChoiceGroupsAction(
     restaurantId: number,
     data: any[],
-    options: { wipeData?: boolean; overwriteTrashed?: string[] },
-    progressCallback?: (message: string) => void
+    options: { wipeData?: boolean; overwriteTrashed?: string[] }
 ) {
     noStore();
     const logs: string[] = [];
     const log = (msg: string) => {
         logs.push(msg);
-        progressCallback?.(msg);
     };
 
     try {

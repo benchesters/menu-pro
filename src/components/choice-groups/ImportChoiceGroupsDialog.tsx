@@ -222,8 +222,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
         const result = await importChoiceGroupsAction(
             restaurantId, 
             parsedData, 
-            { wipeData, overwriteTrashed: groupsToOverwrite },
-            (message) => setImportLog(prev => [...prev, message])
+            { wipeData, overwriteTrashed: groupsToOverwrite }
         );
 
         if (result?.logs) {
