@@ -89,6 +89,7 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
     
     if (options.includeChoiceGroups || options.includeDeleted) {
         const rawToppings = restaurantDoc.menu?.toppings || {};
+        // Correctly handle the object structure by using Object.values()
         const allToppings = Object.values(rawToppings);
         
         const validToppings = allToppings.filter((group): group is object => group && typeof group === 'object' && 'id' in group && group.id != null);
@@ -194,9 +195,11 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
             }
             
             const allToppingIdsForProduct = new Set<number>();
+            // Also check for topping_ids on the parent item object
             if (Array.isArray((item as any).topping_ids)) {
               (item as any).topping_ids.forEach((id: number) => allToppingIdsForProduct.add(id));
             }
+            // And aggregate from all variations
             variations.forEach(v => {
               if (Array.isArray(v.topping_ids)) {
                 v.topping_ids.forEach(id => allToppingIdsForProduct.add(id));
