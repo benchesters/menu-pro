@@ -192,14 +192,19 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
                     total_price: 0, dietary_attributes: {},
                 });
             }
-
-            const allToppingIdsForProduct = variations.flatMap(v => v.topping_ids || []);
-            // Also check for topping_ids at the root of the item, for older data structures
-            if (Array.isArray((item as any).topping_ids)) {
-                 allToppingIdsForProduct.push(...(item as any).topping_ids);
-            }
             
-            const uniqueToppingIds = [...new Set(allToppingIdsForProduct)]
+            // Correctly aggregate all topping IDs from all variations and the root item
+            const allToppingIdsForProduct = new Set<number>();
+            if (Array.isArray((item as any).topping_ids)) {
+                 (item as any).topping_ids.forEach((id: number) => allToppingIdsForProduct.add(id));
+            }
+            variations.forEach(v => {
+                if (v.topping_ids && Array.isArray(v.topping_ids)) {
+                    v.topping_ids.forEach(id => allToppingIdsForProduct.add(id));
+                }
+            });
+
+            const uniqueToppingIds = Array.from(allToppingIdsForProduct)
                 .filter(id => options.includeDeleted || validChoiceGroupIds.has(id));
 
 
