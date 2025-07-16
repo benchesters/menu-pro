@@ -9,6 +9,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { translateText } from '@/ai/flows/translate-text-flow';
 import { unstable_noStore as noStore } from 'next/cache';
+import { getRestaurantData } from '../data';
 
 // --- IMAGE HANDLING HELPERS ---
 
@@ -889,17 +890,30 @@ export async function bulkRestoreItemTranslationsAction(
   }
 }
 
-export async function importMenuItemsAction(
+const MenuItemImportSchema = z.object({
+  item_name: z.string().min(1),
+  item_name_th: z.string().optional(),
+  item_description: z.string().optional(),
+  item_description_th: z.string().optional(),
+  section: z.string().min(1),
+  image_url: z.string().url().or(z.literal('')).optional(),
+  variations: z.array(z.object({
+    name: z.string().min(1),
+    price: z.number().min(0),
+  })).min(1),
+  choice_groups: z.string().optional(),
+  topping_ids: z.array(z.number()).optional(), // Add this for processed data
+});
+type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
+
+
+async function importMenuItemsAction(
     restaurantId: number,
-    parsedData: any[],
+    parsedData: MenuItemImportData[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-    choiceGroupsData?: any[]
+    log: (message: string) => void
 ) {
     noStore();
-    
-    if (!Array.isArray(parsedData)) {
-      return { error: 'Invalid data format: expected array' };
-    }
     
     const { wipeData = false, duplicateHandling = 'overwrite' } = options;
   
@@ -907,17 +921,16 @@ export async function importMenuItemsAction(
     const db = mongo.db('Deegwa');
     const restaurantsCollection = db.collection('restaurants');
   
-    const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1, 'menu.toppings': 1 } });
+    const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.foods': 1 } });
     if (!restaurant) {
-      return { error: 'Restaurant not found.' };
+      log('Error: Restaurant not found.');
+      throw new Error('Restaurant not found.');
     }
     
-    const finalChoiceGroups = Array.isArray(choiceGroupsData) ? choiceGroupsData : Object.values(restaurant?.menu?.toppings || {});
-    const choiceGroupMap = new Map(finalChoiceGroups.map((g: any) => [g.group_name || g.name, g.id]));
-  
     let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
     
     if (wipeData) {
+      log('Wipe option is ON. Marking all active items as deleted.');
       existingFoods.forEach((food: any) => {
           if (!food.deletedAt) {
               food.deletedAt = new Date().toISOString();
@@ -932,22 +945,13 @@ export async function importMenuItemsAction(
   
     for (const item of parsedData) {
         if (!item || !item.item_name) {
+            log('Skipping row: missing item_name.');
             continue;
         }
         
         const itemName = item.item_name;
-        
-        const choiceGroupsString = item.choice_groups || '';
-        const toppingIds = choiceGroupsString.split('|')
-            .map((name: string) => choiceGroupMap.get(name?.trim()))
-            .filter((id: any): id is number => id !== undefined);
             
-        let variations = Array.isArray(item.variations) ? item.variations : [];
-        if (variations.length === 0 && item.price !== undefined) {
-            variations.push({ name: 'Regular', price: item.price });
-        }
-
-        const newVariations = variations.map((v: any) => ({
+        const newVariations = (item.variations || []).map((v: any) => ({
             id: Math.floor(Math.random() * 1000000000),
             name: v.name || 'Regular',
             price: Number(v.price) || 0,
@@ -955,8 +959,8 @@ export async function importMenuItemsAction(
             code: new ObjectId().toString(),
             remote_code: '',
             container_price: 0,
-            topping_ids: toppingIds,
-            topping_properties: [],
+            topping_ids: item.topping_ids || [],
+            topping_properties: (item.topping_ids || []).map((id: number) => ({ id, use_original_price: true })),
             unit_pricing: null,
             total_price: 0,
             dietary_attributes: {},
@@ -965,17 +969,18 @@ export async function importMenuItemsAction(
         if (existingFoodMap.has(itemName) && !wipeData) {
             if (duplicateHandling === 'skip') {
                 skippedCount++;
+                log(`Skipping duplicate item: "${itemName}"`);
                 continue;
             }
             
             const existingItem = existingFoodMap.get(itemName);
+            log(`Updating existing item: "${itemName}"`);
             existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
             existingItem.description = item.item_description || existingItem.description;
             existingItem.description_th = item.item_description_th || existingItem.description_th;
             existingItem.section = item.section || existingItem.section;
             existingItem.section_th = item.section || existingItem.section;
             existingItem.food_image_url = item.image_url || existingItem.food_image_url;
-            
             existingItem.variations = newVariations;
             
             if (existingItem.deletedAt) {
@@ -983,6 +988,7 @@ export async function importMenuItemsAction(
             }
             updatedCount++;
         } else {
+            log(`Creating new item: "${itemName}"`);
             const newFood = {
                 id: Math.floor(Math.random() * 1000000000),
                 food_name: item.item_name,
@@ -1012,34 +1018,65 @@ export async function importMenuItemsAction(
 
 export async function importMenuItemsWithProgressAction(
     restaurantId: number,
-    parsedData: any[],
+    menuData: any[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-    choiceGroupsData?: any[]
+    logCallback?: (message: string) => void
 ) {
-    const logs: string[] = [];
+    noStore();
     const log = (message: string) => {
-        logs.push(message);
+        console.log(message);
+        logCallback?.(message);
     };
 
-    log(`Starting menu import for ${parsedData.length} items...`);
-    
     try {
-        const result = await importMenuItemsAction(restaurantId, parsedData, options, choiceGroupsData);
-        
-        if (result.error) {
-            log(`Error: ${result.error}`);
-        } else {
-            let description = `Created ${result.created} new items, updated ${result.updated}, and skipped ${result.skipped}.`;
-            if (result.wiped) {
-                description = `Replaced the entire menu with ${result.created} new items.`
-            }
-            log(`Import successful: ${description}`);
+        log('Loading existing choice groups to build name-to-ID mapping...');
+        const restaurantData = await getRestaurantData(restaurantId, { 
+          includeChoiceGroups: true,
+          includeMenu: false 
+        });
+
+        if (!restaurantData) {
+          throw new Error('Restaurant not found');
+        }
+
+        const choiceGroupNameToId = new Map<string, number>();
+        if (restaurantData.menu?.toppings) {
+          restaurantData.menu.toppings.forEach(group => {
+            choiceGroupNameToId.set(group.name, group.id);
+          });
         }
         
-        return { ...result, logs };
-    } catch (e: any) {
-        log(`Fatal Error: ${e.message}`);
-        return { error: e.message, logs };
+        log(`Found ${choiceGroupNameToId.size} existing choice groups.`);
+
+        log('Processing menu items and linking choice groups...');
+        const processedItems = menuData.map(item => {
+          let toppingIds: number[] = [];
+          
+          if (item.choice_groups && item.choice_groups.trim()) {
+            const groupNames = item.choice_groups.split('|').map((name:string) => name.trim());
+            
+            for (const groupName of groupNames) {
+              if (choiceGroupNameToId.has(groupName)) {
+                toppingIds.push(choiceGroupNameToId.get(groupName)!);
+                log(`  ✓ Linked "${item.item_name}" to choice group "${groupName}"`);
+              } else {
+                log(`  ⚠️  Warning: Choice group "${groupName}" not found for item "${item.item_name}"`);
+              }
+            }
+          }
+
+          return { ...item, topping_ids: toppingIds };
+        });
+
+        log('Saving menu items to database...');
+        const result = await importMenuItemsAction(restaurantId, processedItems, options, log);
+        
+        return { ...result, logs: [] };
+
+    } catch (error: any) {
+        log(`Error during import: ${error.message}`);
+        return { error: error.message };
     }
 }
     
+
