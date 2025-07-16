@@ -34,20 +34,13 @@ interface ImportChoiceGroupsDialogProps {
   choiceGroupImportUrl?: string;
 }
 
-interface ChoiceGroupImportData {
+// This interface is for the DISPLAY preview, not what's sent to the server.
+interface ChoiceGroupImportPreview {
     group_name: string;
-    group_name_th?: string;
-    group_description?: string;
-    group_description_th?: string;
-    quantity_minimum: number;
-    quantity_maximum: number;
-    options: {
-        option_id?: number;
-        option_name: string;
-        option_name_th?: string;
-        option_price: number;
-    }[];
+    options: { name: string; price: number }[];
+    count: number;
 }
+
 
 export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }: ImportChoiceGroupsDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -57,7 +50,8 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
   const [url, setUrl] = useState(choiceGroupImportUrl || '');
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [parsedData, setParsedData] = useState<ChoiceGroupImportData[]>([]);
+  const [parsedData, setParsedData] = useState<ChoiceGroupImportPreview[]>([]); // For display only
+  const [flatData, setFlatData] = useState<any[]>([]); // This holds the raw data for the server action
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const router = useRouter();
@@ -84,6 +78,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
         fileInputRef.current.value = '';
     }
     setParsedData([]);
+    setFlatData([]);
     setError(null);
     setWipeData(false);
     setTrashedConflicts([]);
@@ -159,61 +154,59 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
   };
 
   const processParsedData = (data: any[]) => {
-    if (!Array.isArray(data)) {
-        setError('Invalid data format: expected array');
-        return;
-    }
-    
-    if (data.length === 0) {
-        setError('CSV file is empty or invalid.');
-        return;
-    }
-    
-    const requiredHeaders = ['group_name', 'quantity_minimum', 'quantity_maximum', 'option_name', 'option_price'];
-    const headers = Object.keys(data[0]);
-    if (!requiredHeaders.every(h => headers.includes(h))) {
-        setError(`CSV is missing required headers. Required: ${requiredHeaders.join(', ')}`);
-        return;
-    }
+      if (!Array.isArray(data)) {
+          setError('Invalid data format: expected array');
+          return;
+      }
+      
+      if (data.length === 0) {
+          setError('CSV file is empty or invalid.');
+          return;
+      }
+      
+      const requiredHeaders = ['group_name', 'quantity_minimum', 'quantity_maximum', 'option_name', 'option_price'];
+      const headers = Object.keys(data[0]);
+      if (!requiredHeaders.every(h => headers.includes(h))) {
+          setError(`CSV is missing required headers. Required: ${requiredHeaders.join(', ')}`);
+          return;
+      }
+      
+      setFlatData(data); // Set the raw flat data to be sent to server
 
-    const groupsMap = new Map<string, ChoiceGroupImportData>();
-    
-    for (const row of data) {
-        if (!row || !row.group_name) continue;
+      // The following logic is for DISPLAY PURPOSES ONLY to show a preview
+      const groupsMap = new Map<string, ChoiceGroupImportPreview>();
+      
+      for (const row of data) {
+          if (!row || !row.group_name) continue;
 
-        if (!groupsMap.has(row.group_name)) {
-             groupsMap.set(row.group_name, {
-                group_name: row.group_name,
-                group_name_th: row.group_name_th || '',
-                group_description: row.group_description || '',
-                group_description_th: row.group_description_th || '',
-                quantity_minimum: row.quantity_minimum != null ? Number(row.quantity_minimum) : 1,
-                quantity_maximum: row.quantity_maximum != null ? Number(row.quantity_maximum) : 1,
-                options: [],
-            });
-        }
-        
-        const group = groupsMap.get(row.group_name)!;
-        if (row.option_name) {
-            group.options.push({
-                option_id: row.option_id ? Number(row.option_id) : undefined,
-                option_name: row.option_name,
-                option_name_th: row.option_name_th || '',
-                option_price: row.option_price != null ? Number(row.option_price) : 0,
-            });
-        }
-    }
+          if (!groupsMap.has(row.group_name)) {
+              groupsMap.set(row.group_name, {
+                  group_name: row.group_name,
+                  options: [],
+                  count: 0
+              });
+          }
+          
+          const group = groupsMap.get(row.group_name)!;
+          group.count++;
+          if (row.option_name) {
+              group.options.push({
+                  name: row.option_name,
+                  price: row.option_price != null ? Number(row.option_price) : 0,
+              });
+          }
+      }
 
-    const finalData = Array.from(groupsMap.values());
-    if(finalData.length === 0) {
-        setError('No valid group data found in the CSV.');
-        return;
-    }
-    setParsedData(finalData);
+      const finalDisplayData = Array.from(groupsMap.values());
+      if (finalDisplayData.length === 0) {
+          setError('No valid group data found in the CSV.');
+          return;
+      }
+      setParsedData(finalDisplayData);
   };
   
   const handleImport = () => {
-    if (parsedData.length === 0 && !wipeData) {
+    if (flatData.length === 0 && !wipeData) {
         toast({ variant: 'destructive', title: 'No data to import' });
         return;
     }
@@ -224,7 +217,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     startTransition(async () => {
         const result = await importChoiceGroupsAction(
             restaurantId, 
-            parsedData, 
+            flatData, // Use the raw flat data
             { wipeData, overwriteTrashed: groupsToOverwrite }
         );
 
@@ -305,10 +298,10 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     document.body.removeChild(link);
   };
 
-  const totalOptions = parsedData.reduce((acc, group) => acc + group.options.length, 0);
+  const totalOptions = flatData.length;
 
   const isConflictState = trashedConflicts.length > 0;
-  const isReadyToImport = parsedData.length > 0 || (wipeData && (url || file));
+  const isReadyToImport = flatData.length > 0 || (wipeData && (url || file));
 
   return (
     <>
@@ -478,3 +471,4 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     </>
   );
 }
+
