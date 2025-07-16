@@ -10,6 +10,7 @@ import path from 'path';
 import { translateText } from '@/ai/flows/translate-text-flow';
 import { unstable_noStore as noStore } from 'next/cache';
 import { getRestaurantData } from '../data';
+import type { ToppingGroup } from '../types';
 
 // --- IMAGE HANDLING HELPERS ---
 
@@ -911,6 +912,7 @@ async function importMenuItemsAction(
     restaurantId: number,
     parsedData: MenuItemImportData[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
+    choiceGroupMap: Map<string, number>,
     log: (message: string) => void
 ) {
     noStore();
@@ -950,6 +952,12 @@ async function importMenuItemsAction(
         }
         
         const itemName = item.item_name;
+        
+        const toppingIds = (item.choice_groups || '')
+            .split('|')
+            .map(name => name.trim())
+            .filter(name => choiceGroupMap.has(name))
+            .map(name => choiceGroupMap.get(name)!);
             
         const newVariations = (item.variations || []).map((v: any) => ({
             id: Math.floor(Math.random() * 1000000000),
@@ -959,8 +967,8 @@ async function importMenuItemsAction(
             code: new ObjectId().toString(),
             remote_code: '',
             container_price: 0,
-            topping_ids: item.topping_ids || [],
-            topping_properties: (item.topping_ids || []).map((id: number) => ({ id, use_original_price: true })),
+            topping_ids: toppingIds,
+            topping_properties: toppingIds.map((id: number) => ({ id, use_original_price: true })),
             unit_pricing: null,
             total_price: 0,
             dietary_attributes: {},
@@ -1025,7 +1033,6 @@ export async function importMenuItemsWithProgressAction(
     const logs: string[] = [];
     const log = (message: string) => {
         logs.push(message);
-        console.log(message);
     };
 
     try {
@@ -1042,34 +1049,16 @@ export async function importMenuItemsWithProgressAction(
         const choiceGroupNameToId = new Map<string, number>();
         if (restaurantData.menu?.toppings) {
           restaurantData.menu.toppings.forEach(group => {
-            choiceGroupNameToId.set(group.name, group.id);
+            if(group.name) {
+                choiceGroupNameToId.set(group.name, group.id);
+            }
           });
         }
         
         log(`Found ${choiceGroupNameToId.size} existing choice groups.`);
 
-        log('Processing menu items and linking choice groups...');
-        const processedItems = menuData.map(item => {
-          let toppingIds: number[] = [];
-          
-          if (item.choice_groups && item.choice_groups.trim()) {
-            const groupNames = item.choice_groups.split('|').map((name:string) => name.trim());
-            
-            for (const groupName of groupNames) {
-              if (choiceGroupNameToId.has(groupName)) {
-                toppingIds.push(choiceGroupNameToId.get(groupName)!);
-                log(`  ✓ Linked "${item.item_name}" to choice group "${groupName}"`);
-              } else {
-                log(`  ⚠️  Warning: Choice group "${groupName}" not found for item "${item.item_name}"`);
-              }
-            }
-          }
-
-          return { ...item, topping_ids: toppingIds };
-        });
-
         log('Saving menu items to database...');
-        const result = await importMenuItemsAction(restaurantId, processedItems, options, log);
+        const result = await importMenuItemsAction(restaurantId, menuData, options, choiceGroupNameToId, log);
         
         return { ...result, logs: logs };
 
@@ -1079,3 +1068,4 @@ export async function importMenuItemsWithProgressAction(
     }
 }
     
+
