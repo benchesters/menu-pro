@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useTranslations } from '@/hooks/use-translations';
 import { ScrollArea } from '../ui/scroll-area';
+import { ToppingOption } from '@/lib/types';
 
 interface ImportChoiceGroupsDialogProps {
   restaurantId: number;
@@ -166,7 +167,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
           return;
       }
       
-      const requiredHeaders = ['group_name', 'quantity_minimum', 'quantity_maximum', 'option_name', 'option_price'];
+      const requiredHeaders = ['group_name', 'option_name'];
       const headers = Object.keys(data[0]);
       if (!requiredHeaders.every(h => headers.includes(h))) {
           setError(`CSV is missing required headers. Required: ${requiredHeaders.join(', ')}`);
@@ -264,7 +265,34 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
         'quantity_minimum', 'quantity_maximum', 'option_id', 'option_name', 'option_name_th', 'option_price'
     ];
     
-    const csv = unparse({ fields: headers, data: [] });
+    const data = [
+        {
+            group_id: 101, group_name: 'Extra Toppings', group_name_th: 'ท็อปปิ้งเพิ่มเติม',
+            group_description: 'Add some extras!', group_description_th: 'เพิ่มความพิเศษ!',
+            quantity_minimum: 0, quantity_maximum: 0,
+            option_id: 1001, option_name: 'Extra Cheese', option_name_th: 'ชีสพิเศษ', option_price: 20
+        },
+        {
+            group_id: 101, group_name: 'Extra Toppings', group_name_th: '',
+            group_description: '', group_description_th: '',
+            quantity_minimum: '', quantity_maximum: '',
+            option_id: 1002, option_name: 'Olives', option_name_th: 'มะกอก', option_price: 15
+        },
+        {
+            group_id: 102, group_name: 'Dips', group_name_th: 'ดิป',
+            group_description: 'Choose a dip', group_description_th: 'เลือกดิป',
+            quantity_minimum: 1, quantity_maximum: 1,
+            option_id: 2001, option_name: 'Garlic Mayo', option_name_th: 'มายองเนสกระเทียม', option_price: 10
+        },
+         {
+            group_id: 102, group_name: 'Dips', group_name_th: '',
+            group_description: '', group_description_th: '',
+            quantity_minimum: '', quantity_maximum: '',
+            option_id: 2002, option_name: 'BBQ Sauce', option_name_th: 'ซอสบาร์บีคิว', option_price: 10
+        },
+    ];
+
+    const csv = unparse({ fields: headers, data });
     const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
