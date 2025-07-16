@@ -48,11 +48,14 @@ export function ManagementDashboard({ initialData }: ManagementDashboardProps) {
     const loadViewData = async () => {
       setIsLoading(true);
       try {
-        if (view === 'choices' && !restaurantData.menu.toppings) {
+        const shouldLoadChoices = (view === 'menu' || view === 'choices') && !restaurantData.menu.toppings;
+        const shouldLoadTrash = view === 'trash' && !(restaurantData.menu as any).deletedDishes;
+
+        if (shouldLoadChoices) {
           const data = await getRestaurantChoiceGroups(restaurantData.id);
           if (data) setRestaurantData(prev => ({ ...prev, menu: { ...prev.menu, toppings: data.menu?.toppings || [] } }));
           else throw new Error('Failed to load choice groups.');
-        } else if (view === 'trash' && !(restaurantData.menu as any).deletedDishes) {
+        } else if (shouldLoadTrash) {
           const data = await getDeletedData(restaurantData.id);
            if (data) {
              setRestaurantData(prev => ({
