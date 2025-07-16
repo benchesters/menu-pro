@@ -1019,13 +1019,13 @@ async function importMenuItemsAction(
 export async function importMenuItemsWithProgressAction(
     restaurantId: number,
     menuData: any[],
-    options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-    logCallback?: (message: string) => void
+    options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' }
 ) {
     noStore();
+    const logs: string[] = [];
     const log = (message: string) => {
+        logs.push(message);
         console.log(message);
-        logCallback?.(message);
     };
 
     try {
@@ -1071,12 +1071,11 @@ export async function importMenuItemsWithProgressAction(
         log('Saving menu items to database...');
         const result = await importMenuItemsAction(restaurantId, processedItems, options, log);
         
-        return { ...result, logs: [] };
+        return { ...result, logs: logs };
 
     } catch (error: any) {
         log(`Error during import: ${error.message}`);
-        return { error: error.message };
+        return { error: error.message, logs: logs };
     }
 }
     
-

@@ -26,7 +26,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/alert-dialog"
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { ScrollArea } from '../ui/scroll-area';
@@ -267,9 +267,12 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
       const result = await importMenuItemsWithProgressAction(
         restaurantId,
         parsedData,
-        { wipeData, duplicateHandling },
-        (message) => setImportLog(prev => [...prev, message])
+        { wipeData, duplicateHandling }
       );
+      
+      if (result?.logs) {
+          setImportLog(result.logs);
+      }
       
       if (result?.error) {
         setError(result.error);
@@ -539,4 +542,3 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     </>
   );
 }
-
