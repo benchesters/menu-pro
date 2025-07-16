@@ -872,14 +872,29 @@ async function _importChoiceGroups(
         
         const newOptions = rows.map((row: any) => {
             if (!row.option_name) return null;
+            
+            let optionId;
+            if (row.option_id && row.option_id.toString().trim() !== '' && !isNaN(Number(row.option_id))) {
+                optionId = Number(row.option_id);
+            } else {
+                optionId = Math.floor(100000 + Math.random() * 9000000);
+            }
+            
+            let optionPrice;
+            if (row.option_price && row.option_price.toString().trim() !== '' && !isNaN(Number(row.option_price))) {
+                optionPrice = Number(row.option_price);
+            } else {
+                optionPrice = 0;
+            }
+            
             return {
-                id: row.option_id && !isNaN(Number(row.option_id)) ? Number(row.option_id) : Math.floor(100000 + Math.random() * 9000000),
+                id: optionId,
                 product_id: 0,
                 name: row.option_name,
                 name_th: row.option_name_th || '',
                 description: '',
                 description_th: '',
-                price: row.option_price != null && !isNaN(Number(row.option_price)) ? Number(row.option_price) : 0,
+                price: optionPrice,
             };
         }).filter((opt): opt is ToppingOption => opt !== null);
     
@@ -934,4 +949,6 @@ export async function importChoiceGroupsAction(
         return { error: e.message, logs };
     }
 }
+    
+
     
