@@ -867,36 +867,42 @@ async function _importChoiceGroups(
             continue;
         }
 
-        const groupId = (existingGroup && !wipeData) ? existingGroup.id : (firstRow.group_id || Math.floor(100000 + Math.random() * 900000));
+        const groupId = (existingGroup && !wipeData) ? existingGroup.id : 
+            (firstRow.group_id && firstRow.group_id.toString().trim() !== '' && !isNaN(Number(firstRow.group_id))) ? 
+            Number(firstRow.group_id) : Math.floor(100000 + Math.random() * 900000);
+            
         log(`Processing group: "${groupName}" with ID: ${groupId}`);
         
         const newOptions = rows.map((row: any) => {
-            if (!row.option_name) return null;
-
-            let optionId;
-            if (row.option_id && row.option_id.toString().trim() !== '' && !isNaN(Number(row.option_id))) {
-                optionId = Number(row.option_id);
-            } else {
-                optionId = Math.floor(100000 + Math.random() * 9000000);
-            }
-
-            let optionPrice;
-            if (row.option_price && row.option_price.toString().trim() !== '' && !isNaN(Number(row.option_price))) {
-                optionPrice = Number(row.option_price);
-            } else {
-                optionPrice = 0;
+            const optionName = row.option_name?.toString().trim();
+            if (!optionName || optionName === '') {
+                log(`Skipping row - empty option_name: "${row.option_name}"`);
+                return null;
             }
             
-            return {
-                id: optionId,
+            let optionPrice = 0;
+            if (row.option_price !== null && row.option_price !== undefined && row.option_price !== '') {
+                const parsedPrice = Number(row.option_price);
+                if (!isNaN(parsedPrice)) {
+                    optionPrice = parsedPrice;
+                }
+            }
+            
+            const option = {
+                id: Math.floor(100000 + Math.random() * 9000000),
                 product_id: 0,
-                name: row.option_name,
-                name_th: row.option_name_th || '',
+                name: optionName,
+                name_th: (row.option_name_th?.toString().trim()) || '',
                 description: '',
                 description_th: '',
                 price: optionPrice,
             };
+            
+            log(`Created option: ${JSON.stringify(option)}`);
+            return option;
         }).filter((opt): opt is ToppingOption => opt !== null);
+
+        log(`Final options count for "${groupName}": ${newOptions.length}`);
     
         const newGroupPayload = {
             id: groupId,
@@ -952,3 +958,4 @@ export async function importChoiceGroupsAction(
     
 
     
+
