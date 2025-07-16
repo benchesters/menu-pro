@@ -79,18 +79,22 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
     
     const finalItems: MenuItemImportData[] = [];
     const allChoiceGroupNames = new Set<string>();
+    const commonVariationNames = new Set(['regular', 'small', 'medium', 'large', 'standard', ' ปกติ', 'เล็ก', 'กลาง', 'ใหญ่']);
 
     for (const [dishNo, rows] of itemsByDishNo.entries()) {
         const firstRow = rows[0];
-        const hasMultipleRows = rows.length > 1;
+        
+        const getBaseName = (name: string) => {
+            if (!name) return '';
+            const match = name.match(/\(([^)]+)\)$/);
+            if (match && commonVariationNames.has(match[1].trim().toLowerCase())) {
+                return name.replace(/\s*\([^)]+\)$/, '').trim();
+            }
+            return name.trim();
+        };
 
-        // Only strip the variation from the name if there are multiple variations for this dish.
-        const baseItemName = hasMultipleRows 
-            ? (firstRow.item_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim()
-            : (firstRow.item_name || '').trim();
-        const baseItemNameTh = hasMultipleRows 
-            ? (firstRow.item_name_th || '').replace(/\s*\([^)]*\)\s*$/, '').trim()
-            : (firstRow.item_name_th || '').trim();
+        const baseItemName = getBaseName(firstRow.item_name || '');
+        const baseItemNameTh = getBaseName(firstRow.item_name_th || '');
 
         if (!baseItemName) {
             console.warn(`Skipping Dish No ${dishNo} due to missing base item name.`);
@@ -98,8 +102,10 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
         }
 
         const variations = rows.map(row => {
-            const variationMatch = (row.item_name || '').match(/\(([^)]+)\)/);
-            const variationName = variationMatch ? variationMatch[1].trim() : 'Regular';
+            const variationMatch = (row.item_name || '').match(/\(([^)]+)\)$/);
+            const rawVariationName = variationMatch ? variationMatch[1].trim() : 'Regular';
+            const variationName = commonVariationNames.has(rawVariationName.toLowerCase()) ? rawVariationName : 'Regular';
+
             const price = parseFloat(row.price);
             if (isNaN(price)) return null;
 
