@@ -71,6 +71,7 @@ interface ItemEditorDrawerProps {
 
 export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups, isOpen, onOpenChange }: ItemEditorDrawerProps) {
   const [isPending, startTransition] = useTransition();
+  const [isDeleting, startDeleteTransition] = useTransition();
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -104,7 +105,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
 
   useEffect(() => {
     if (isOpen) {
-        const defaultValues = isEditMode ? {
+        const defaultValues = isEditMode && item ? {
             name: item.name,
             name_th: item.name_th,
             description: item.description,
@@ -534,12 +535,12 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
         <SheetFooter className="p-4 border-t mt-auto">
             <div className={cn("flex w-full", isEditMode ? "justify-between" : "justify-end")}>
                 {isEditMode && (
-                    <Button variant="destructive" onClick={handleDelete} disabled={isPending}>
-                        <Trash2 className="mr-2 h-4 w-4" />
+                    <Button variant="destructive" onClick={handleDelete} disabled={isPending || isDeleting}>
+                        {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
                         Delete
                     </Button>
                 )}
-                <Button type="submit" form="item-editor-form" disabled={isPending}>
+                <Button type="submit" form="item-editor-form" disabled={isPending || isDeleting}>
                     {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {isEditMode ? 'Update' : 'Add Item'}
                 </Button>
