@@ -788,7 +788,34 @@ async function _importChoiceGroups(
     
     const existingGroupsByName = new Map(Object.values(toppingsToSave).map((g: any) => [g.name, g]));
 
-    for (const groupData of data) {
+    const groupsMap = new Map<string, any>();
+    for (const row of data) {
+        if (!row || !row.group_name) continue;
+        if (!groupsMap.has(row.group_name)) {
+            groupsMap.set(row.group_name, {
+                group_id: row.group_id,
+                group_name: row.group_name,
+                group_name_th: row.group_name_th,
+                group_description: row.group_description,
+                group_description_th: row.group_description_th,
+                quantity_minimum: row.quantity_minimum,
+                quantity_maximum: row.quantity_maximum,
+                options: []
+            });
+        }
+        if (row.option_name) {
+            groupsMap.get(row.group_name).options.push({
+                name: row.option_name,
+                name_th: row.option_name_th,
+                price: row.option_price,
+                id: row.option_id
+            });
+        }
+    }
+
+    const groupDataArray = Array.from(groupsMap.values());
+
+    for (const groupData of groupDataArray) {
         const groupName = groupData.group_name;
         const existingGroup = existingGroupsByName.get(groupName);
     
@@ -803,13 +830,13 @@ async function _importChoiceGroups(
         log(`Processing group: "${groupName}" with ID: ${groupId}`);
         
         const newOptions = groupData.options.map((opt: any) => ({
-            id: opt.option_id && !isNaN(Number(opt.option_id)) ? Number(opt.option_id) : Math.floor(100000 + Math.random() * 9000000),
+            id: opt.id && !isNaN(Number(opt.id)) ? Number(opt.id) : Math.floor(100000 + Math.random() * 9000000),
             product_id: 0,
-            name: opt.option_name || 'Unnamed Option',
-            name_th: opt.option_name_th || '',
+            name: opt.name || 'Unnamed Option',
+            name_th: opt.name_th || '',
             description: '',
             description_th: '',
-            price: opt.option_price != null && !isNaN(Number(opt.option_price)) ? Number(opt.option_price) : 0,
+            price: opt.price != null && !isNaN(Number(opt.price)) ? Number(opt.price) : 0,
         }));
     
         const newGroupPayload = {
@@ -841,7 +868,7 @@ async function _importChoiceGroups(
     revalidatePath('/choice-groups');
     revalidatePath('/');
     
-    return { success: true, created: createdCount, wipedCount, logs: ['Import process completed.'] };
+    return { success: true, created: createdCount, wipedCount, groups: Object.values(toppingsToSave), logs: ['Import process completed.'] };
 }
 
 export async function importChoiceGroupsAction(
@@ -864,3 +891,4 @@ export async function importChoiceGroupsAction(
     }
 }
     
+
