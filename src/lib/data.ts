@@ -160,7 +160,7 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
     }
 
     let transformedToppings: ToppingGroup[] | undefined = undefined;
-    if (options.includeChoiceGroups || (options.includeDeleted && restaurantDoc.menu?.toppings)) {
+    if (options.includeChoiceGroups || options.includeDeleted) {
         const rawToppings = restaurantDoc.menu?.toppings || {};
         const allToppings = Object.values(rawToppings);
         
@@ -177,7 +177,7 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
             name_th: group.name_th || '',
             description: group.description || '',
             description_th: group.description_th || '',
-            quantity_minimum: group.quantity_minimum || 0,
+            quantity_minimum: group.quantity_minimum ?? 1,
             quantity_maximum: group.quantity_maximum ?? 1,
             options: (group.options || [])
                 .filter(Boolean)
