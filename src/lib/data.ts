@@ -193,15 +193,14 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
                 });
             }
             
-            // Correctly aggregate all topping IDs from all variations and the root item
             const allToppingIdsForProduct = new Set<number>();
             if (Array.isArray((item as any).topping_ids)) {
-                 (item as any).topping_ids.forEach((id: number) => allToppingIdsForProduct.add(id));
+              (item as any).topping_ids.forEach((id: number) => allToppingIdsForProduct.add(id));
             }
             variations.forEach(v => {
-                if (v.topping_ids && Array.isArray(v.topping_ids)) {
-                    v.topping_ids.forEach(id => allToppingIdsForProduct.add(id));
-                }
+              if (Array.isArray(v.topping_ids)) {
+                v.topping_ids.forEach(id => allToppingIdsForProduct.add(id));
+              }
             });
 
             const uniqueToppingIds = Array.from(allToppingIdsForProduct)

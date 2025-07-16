@@ -130,14 +130,15 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
   }, [item, isEditMode, isOpen, sections, form]);
 
   const filteredAndSortedGroups = useMemo(() => {
+    const selectedIds = new Set(toppingIds);
     return allChoiceGroups
         .filter(group => 
             group.name.toLowerCase().includes(choiceGroupSearch.toLowerCase()) ||
             (group.name_th && group.name_th.toLowerCase().includes(choiceGroupSearch.toLowerCase()))
         )
         .sort((a, b) => {
-            const aIsSelected = toppingIds.includes(a.id);
-            const bIsSelected = toppingIds.includes(b.id);
+            const aIsSelected = selectedIds.has(a.id);
+            const bIsSelected = selectedIds.has(b.id);
             if (aIsSelected && !bIsSelected) return -1;
             if (!aIsSelected && bIsSelected) return 1;
             return a.name.localeCompare(b.name);
