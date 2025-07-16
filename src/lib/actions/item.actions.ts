@@ -956,7 +956,12 @@ async function importMenuItemsAction(
         const toppingIds = (item.choice_groups || '')
             .split('|')
             .map(name => name.trim())
-            .filter(name => choiceGroupMap.has(name))
+            .filter(name => {
+                const hasGroup = choiceGroupMap.has(name);
+                if (!name) return false;
+                if (!hasGroup) log(`Warning: Choice group "${name}" not found for item "${itemName}".`);
+                return hasGroup;
+            })
             .map(name => choiceGroupMap.get(name)!);
             
         const newVariations = (item.variations || []).map((v: any) => ({

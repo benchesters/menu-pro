@@ -55,7 +55,7 @@ type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 
 type DuplicateHandling = 'overwrite' | 'skip';
 
-function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[], sections: string[] } {
+function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[], sections: string[], choiceGroups: string[] } {
     if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
         return { error: 'The provided CSV file appears to be empty or is not a valid CSV file.' };
     }
@@ -78,6 +78,8 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
     }
     
     const finalItems: MenuItemImportData[] = [];
+    const allChoiceGroupNames = new Set<string>();
+
     for (const [dishNo, rows] of itemsByDishNo.entries()) {
         const firstRow = rows[0];
         
@@ -111,6 +113,14 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
              }
         };
 
+        const choiceGroupsString = firstRow.choice_groups || '';
+        if (choiceGroupsString) {
+            choiceGroupsString.split('|').forEach((name: string) => {
+                const trimmedName = name.trim();
+                if (trimmedName) allChoiceGroupNames.add(trimmedName);
+            });
+        }
+
         finalItems.push({
             item_name: baseItemName,
             item_name_th: baseItemNameTh,
@@ -119,7 +129,7 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
             section: firstRow.section,
             image_url: firstRow.image_url || '',
             variations: variations,
-            choice_groups: firstRow.choice_groups || '',
+            choice_groups: choiceGroupsString,
         });
     }
     
@@ -129,7 +139,7 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
     
     const uniqueSections = Array.from(new Set(finalItems.map(item => item.section)));
 
-    return { data: finalItems, sections: uniqueSections };
+    return { data: finalItems, sections: uniqueSections, choiceGroups: Array.from(allChoiceGroupNames) };
 }
 
 export function ImportDialog({ restaurantId, allSections, menuImportUrl }: ImportDialogProps) {
@@ -141,8 +151,9 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsedData, setParsedData] = useState<MenuItemImportData[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [counts, setCounts] = useState({ items: 0, variations: 0, sections: 0 });
+  const [counts, setCounts] = useState({ items: 0, variations: 0, sections: 0, choiceGroups: 0 });
   const [foundSections, setFoundSections] = useState<string[]>([]);
+  const [foundChoiceGroups, setFoundChoiceGroups] = useState<string[]>([]);
   const [wipeData, setWipeData] = useState(false);
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
   const [duplicateHandling, setDuplicateHandling] = useState<DuplicateHandling>('overwrite');
@@ -164,8 +175,9 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     }
     setParsedData([]);
     setError(null);
-    setCounts({ items: 0, variations: 0, sections: 0 });
+    setCounts({ items: 0, variations: 0, sections: 0, choiceGroups: 0 });
     setFoundSections([]);
+    setFoundChoiceGroups([]);
     setWipeData(false);
     setDuplicateHandling('overwrite');
     setImportLog([]);
@@ -186,10 +198,12 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
                 } else {
                     setParsedData(processingResult.data);
                     setFoundSections(processingResult.sections);
+                    setFoundChoiceGroups(processingResult.choiceGroups);
                     setCounts({
                         items: processingResult.data.length,
                         variations: processingResult.data.reduce((acc, item) => acc + item.variations.length, 0),
                         sections: processingResult.sections.length,
+                        choiceGroups: processingResult.choiceGroups.length,
                     });
                 }
                 setIsFetching(false);
@@ -227,10 +241,12 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
             } else {
                 setParsedData(processingResult.data);
                 setFoundSections(processingResult.sections);
+                setFoundChoiceGroups(processingResult.choiceGroups);
                 setCounts({
                     items: processingResult.data.length,
                     variations: processingResult.data.reduce((acc, item) => acc + item.variations.length, 0),
                     sections: processingResult.sections.length,
+                    choiceGroups: processingResult.choiceGroups.length,
                 });
             }
         },
@@ -469,22 +485,35 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
                   <div className="flex items-start gap-2">
                     <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
                     { wipeData ? (
-                        <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> across <strong>{counts.sections} sections</strong>.</span>
+                        <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong>.</span>
                     ) : (
-                        <span>Data processed successfully. Found <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong> across <strong>{counts.sections} sections</strong> to import.</span>
+                        <span>Data processed successfully. Found <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong> across <strong>{counts.sections} sections</strong>. Found <strong>{counts.choiceGroups} choice groups</strong> referenced.</span>
                     )}
                   </div>
                    <Accordion type="single" collapsible className="w-full mt-2 text-green-900">
                     <AccordionItem value="item-1" className="border-b-0">
                         <AccordionTrigger className="text-xs font-semibold py-1 hover:no-underline -ml-1">See details</AccordionTrigger>
-                        <AccordionContent className="pb-1">
-                            <ScrollArea className="h-32 rounded-md border bg-green-500/5 p-2">
+                        <AccordionContent className="pb-1 grid grid-cols-2 gap-x-4">
+                           <div>
+                             <h4 className="font-semibold text-xs mb-1">Sections ({foundSections.length})</h4>
+                            <ScrollArea className="h-24 rounded-md border bg-green-500/5 p-2">
                                 <ul className="space-y-1">
                                     {foundSections.map(section => (
                                         <li key={section} className="text-xs font-medium">{section}</li>
                                     ))}
                                 </ul>
                             </ScrollArea>
+                           </div>
+                           <div>
+                            <h4 className="font-semibold text-xs mb-1">Choice Groups ({foundChoiceGroups.length})</h4>
+                            <ScrollArea className="h-24 rounded-md border bg-green-500/5 p-2">
+                                <ul className="space-y-1">
+                                    {foundChoiceGroups.map(group => (
+                                        <li key={group} className="text-xs font-medium">{group}</li>
+                                    ))}
+                                </ul>
+                            </ScrollArea>
+                           </div>
                         </AccordionContent>
                     </AccordionItem>
                     </Accordion>
