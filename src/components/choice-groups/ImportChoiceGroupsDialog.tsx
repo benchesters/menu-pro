@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useTransition, useRef, useEffect } from 'react';
@@ -101,6 +102,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     parse(selectedFile, {
         header: true,
         skipEmptyLines: true,
+        dynamicTyping: true, // This ensures numbers are parsed as numbers, not strings
         complete: (results) => {
             processParsedData(results.data as any[]);
             setIsFetching(false);
@@ -130,6 +132,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
         parse(csvText, {
             header: true,
             skipEmptyLines: true,
+            dynamicTyping: true, // This ensures numbers are parsed as numbers, not strings
             complete: (results) => {
                 processParsedData(results.data as any[]);
             },
