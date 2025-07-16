@@ -846,35 +846,18 @@ async function _importChoiceGroups(
     
     const existingGroupsByName = new Map(Object.values(toppingsToSave).map((g: any) => [g.name, g]));
 
-    const groupsMap = new Map<string, any>();
+    // Correctly group rows by group_name first
+    const groupsMap = new Map<string, any[]>();
     for (const row of data) {
         if (!row || !row.group_name) continue;
         if (!groupsMap.has(row.group_name)) {
-            groupsMap.set(row.group_name, {
-                group_id: row.group_id,
-                group_name: row.group_name,
-                group_name_th: row.group_name_th,
-                group_description: row.group_description,
-                group_description_th: row.group_description_th,
-                quantity_minimum: row.quantity_minimum,
-                quantity_maximum: row.quantity_maximum,
-                options: []
-            });
+            groupsMap.set(row.group_name, []);
         }
-        if (row.option_name) {
-            groupsMap.get(row.group_name).options.push({
-                name: row.option_name,
-                name_th: row.option_name_th,
-                price: row.option_price,
-                id: row.option_id
-            });
-        }
+        groupsMap.get(row.group_name)!.push(row);
     }
-
-    const groupDataArray = Array.from(groupsMap.values());
-
-    for (const groupData of groupDataArray) {
-        const groupName = groupData.group_name;
+    
+    for (const [groupName, rows] of groupsMap.entries()) {
+        const firstRow = rows[0];
         const existingGroup = existingGroupsByName.get(groupName);
     
         if (existingGroup && existingGroup.deletedAt && !overwriteTrashed.includes(groupName)) {
@@ -884,27 +867,30 @@ async function _importChoiceGroups(
             continue;
         }
 
-        const groupId = (existingGroup && !wipeData) ? existingGroup.id : (groupData.group_id || Math.floor(100000 + Math.random() * 900000));
+        const groupId = (existingGroup && !wipeData) ? existingGroup.id : (firstRow.group_id || Math.floor(100000 + Math.random() * 900000));
         log(`Processing group: "${groupName}" with ID: ${groupId}`);
         
-        const newOptions = groupData.options.map((opt: any) => ({
-            id: opt.id && !isNaN(Number(opt.id)) ? Number(opt.id) : Math.floor(100000 + Math.random() * 9000000),
-            product_id: 0,
-            name: opt.name || 'Unnamed Option',
-            name_th: opt.name_th || '',
-            description: '',
-            description_th: '',
-            price: opt.price != null && !isNaN(Number(opt.price)) ? Number(opt.price) : 0,
-        }));
+        const newOptions = rows.map((row: any) => {
+            if (!row.option_name) return null;
+            return {
+                id: row.option_id && !isNaN(Number(row.option_id)) ? Number(row.option_id) : Math.floor(100000 + Math.random() * 9000000),
+                product_id: 0,
+                name: row.option_name,
+                name_th: row.option_name_th || '',
+                description: '',
+                description_th: '',
+                price: row.option_price != null && !isNaN(Number(row.option_price)) ? Number(row.option_price) : 0,
+            };
+        }).filter((opt): opt is ToppingOption => opt !== null);
     
         const newGroupPayload = {
             id: groupId,
             name: groupName,
-            name_th: groupData.group_name_th || '',
-            description: groupData.group_description || '',
-            description_th: groupData.group_description_th || '',
-            quantity_minimum: groupData.quantity_minimum != null && !isNaN(Number(groupData.quantity_minimum)) ? Number(groupData.quantity_minimum) : 1,
-            quantity_maximum: groupData.quantity_maximum != null && !isNaN(Number(groupData.quantity_maximum)) ? Number(groupData.quantity_maximum) : 1,
+            name_th: firstRow.group_name_th || '',
+            description: firstRow.group_description || '',
+            description_th: firstRow.group_description_th || '',
+            quantity_minimum: firstRow.quantity_minimum != null && !isNaN(Number(firstRow.quantity_minimum)) ? Number(firstRow.quantity_minimum) : 1,
+            quantity_maximum: firstRow.quantity_maximum != null && !isNaN(Number(firstRow.quantity_maximum)) ? Number(firstRow.quantity_maximum) : 1,
             options: newOptions,
         };
         
