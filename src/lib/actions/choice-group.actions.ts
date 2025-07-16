@@ -872,14 +872,14 @@ async function _importChoiceGroups(
         
         const newOptions = rows.map((row: any) => {
             if (!row.option_name) return null;
-            
+
             let optionId;
             if (row.option_id && row.option_id.toString().trim() !== '' && !isNaN(Number(row.option_id))) {
                 optionId = Number(row.option_id);
             } else {
                 optionId = Math.floor(100000 + Math.random() * 9000000);
             }
-            
+
             let optionPrice;
             if (row.option_price && row.option_price.toString().trim() !== '' && !isNaN(Number(row.option_price))) {
                 optionPrice = Number(row.option_price);
@@ -937,8 +937,8 @@ export async function importChoiceGroupsAction(
 ) {
     noStore();
     const logs: string[] = [];
-    const log = (msg: string) => {
-        logs.push(msg);
+    const log = (message: string) => {
+        logs.push(message);
     };
 
     try {
