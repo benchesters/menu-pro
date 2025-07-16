@@ -59,6 +59,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
   
   const [wipeData, setWipeData] = useState(false);
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
+  const [counts, setCounts] = useState({ groups: 0, options: 0 });
 
   const [trashedConflicts, setTrashedConflicts] = useState<string[]>([]);
   const [groupsToOverwrite, setGroupsToOverwrite] = useState<string[]>([]);
@@ -84,7 +85,8 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     setTrashedConflicts([]);
     setGroupsToOverwrite([]);
     setImportLog([]);
-  }
+    setCounts({ groups: 0, options: 0 });
+  };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (!event.target.files?.[0]) return;
@@ -171,9 +173,8 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
           return;
       }
       
-      setFlatData(data); // Set the raw flat data to be sent to server
+      setFlatData(data);
 
-      // The following logic is for DISPLAY PURPOSES ONLY to show a preview
       const groupsMap = new Map<string, ChoiceGroupImportPreview>();
       
       for (const row of data) {
@@ -203,6 +204,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
           return;
       }
       setParsedData(finalDisplayData);
+      setCounts({ groups: finalDisplayData.length, options: data.length });
   };
   
   const handleImport = () => {
@@ -297,8 +299,6 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     link.click();
     document.body.removeChild(link);
   };
-
-  const totalOptions = flatData.length;
 
   const isConflictState = trashedConflicts.length > 0;
   const isReadyToImport = flatData.length > 0 || (wipeData && (url || file));
@@ -412,9 +412,9 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
                 <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
                     <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
                     { wipeData ? (
-                        <span>Ready to <strong>replace all existing groups</strong> with <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong>.</span>
+                        <span>Ready to <strong>replace all existing groups</strong> with <strong>{counts.groups} groups</strong> and <strong>{counts.options} options</strong>.</span>
                     ) : (
-                        <span>Data processed successfully. Found <strong>{parsedData.length} groups</strong> and <strong>{totalOptions} options</strong> to import.</span>
+                        <span>Data processed successfully. Found <strong>{counts.groups} groups</strong> and <strong>{counts.options} options</strong> to import.</span>
                     )}
                 </div>
             )}
@@ -471,4 +471,5 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     </>
   );
 }
+
 
