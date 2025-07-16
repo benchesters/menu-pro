@@ -876,14 +876,15 @@ export async function importMenuItemsAction(
     let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
     
     if (wipeData) {
-      existingFoods.forEach((food: any) => {
+      existingFoods = existingFoods.map((food: any) => {
           if (!food.deletedAt) {
-              food.deletedAt = new Date().toISOString();
+              return { ...food, deletedAt: new Date().toISOString() };
           }
+          return food;
       });
     }
   
-    const existingFoodMap = new Map(existingFoods.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
+    const activeFoodMap = new Map(existingFoods.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
     let createdCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
@@ -920,13 +921,13 @@ export async function importMenuItemsAction(
             dietary_attributes: {},
         }));
             
-        if (existingFoodMap.has(itemName) && !wipeData) {
+        if (activeFoodMap.has(itemName) && !wipeData) {
             if (duplicateHandling === 'skip') {
                 skippedCount++;
                 continue;
             }
             
-            const existingItem = existingFoodMap.get(itemName);
+            const existingItem = activeFoodMap.get(itemName);
             existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
             existingItem.description = item.item_description || existingItem.description;
             existingItem.description_th = item.item_description_th || existingItem.description_th;
@@ -972,24 +973,33 @@ export async function importMenuItemsWithProgressAction(
     restaurantId: number,
     parsedData: any[],
     options: { wipeData?: boolean, duplicateHandling?: 'overwrite' | 'skip' },
-    progressCallback?: (message: string) => void,
     choiceGroupsData?: any[]
 ) {
-    progressCallback?.(`Starting menu import for ${parsedData.length} items...`);
-    
-    const result = await importMenuItemsAction(restaurantId, parsedData, options, choiceGroupsData);
-    
-    if (result.error) {
-        progressCallback?.(`Error: ${result.error}`);
-    } else {
-        let description = `Created ${result.created} new items, updated ${result.updated}, and skipped ${result.skipped}.`;
-        if (result.wiped) {
-            description = `Replaced the entire menu with ${result.created} new items.`
-        }
-        progressCallback?.(`Import successful: ${description}`);
-    }
-    
-    return result;
-}
+    const logs: string[] = [];
+    const log = (message: string) => {
+        logs.push(message);
+    };
 
+    log(`Starting menu import for ${parsedData.length} items...`);
     
+    try {
+        const result = await importMenuItemsAction(restaurantId, parsedData, options, choiceGroupsData);
+        
+        if (result.error) {
+            log(`Error: ${result.error}`);
+        } else {
+            let description = `Created ${result.created} new items, updated ${result.updated}, and skipped ${result.skipped}.`;
+            if (result.wiped) {
+                description = `Replaced the entire menu with ${result.created} new items.`
+            }
+            log(`Import successful: ${description}`);
+        }
+        
+        return { ...result, logs };
+    } catch (e: any) {
+        log(`Fatal Error: ${e.message}`);
+        return { error: e.message, logs };
+    }
+}
+    
+
