@@ -1,4 +1,16 @@
-
+/**
+ * @file This component is a slide-out panel (drawer) used for creating a new menu item
+ * or editing an existing one. It is a "controlled" component that receives all necessary
+ * data (the item to edit, all possible choice groups) as props.
+ *
+ * It uses `react-hook-form` to manage the form state. When the user saves,
+ * this component calls a server action (`createItemAction` or `updateItemAction`)
+ * to persist the changes to the database. It does not interact with the database directly.
+ *
+ * The `useEffect` hook is critical for ensuring that when an existing item is passed in,
+ * the form is correctly populated with that item's data, including its name, description,
+ * price, and crucially, its currently selected `topping_ids`.
+ */
 'use client';
 
 import { useState, useTransition, useEffect, useRef, useMemo } from 'react';
@@ -103,6 +115,8 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
   const imageUrl = form.watch('imageUrl');
   const toppingIds = form.watch('topping_ids') || [];
 
+  // This effect is crucial for populating the form when editing an existing item.
+  // It resets the form with the item's current data whenever the drawer is opened.
   useEffect(() => {
     if (isOpen) {
         const defaultValues = isEditMode && item ? {
@@ -113,7 +127,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
             variations: item.variations.map(v => ({ id: v.id, name: v.name, price: String(v.price) })),
             sectionId: item.sectionId,
             imageUrl: item.imageUrl,
-            topping_ids: item.topping_ids || [],
+            topping_ids: item.topping_ids || [], // Ensure topping_ids are correctly passed
         } : {
             name: '',
             name_th: '',
