@@ -11,7 +11,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link, FileUp, Save, Download, HelpCircle } from 'lucide-react';
+import { AlertCircle, FileCheck2, Loader2, Upload, Trash2, Link, FileUp, Save, Download, HelpCircle, ChevronDown } from 'lucide-react';
 import { z } from 'zod';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
@@ -30,6 +30,7 @@ import {
 import { useTranslations } from '@/hooks/use-translations';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { ScrollArea } from '../ui/scroll-area';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
 
 interface ImportDialogProps {
   restaurantId: number;
@@ -54,7 +55,7 @@ type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 
 type DuplicateHandling = 'overwrite' | 'skip';
 
-function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[] } {
+function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[], sections: string[] } {
     if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
         return { error: 'The provided CSV file appears to be empty or is not a valid CSV file.' };
     }
@@ -125,8 +126,10 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
     if (finalItems.length === 0) {
         return { error: "No valid menu items could be extracted from the CSV file. Please check that 'Dish No' and 'price' columns are present and correctly formatted for all items." };
     }
+    
+    const uniqueSections = Array.from(new Set(finalItems.map(item => item.section)));
 
-    return { data: finalItems };
+    return { data: finalItems, sections: uniqueSections };
 }
 
 export function ImportDialog({ restaurantId, allSections, menuImportUrl }: ImportDialogProps) {
@@ -138,7 +141,8 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsedData, setParsedData] = useState<MenuItemImportData[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [counts, setCounts] = useState({ items: 0, variations: 0 });
+  const [counts, setCounts] = useState({ items: 0, variations: 0, sections: 0 });
+  const [foundSections, setFoundSections] = useState<string[]>([]);
   const [wipeData, setWipeData] = useState(false);
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
   const [duplicateHandling, setDuplicateHandling] = useState<DuplicateHandling>('overwrite');
@@ -160,7 +164,8 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     }
     setParsedData([]);
     setError(null);
-    setCounts({ items: 0, variations: 0 });
+    setCounts({ items: 0, variations: 0, sections: 0 });
+    setFoundSections([]);
     setWipeData(false);
     setDuplicateHandling('overwrite');
     setImportLog([]);
@@ -180,9 +185,11 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
                     setError(processingResult.error);
                 } else {
                     setParsedData(processingResult.data);
+                    setFoundSections(processingResult.sections);
                     setCounts({
                         items: processingResult.data.length,
                         variations: processingResult.data.reduce((acc, item) => acc + item.variations.length, 0),
+                        sections: processingResult.sections.length,
                     });
                 }
                 setIsFetching(false);
@@ -219,9 +226,11 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
                 setError(processingResult.error);
             } else {
                 setParsedData(processingResult.data);
+                setFoundSections(processingResult.sections);
                 setCounts({
                     items: processingResult.data.length,
                     variations: processingResult.data.reduce((acc, item) => acc + item.variations.length, 0),
+                    sections: processingResult.sections.length,
                 });
             }
         },
@@ -453,13 +462,29 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
               </div>
           )}
           {!isPending && !error && parsedData.length > 0 && (
-              <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm flex items-start gap-2">
-                  <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                   { wipeData ? (
-                        <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong>.</span>
+              <div className="p-3 rounded-md bg-green-500/10 text-green-700 text-sm">
+                  <div className="flex items-start gap-2">
+                    <FileCheck2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                    { wipeData ? (
+                        <span>Ready to <strong>replace the entire menu</strong> with <strong>{counts.items} items</strong> across <strong>{counts.sections} sections</strong>.</span>
                     ) : (
-                        <span>Data processed successfully. Found <strong>{counts.items} items</strong> with a total of <strong>{counts.variations} variations</strong> to import.</span>
+                        <span>Data processed successfully. Found <strong>{counts.items} items</strong> and <strong>{counts.variations} variations</strong> across <strong>{counts.sections} sections</strong> to import.</span>
                     )}
+                  </div>
+                   <Accordion type="single" collapsible className="w-full mt-2 text-green-900">
+                    <AccordionItem value="item-1" className="border-b-0">
+                        <AccordionTrigger className="text-xs font-semibold py-1 hover:no-underline -ml-1">See details</AccordionTrigger>
+                        <AccordionContent className="pb-1">
+                            <ScrollArea className="h-32 rounded-md border bg-green-500/5 p-2">
+                                <ul className="space-y-1">
+                                    {foundSections.map(section => (
+                                        <li key={section} className="text-xs font-medium">{section}</li>
+                                    ))}
+                                </ul>
+                            </ScrollArea>
+                        </AccordionContent>
+                    </AccordionItem>
+                    </Accordion>
               </div>
           )}
            {isPending && (
@@ -514,3 +539,4 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
     </>
   );
 }
+
