@@ -876,15 +876,14 @@ export async function importMenuItemsAction(
     let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
     
     if (wipeData) {
-      existingFoods = existingFoods.map((food: any) => {
+      existingFoods.forEach((food: any) => {
           if (!food.deletedAt) {
-              return { ...food, deletedAt: new Date().toISOString() };
+              food.deletedAt = new Date().toISOString();
           }
-          return food;
       });
     }
   
-    const activeFoodMap = new Map(existingFoods.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
+    const existingFoodMap = new Map(existingFoods.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
     let createdCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
@@ -899,16 +898,16 @@ export async function importMenuItemsAction(
         const choiceGroupsString = item.choice_groups || '';
         const toppingIds = choiceGroupsString.split('|')
             .map((name: string) => choiceGroupMap.get(name?.trim()))
-            .filter(Boolean);
+            .filter((id: any): id is number => id !== undefined);
             
         let variations = Array.isArray(item.variations) ? item.variations : [];
-        if (variations.length === 0) {
-            variations.push({ name: 'Regular', price: item.price || 0 });
+        if (variations.length === 0 && item.price !== undefined) {
+            variations.push({ name: 'Regular', price: item.price });
         }
 
         const newVariations = variations.map((v: any) => ({
             id: Math.floor(Math.random() * 1000000000),
-            name: v.name,
+            name: v.name || 'Regular',
             price: Number(v.price) || 0,
             price_before_discount: Number(v.price) || 0,
             code: new ObjectId().toString(),
@@ -921,13 +920,13 @@ export async function importMenuItemsAction(
             dietary_attributes: {},
         }));
             
-        if (activeFoodMap.has(itemName) && !wipeData) {
+        if (existingFoodMap.has(itemName) && !wipeData) {
             if (duplicateHandling === 'skip') {
                 skippedCount++;
                 continue;
             }
             
-            const existingItem = activeFoodMap.get(itemName);
+            const existingItem = existingFoodMap.get(itemName);
             existingItem.food_name_th = item.item_name_th || existingItem.food_name_th;
             existingItem.description = item.item_description || existingItem.description;
             existingItem.description_th = item.item_description_th || existingItem.description_th;
@@ -1002,4 +1001,5 @@ export async function importMenuItemsWithProgressAction(
     }
 }
     
+
 
