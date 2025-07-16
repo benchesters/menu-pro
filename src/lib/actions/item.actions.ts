@@ -929,18 +929,13 @@ async function importMenuItemsAction(
       throw new Error('Restaurant not found.');
     }
     
-    let existingFoods = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
+    let foodsToSave: any[] = [];
     
-    if (wipeData) {
-      log('Wipe option is ON. Marking all active items as deleted.');
-      existingFoods.forEach((food: any) => {
-          if (!food.deletedAt) {
-              food.deletedAt = new Date().toISOString();
-          }
-      });
+    if (!wipeData) {
+        foodsToSave = Array.isArray(restaurant.menu?.foods) ? restaurant.menu.foods : [];
     }
   
-    const existingFoodMap = new Map(existingFoods.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
+    const existingFoodMap = new Map(foodsToSave.filter(f => !f.deletedAt).map((f: any) => [f.food_name, f]));
     let createdCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
@@ -1014,17 +1009,12 @@ async function importMenuItemsAction(
                 variations: newVariations
             };
             
-            const existingIndex = existingFoods.findIndex((f: any) => f.food_name === itemName);
-            if (existingIndex > -1) {
-                existingFoods[existingIndex] = newFood;
-            } else {
-                existingFoods.push(newFood);
-            }
+            foodsToSave.push(newFood);
             createdCount++;
         }
     }
   
-    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.foods': existingFoods } });
+    await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.foods': foodsToSave } });
     revalidatePath('/');
     return { success: true, created: createdCount, updated: updatedCount, skipped: skippedCount, wiped: wipeData };
 }
@@ -1073,4 +1063,5 @@ export async function importMenuItemsWithProgressAction(
     }
 }
     
+
 

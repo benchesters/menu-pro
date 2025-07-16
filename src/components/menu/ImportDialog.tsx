@@ -56,7 +56,7 @@ type MenuItemImportData = z.infer<typeof MenuItemImportSchema>;
 type DuplicateHandling = 'overwrite' | 'skip';
 
 function processMenuImportData(rawData: any[]): { error: string } | { data: MenuItemImportData[], sections: string[], choiceGroups: string[] } {
-    if (!rawData || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
+    if (!Array.isArray(rawData) || rawData.length === 0 || typeof rawData[0] !== 'object' || rawData[0] === null) {
         return { error: 'The provided CSV file appears to be empty or is not a valid CSV file.' };
     }
 
@@ -79,16 +79,19 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
     
     const finalItems: MenuItemImportData[] = [];
     const allChoiceGroupNames = new Set<string>();
-    const commonVariationNames = new Set(['regular', 'small', 'medium', 'large', 'standard', ' ปกติ', 'เล็ก', 'กลาง', 'ใหญ่']);
+    const commonVariationNames = new Set(['regular', 'small', 'medium', 'large', 'standard', 'ปกติ', 'เล็ก', 'กลาง', 'ใหญ่']);
 
     for (const [dishNo, rows] of itemsByDishNo.entries()) {
         const firstRow = rows[0];
         
         const getBaseName = (name: string) => {
             if (!name) return '';
-            const match = name.match(/\(([^)]+)\)$/);
-            if (match && commonVariationNames.has(match[1].trim().toLowerCase())) {
-                return name.replace(/\s*\([^)]+\)$/, '').trim();
+            // Only strip variation if there are multiple rows for this dish
+            if (rows.length > 1) {
+                const match = name.match(/\(([^)]+)\)$/);
+                 if (match && commonVariationNames.has(match[1].trim().toLowerCase())) {
+                    return name.replace(/\s*\([^)]+\)$/, '').trim();
+                }
             }
             return name.trim();
         };
@@ -102,15 +105,13 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
         }
 
         const variations = rows.map(row => {
-            const variationMatch = (row.item_name || '').match(/\(([^)]+)\)$/);
-            const rawVariationName = variationMatch ? variationMatch[1].trim() : 'Regular';
-            const variationName = commonVariationNames.has(rawVariationName.toLowerCase()) ? rawVariationName : 'Regular';
+            const rawVariationName = (row.item_name || '').match(/\(([^)]+)\)$/)?.[1]?.trim() || 'Regular';
 
             const price = parseFloat(row.price);
             if (isNaN(price)) return null;
 
             return {
-                name: variationName,
+                name: rawVariationName,
                 price: price
             };
         }).filter((v): v is { name: string; price: number } => v !== null);
@@ -203,6 +204,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
         parse(selectedFile, {
             header: true,
             skipEmptyLines: true,
+            dynamicTyping: true,
             complete: (results) => {
                 const processingResult = processMenuImportData(results.data as any[]);
                 if ('error' in processingResult) {
@@ -246,6 +248,7 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
       parse(csvText, {
         header: true,
         skipEmptyLines: true,
+        dynamicTyping: true,
         complete: (results) => {
             const processingResult = processMenuImportData(results.data as any[]);
             if ('error' in processingResult) {

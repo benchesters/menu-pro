@@ -1,3 +1,4 @@
+
 /**
  * @file This file serves as the primary data access layer for the application.
  * It is responsible for all direct communication with the MongoDB database.
@@ -145,29 +146,32 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
         const sectionsMap = new Map<string, { name: string; name_th: string; visible: boolean; products: MenuItem[] }>();
         const menuSectionsSource = restaurantDoc.menu?.menu_sections || [];
 
+        // Pre-populate sectionsMap from menu_sections to preserve order
         menuSectionsSource.forEach((s: any) => {
-            if (s && s.name) {
+            if (s && s.name && !sectionsMap.has(s.name)) {
                 sectionsMap.set(s.name, {
                     name: s.name, name_th: s.name_th || '',
                     visible: s.visible ?? true, products: []
                 });
             }
         });
+        
+        // Also pre-populate from foods to catch any sections not in menu_sections
+        foodsToProcess.forEach(item => {
+            if (item && item.section && !sectionsMap.has(item.section)) {
+                sectionsMap.set(item.section, {
+                    name: item.section, name_th: item.section_th || '',
+                    visible: true, products: []
+                });
+            }
+        });
 
-        const processedIds = new Set<string>();
         foodsToProcess.forEach((item: Product) => {
             if (!item || !item.section || item.id == null) return;
-            const itemIdStr = String(item.id);
-            if (processedIds.has(itemIdStr)) return;
-            processedIds.add(itemIdStr);
 
             const sectionName = item.section;
-            if (!sectionsMap.has(sectionName)) {
-                 sectionsMap.set(sectionName, { name: sectionName, name_th: item.section_th || '', visible: true, products: [] });
-            } else {
-                const section = sectionsMap.get(sectionName)!;
-                if (!section.name_th && item.section_th) section.name_th = item.section_th;
-            }
+            const sectionData = sectionsMap.get(sectionName);
+            if (!sectionData) return; // Should not happen with pre-population
             
             let variations: ProductVariation[] = (item.variations || []).filter(Boolean).map((v: any) => ({
                 id: v.id, name: v.name || 'Regular', price: v.price ?? 0,
@@ -186,9 +190,6 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
                 });
             }
             
-            // --- Topping ID Aggregation and Filtering ---
-            // This is crucial. It gathers all topping_ids from the parent item and all its variations,
-            // then filters them to ensure they link to an existing, non-deleted choice group.
             const allToppingIdsForProduct = new Set<number>();
             if (Array.isArray((item as any).topping_ids)) {
               (item as any).topping_ids.forEach((id: number) => allToppingIdsForProduct.add(id));
@@ -208,7 +209,7 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
               sectionId: sectionName, topping_ids: uniqueToppingIds, deletedAt: item.deletedAt,
             };
 
-            sectionsMap.get(sectionName)!.products.push(menuItem);
+            sectionData.products.push(menuItem);
         });
 
         transformedMenuCategories = Array.from(sectionsMap.entries()).map(([sectionName, sectionData]) => ({
