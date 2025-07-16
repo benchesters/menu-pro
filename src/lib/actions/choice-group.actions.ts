@@ -377,6 +377,64 @@ export async function permanentlyDeleteChoiceGroupAction(
   }
 }
 
+export async function bulkPermanentlyDeleteChoiceGroupsAction(restaurantId: number, groupIds: number[]) {
+    if (!groupIds || groupIds.length === 0) {
+        return { error: 'No groups selected for deletion.' };
+    }
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const unsetPayload: { [key: string]: string } = {};
+        for (const groupId of groupIds) {
+            unsetPayload[`menu.toppings.${groupId}`] = '';
+        }
+
+        const result = await db.collection('restaurants').updateOne({ id: restaurantId }, { $unset: unsetPayload });
+
+        revalidatePath('/trash');
+        return { success: true, count: groupIds.length }; // Note: modifiedCount might not be accurate for $unset on nested objects
+    } catch (e: any) {
+        console.error('Failed to bulk delete choice groups:', e);
+        return { error: 'A server error occurred during bulk deletion.' };
+    }
+}
+
+export async function permanentlyDeleteAllGroupsAction(restaurantId: number) {
+     try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        
+        const restaurant = await db.collection('restaurants').findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
+        if (!restaurant || !restaurant.menu?.toppings) {
+            return { success: true, count: 0 };
+        }
+
+        const unsetPayload: { [key: string]: string } = {};
+        let deletedCount = 0;
+        for (const key in restaurant.menu.toppings) {
+            if (restaurant.menu.toppings[key].deletedAt) {
+                unsetPayload[`menu.toppings.${key}`] = '';
+                deletedCount++;
+            }
+        }
+        
+        if(deletedCount === 0) {
+            return { success: true, count: 0 };
+        }
+
+        await db.collection('restaurants').updateOne({ id: restaurantId }, { $unset: unsetPayload });
+
+        revalidatePath('/trash');
+        return { success: true, count: deletedCount };
+    } catch (e: any) {
+        console.error('Failed to delete all choice groups:', e);
+        return { error: 'A server error occurred while emptying the groups trash.' };
+    }
+}
+
+
 export async function bulkDeleteChoiceGroupsAction(
   restaurantId: number,
   groupIds: number[]
@@ -891,4 +949,3 @@ export async function importChoiceGroupsAction(
     }
 }
     
-

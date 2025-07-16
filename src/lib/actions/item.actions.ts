@@ -503,6 +503,48 @@ export async function permanentlyDeleteItemAction(
   }
 }
 
+export async function bulkPermanentlyDeleteItemsAction(restaurantId: number, itemIds: string[]) {
+    if (!itemIds || itemIds.length === 0) {
+        return { error: 'No items selected for deletion.' };
+    }
+    const numericItemIds = itemIds.map(id => parseInt(id, 10));
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $pull: { 'menu.foods': { id: { $in: numericItemIds } } } }
+        );
+
+        revalidatePath('/trash');
+        return { success: true, count: result.modifiedCount };
+    } catch (e: any) {
+        console.error('Failed to bulk delete items:', e);
+        return { error: 'A server error occurred during bulk deletion.' };
+    }
+}
+
+export async function permanentlyDeleteAllDishesAction(restaurantId: number) {
+     try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+
+        const result = await db.collection('restaurants').updateOne(
+            { id: restaurantId },
+            { $pull: { 'menu.foods': { deletedAt: { $exists: true } } } }
+        );
+
+        revalidatePath('/trash');
+        return { success: true, count: result.modifiedCount };
+    } catch (e: any) {
+        console.error('Failed to delete all dishes:', e);
+        return { error: 'A server error occurred while emptying the dishes trash.' };
+    }
+}
+
+
 export async function updateMenuOrderAction(
   restaurantId: number,
   section: string,
@@ -1001,5 +1043,3 @@ export async function importMenuItemsWithProgressAction(
     }
 }
     
-
-
