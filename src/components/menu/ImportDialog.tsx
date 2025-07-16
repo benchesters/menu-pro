@@ -82,9 +82,15 @@ function processMenuImportData(rawData: any[]): { error: string } | { data: Menu
 
     for (const [dishNo, rows] of itemsByDishNo.entries()) {
         const firstRow = rows[0];
-        
-        const baseItemName = (firstRow.item_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-        const baseItemNameTh = (firstRow.item_name_th || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        const hasMultipleRows = rows.length > 1;
+
+        // Only strip the variation from the name if there are multiple variations for this dish.
+        const baseItemName = hasMultipleRows 
+            ? (firstRow.item_name || '').replace(/\s*\([^)]*\)\s*$/, '').trim()
+            : (firstRow.item_name || '').trim();
+        const baseItemNameTh = hasMultipleRows 
+            ? (firstRow.item_name_th || '').replace(/\s*\([^)]*\)\s*$/, '').trim()
+            : (firstRow.item_name_th || '').trim();
 
         if (!baseItemName) {
             console.warn(`Skipping Dish No ${dishNo} due to missing base item name.`);
@@ -278,7 +284,6 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
       return;
     }
     setError(null);
-    setImportLog([`Starting menu import for ${parsedData.length} items...`]);
     startTransition(async () => {
       const result = await importMenuItemsWithProgressAction(
         restaurantId,
@@ -292,13 +297,11 @@ export function ImportDialog({ restaurantId, allSections, menuImportUrl }: Impor
       
       if (result?.error) {
         setError(result.error);
-        setImportLog(prev => [...prev, `Error: ${result.error}`]);
       } else {
         let description = `Created ${result.created} new items, updated ${result.updated}, and skipped ${result.skipped}.`;
         if (result.wiped) {
             description = `Replaced the entire menu with ${result.created} new items.`
         }
-        setImportLog(prev => [...prev, `Import successful: ${description}`]);
         toast({
           title: 'Import Successful',
           description,
