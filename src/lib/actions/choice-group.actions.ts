@@ -747,56 +747,14 @@ export async function bulkRestoreChoiceGroupTranslationsAction(
   }
 }
 
-export async function importChoiceGroupsAction(
-    restaurantId: number,
-    data: any[],
-    options: { wipeData?: boolean; overwriteTrashed?: string[] },
-    progressCallback?: (message: string) => void
-) {
-    noStore();
-    try {
-        const result = await _importChoiceGroups(restaurantId, data, options, progressCallback);
-        return result
-    } catch(e: any) {
-        progressCallback?.(`Fatal Error: ${e.message}`);
-        return { error: e.message, logs: [e.message] };
-    }
-}
-
 async function _importChoiceGroups(
     restaurantId: number,
     data: any[],
     options: { wipeData?: boolean; overwriteTrashed?: string[] },
-    progressCallback?: (message: string) => void
+    log: (message: string) => void
 ) {
     const { wipeData = false, overwriteTrashed = [] } = options;
-    const logs: string[] = [];
-    const log = (msg: string) => {
-        logs.push(msg);
-        progressCallback?.(msg);
-    }
     
-    log(`Starting import. Wipe data: ${wipeData}.`);
-    
-    if (!Array.isArray(data)) {
-        log('Error: Invalid data format. Expected an array.');
-        return { error: 'Invalid data format: expected array', logs };
-    }
-    
-    const groupsMap = new Map<string, any[]>();
-    log(`Parsing ${data.length} rows from CSV...`);
-    
-    for (const row of data) {
-        if (!row || !row.group_name) continue;
-        if (!groupsMap.has(row.group_name)) {
-             groupsMap.set(row.group_name, []);
-        }
-        groupsMap.get(row.group_name)!.push(row);
-    }
-  
-    const parsedData = Array.from(groupsMap.values());
-    log(`Found ${parsedData.length} unique choice groups to process.`);
-  
     const mongo = await clientPromise;
     const db = mongo.db('Deegwa');
     const restaurantsCollection = db.collection('restaurants');
@@ -804,7 +762,7 @@ async function _importChoiceGroups(
     const restaurant = await restaurantsCollection.findOne({ id: restaurantId }, { projection: { 'menu.toppings': 1 } });
     if (!restaurant) {
         log('Error: Restaurant not found in database.');
-        return { error: 'Restaurant not found.', logs };
+        throw new Error('Restaurant not found.');
     }
     
     let toppingsToSave: { [key: string]: any } = {};
@@ -812,59 +770,56 @@ async function _importChoiceGroups(
     let wipedCount = 0;
   
     if (wipeData) {
-        log('Wipe option is ON. Keeping only deleted groups...');
+        log('Wipe option is ON. Preserving only deleted groups...');
         Object.values(existingToppings).forEach((group: any) => {
             if (group.deletedAt) {
                 toppingsToSave[group.id] = group;
             }
         });
         wipedCount = Object.keys(existingToppings).length - Object.keys(toppingsToSave).length;
-        log(`Wiped ${wipedCount} active groups.`);
+        log(`Marked ${wipedCount} active groups for removal.`);
     } else {
         toppingsToSave = { ...existingToppings };
     }
 
     const conflicts: { trashed: string[] } = { trashed: [] };
     let hasConflicts = false;
-
-    const groupsForReturn = [];
     let createdCount = 0;
     
     const existingGroupsByName = new Map(Object.values(toppingsToSave).map((g: any) => [g.name, g]));
 
-    for (const groupRows of parsedData) {
-        const firstRow = groupRows[0];
-        const groupName = firstRow.group_name;
+    for (const groupData of data) {
+        const groupName = groupData.group_name;
         const existingGroup = existingGroupsByName.get(groupName);
     
         if (existingGroup && existingGroup.deletedAt && !overwriteTrashed.includes(groupName)) {
             conflicts.trashed.push(groupName);
             hasConflicts = true;
-            log(`Conflict: Found deleted group "${groupName}". Asking user...`);
+            log(`Conflict: Found deleted group "${groupName}". Will ask user to resolve.`);
             continue;
         }
 
-        const groupId = (existingGroup && !wipeData) ? existingGroup.id : Math.floor(1000000 + Math.random() * 9000000);
+        const groupId = (existingGroup && !wipeData) ? existingGroup.id : (groupData.group_id || Math.floor(100000 + Math.random() * 900000));
         log(`Processing group: "${groupName}" with ID: ${groupId}`);
         
-        const newOptions = groupRows.map((row: any) => ({
-            id: row.option_id && !isNaN(Number(row.option_id)) ? Number(row.option_id) : Math.floor(100000 + Math.random() * 9000000),
+        const newOptions = groupData.options.map((opt: any) => ({
+            id: opt.option_id && !isNaN(Number(opt.option_id)) ? Number(opt.option_id) : Math.floor(100000 + Math.random() * 9000000),
             product_id: 0,
-            name: row.option_name || 'Unnamed Option',
-            name_th: row.option_name_th || '',
+            name: opt.option_name || 'Unnamed Option',
+            name_th: opt.option_name_th || '',
             description: '',
             description_th: '',
-            price: row.option_price != null && !isNaN(Number(row.option_price)) ? Number(row.option_price) : 0,
+            price: opt.option_price != null && !isNaN(Number(opt.option_price)) ? Number(opt.option_price) : 0,
         }));
     
         const newGroupPayload = {
             id: groupId,
             name: groupName,
-            name_th: firstRow.group_name_th || '',
-            description: firstRow.group_description || '',
-            description_th: firstRow.group_description_th || '',
-            quantity_minimum: firstRow.quantity_minimum != null && !isNaN(Number(firstRow.quantity_minimum)) ? Number(firstRow.quantity_minimum) : 1,
-            quantity_maximum: firstRow.quantity_maximum != null && !isNaN(Number(firstRow.quantity_maximum)) ? Number(firstRow.quantity_maximum) : 1,
+            name_th: groupData.group_name_th || '',
+            description: groupData.group_description || '',
+            description_th: groupData.group_description_th || '',
+            quantity_minimum: groupData.quantity_minimum != null && !isNaN(Number(groupData.quantity_minimum)) ? Number(groupData.quantity_minimum) : 1,
+            quantity_maximum: groupData.quantity_maximum != null && !isNaN(Number(groupData.quantity_maximum)) ? Number(groupData.quantity_maximum) : 1,
             options: newOptions,
         };
         
@@ -873,21 +828,42 @@ async function _importChoiceGroups(
         }
         
         toppingsToSave[String(groupId)] = newGroupPayload;
-        groupsForReturn.push({ group_name: groupName, id: groupId });
     }
 
     if (hasConflicts) {
-        return { success: false, conflicts, logs };
+        return { success: false, conflicts, logs: ['Import paused due to conflicts with trashed items.'] };
     }
 
     log('Saving changes to the database...');
     await restaurantsCollection.updateOne({ id: restaurantId }, { $set: { 'menu.toppings': toppingsToSave } });
-    log('Done!');
+    log('Database updated successfully.');
     
     revalidatePath('/choice-groups');
     revalidatePath('/');
     
-    return { success: true, created: createdCount, wipedCount, groups: groupsForReturn, logs };
+    return { success: true, created: createdCount, wipedCount, logs: ['Import process completed.'] };
 }
 
+
+export async function importChoiceGroupsAction(
+    restaurantId: number,
+    data: any[],
+    options: { wipeData?: boolean; overwriteTrashed?: string[] },
+    progressCallback?: (message: string) => void
+) {
+    noStore();
+    const logs: string[] = [];
+    const log = (msg: string) => {
+        logs.push(msg);
+        progressCallback?.(msg);
+    };
+
+    try {
+        const result = await _importChoiceGroups(restaurantId, data, options, log);
+        return { ...result, logs };
+    } catch (e: any) {
+        log(`Fatal Error: ${e.message}`);
+        return { error: e.message, logs };
+    }
+}
     

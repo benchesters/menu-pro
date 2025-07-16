@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useTransition, useRef, useEffect } from 'react';
@@ -209,7 +208,7 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     }
     setParsedData(finalData);
   };
-
+  
   const handleImport = () => {
     if (parsedData.length === 0 && !wipeData) {
         toast({ variant: 'destructive', title: 'No data to import' });
@@ -217,13 +216,14 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     }
     setError(null);
     setTrashedConflicts([]);
-    setImportLog([]); // Clear log before starting
+    setImportLog([`Starting import. Wipe data: ${wipeData}.`]);
 
     startTransition(async () => {
         const result = await importChoiceGroupsAction(
             restaurantId, 
             parsedData, 
-            { wipeData, overwriteTrashed: groupsToOverwrite }
+            { wipeData, overwriteTrashed: groupsToOverwrite },
+            (message) => setImportLog(prev => [...prev, message])
         );
 
         if (result?.logs) {
@@ -261,6 +261,48 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
     }
   }
 
+  const handleDownloadTemplate = () => {
+    const headers = [
+        'group_id', 'group_name', 'group_name_th', 'group_description', 'group_description_th',
+        'quantity_minimum', 'quantity_maximum', 'option_id', 'option_name', 'option_name_th', 'option_price'
+    ];
+    const data = [
+        {
+            group_id: 101, group_name: 'Extra Toppings', group_name_th: 'ท็อปปิ้งเพิ่มเติม',
+            group_description: 'Add some extras!', group_description_th: 'เพิ่มความพิเศษ!',
+            quantity_minimum: 0, quantity_maximum: 0,
+            option_id: 1001, option_name: 'Extra Cheese', option_name_th: 'ชีสพิเศษ', option_price: 20
+        },
+        {
+            group_id: 101, group_name: 'Extra Toppings', group_name_th: '',
+            group_description: '', group_description_th: '',
+            quantity_minimum: '', quantity_maximum: '',
+            option_id: 1002, option_name: 'Olives', option_name_th: 'มะกอก', option_price: 15
+        },
+        {
+            group_id: 102, group_name: 'Dips', group_name_th: 'ดิป',
+            group_description: 'Choose a dip', group_description_th: 'เลือกดิป',
+            quantity_minimum: 1, quantity_maximum: 1,
+            option_id: 2001, option_name: 'Garlic Mayo', option_name_th: 'มายองเนสกระเทียม', option_price: 10
+        },
+         {
+            group_id: 102, group_name: 'Dips', group_name_th: '',
+            group_description: '', group_description_th: '',
+            quantity_minimum: '', quantity_maximum: '',
+            option_id: 2002, option_name: 'BBQ Sauce', option_name_th: 'ซอสบาร์บีคิว', option_price: 10
+        },
+    ];
+
+    const csv = unparse({ fields: headers, data });
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', 'choice_groups_import_template.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const totalOptions = parsedData.reduce((acc, group) => acc + group.options.length, 0);
 
   const isConflictState = trashedConflicts.length > 0;
@@ -288,6 +330,11 @@ export function ImportChoiceGroupsDialog({ restaurantId, choiceGroupImportUrl }:
                 : 'Import choice groups by publishing a Google Sheet as a CSV or by uploading a CSV file directly.'
             }
           </DialogDescription>
+           <div className="flex items-center gap-4 pt-1">
+                <Button variant="link" size="sm" className="p-0 h-auto text-sm" onClick={handleDownloadTemplate}>
+                    <Download className="mr-1.5 h-3 w-3" /> Download Template
+                </Button>
+            </div>
         </DialogHeader>
         <div className="py-4 space-y-4">
             {isConflictState ? (
