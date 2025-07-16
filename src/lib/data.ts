@@ -132,15 +132,31 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
                 }
             }
             
-            const variations: ProductVariation[] = (item.variations || []).filter(Boolean).map((v: any) => ({
+            let variations: ProductVariation[] = (item.variations || []).filter(Boolean).map((v: any) => ({
                 id: v.id, name: v.name || 'Regular', price: v.price ?? 0,
                 code: v.code || '', remote_code: v.remote_code || '', container_price: v.container_price ?? 0,
                 price_before_discount: v.price_before_discount ?? 0, topping_ids: v.topping_ids || [],
                 topping_properties: v.topping_properties || [], unit_pricing: v.unit_pricing || null,
                 total_price: v.total_price ?? 0, dietary_attributes: v.dietary_attributes || {},
             }));
-            const allToppingIds = variations.flatMap(v => v.topping_ids || []);
-            const uniqueToppingIds = [...new Set(allToppingIds)];
+
+            // If variations array is empty, create a default one from parent item price
+            if (variations.length === 0) {
+                 variations.push({
+                    id: Math.floor(Math.random() * 1000000000), name: 'Regular', price: (item as any).price ?? 0,
+                    topping_ids: (item as any).topping_ids || [], code: '', remote_code: '', container_price: 0,
+                    price_before_discount: 0, topping_properties: [], unit_pricing: null,
+                    total_price: 0, dietary_attributes: {},
+                });
+            }
+
+            const allToppingIdsForProduct = variations.flatMap(v => v.topping_ids || []);
+            // Also check for topping_ids at the root of the item, for older data structures
+            if (Array.isArray((item as any).topping_ids)) {
+                 allToppingIdsForProduct.push(...(item as any).topping_ids);
+            }
+            
+            const uniqueToppingIds = [...new Set(allToppingIdsForProduct)];
 
             const menuItem: MenuItem = {
               id: String(item.id), name: item.food_name || '', name_th: item.food_name_th || '',
@@ -284,4 +300,12 @@ export async function getOnboardedClients() {
     console.error('Failed to fetch onboarded clients:', error);
     return [];
   }
+}
+
+export async function getRestaurantHeaderData(restaurantId: number) {
+  noStore();
+  return getRestaurantData(restaurantId, {
+    includeMenu: false,
+    includeChoiceGroups: false,
+  });
 }
