@@ -43,7 +43,8 @@ export default async function ManagementPage({
       restaurantId = 99999;
   }
   
-  const restaurantData = await getRestaurantData(restaurantId, { includeMenu: true });
+  // Always include both menu and choice groups for the management page.
+  const restaurantData = await getRestaurantData(restaurantId, { includeMenu: true, includeChoiceGroups: true });
 
   if (!restaurantData) {
     return (
