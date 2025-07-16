@@ -84,6 +84,49 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
       return null;
     }
     
+    let transformedToppings: ToppingGroup[] | undefined = undefined;
+    const validChoiceGroupIds = new Set<number>();
+    
+    if (options.includeChoiceGroups || options.includeDeleted) {
+        const rawToppings = restaurantDoc.menu?.toppings || {};
+        const allToppings = Object.values(rawToppings);
+        
+        const validToppings = allToppings.filter((group): group is object => group && typeof group === 'object' && 'id' in group && group.id != null);
+        
+        const toppingsToProcess = options.includeDeleted
+            ? validToppings.filter((group: any) => group.deletedAt)
+            : validToppings.filter((group: any) => !group.deletedAt);
+
+        transformedToppings = toppingsToProcess
+          .map((group: any) => ({
+            id: group.id,
+            name: group.name || '',
+            name_th: group.name_th || '',
+            description: group.description || '',
+            description_th: group.description_th || '',
+            quantity_minimum: group.quantity_minimum ?? 1,
+            quantity_maximum: group.quantity_maximum ?? 1,
+            options: (group.options || [])
+                .filter(Boolean)
+                .filter((opt: any) => opt && opt.id != null)
+                .map((opt: any) => ({
+                    id: opt.id,
+                    product_id: opt.product_id || 0,
+                    name: opt.name || '',
+                    name_th: opt.name_th || '',
+                    description: opt.description || '',
+                    description_th: opt.description_th || '',
+                    price: opt.price || 0,
+                })),
+            deletedAt: group.deletedAt,
+        }));
+
+        if (!options.includeDeleted) {
+            transformedToppings.forEach(group => validChoiceGroupIds.add(group.id));
+        }
+    }
+
+
     let transformedMenuCategories: MenuCategory[] = [];
     if (options.includeMenu || (options.includeDeleted && restaurantDoc.menu?.foods)) {
         const allFoods: Product[] = restaurantDoc.menu?.foods || [];
@@ -156,7 +199,9 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
                  allToppingIdsForProduct.push(...(item as any).topping_ids);
             }
             
-            const uniqueToppingIds = [...new Set(allToppingIdsForProduct)];
+            const uniqueToppingIds = [...new Set(allToppingIdsForProduct)]
+                .filter(id => options.includeDeleted || validChoiceGroupIds.has(id));
+
 
             const menuItem: MenuItem = {
               id: String(item.id), name: item.food_name || '', name_th: item.food_name_th || '',
@@ -172,42 +217,6 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
         transformedMenuCategories = Array.from(sectionsMap.entries()).map(([sectionName, sectionData]) => ({
             id: sectionName,
             ...sectionData
-        }));
-    }
-
-    let transformedToppings: ToppingGroup[] | undefined = undefined;
-    if (options.includeChoiceGroups || options.includeDeleted) {
-        const rawToppings = restaurantDoc.menu?.toppings || {};
-        const allToppings = Object.values(rawToppings);
-        
-        const validToppings = allToppings.filter((group): group is object => group && typeof group === 'object' && 'id' in group && group.id != null);
-        
-        const toppingsToProcess = options.includeDeleted
-            ? validToppings.filter((group: any) => group.deletedAt)
-            : validToppings.filter((group: any) => !group.deletedAt);
-
-        transformedToppings = toppingsToProcess
-          .map((group: any) => ({
-            id: group.id,
-            name: group.name || '',
-            name_th: group.name_th || '',
-            description: group.description || '',
-            description_th: group.description_th || '',
-            quantity_minimum: group.quantity_minimum ?? 1,
-            quantity_maximum: group.quantity_maximum ?? 1,
-            options: (group.options || [])
-                .filter(Boolean)
-                .filter((opt: any) => opt && opt.id != null)
-                .map((opt: any) => ({
-                    id: opt.id,
-                    product_id: opt.product_id || 0,
-                    name: opt.name || '',
-                    name_th: opt.name_th || '',
-                    description: opt.description || '',
-                    description_th: opt.description_th || '',
-                    price: opt.price || 0,
-                })),
-            deletedAt: group.deletedAt,
         }));
     }
 
