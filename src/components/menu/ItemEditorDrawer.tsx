@@ -82,16 +82,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
 
   const form = useForm<ItemFormValues>({
     resolver: zodResolver(ItemEditorSchema),
-    defaultValues: isEditMode ? {
-      name: item.name,
-      name_th: item.name_th,
-      description: item.description,
-      description_th: item.description_th,
-      variations: item.variations.map(v => ({ id: v.id, name: v.name, price: String(v.price) })),
-      sectionId: item.sectionId,
-      imageUrl: item.imageUrl,
-      topping_ids: item.topping_ids || [],
-    } : {
+    defaultValues: {
       name: '',
       name_th: '',
       description: '',
@@ -113,7 +104,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
 
   useEffect(() => {
     if (isOpen) {
-        form.reset(isEditMode ? {
+        const defaultValues = isEditMode ? {
             name: item.name,
             name_th: item.name_th,
             description: item.description,
@@ -131,7 +122,8 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
             sectionId: sections[0]?.id || '',
             imageUrl: '',
             topping_ids: [],
-        });
+        };
+        form.reset(defaultValues);
         setChoiceGroupSearch('');
     }
   }, [item, isEditMode, form, isOpen, sections]);
@@ -140,7 +132,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
     return allChoiceGroups
         .filter(group => 
             group.name.toLowerCase().includes(choiceGroupSearch.toLowerCase()) ||
-            group.name_th.toLowerCase().includes(choiceGroupSearch.toLowerCase())
+            (group.name_th && group.name_th.toLowerCase().includes(choiceGroupSearch.toLowerCase()))
         )
         .sort((a, b) => {
             const aIsSelected = toppingIds.includes(a.id);
@@ -206,7 +198,7 @@ export function ItemEditorDrawer({ item, restaurantId, sections, allChoiceGroups
   const handleDelete = () => {
     if (!item) return;
     if (confirm(`Are you sure you want to delete "${item.name}"?`)) {
-        startTransition(async () => {
+        startDeleteTransition(async () => {
             const result = await deleteItemAction(item.restaurantId, item.sectionId, item.id);
              if (result?.error) {
                 toast({
