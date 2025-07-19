@@ -106,6 +106,7 @@ export interface Restaurant {
     id: number;
     restaurant_name: string;
     restaurant_name_th: string;
+    restaurant_image?: string;
     schedules: { opening_time: string; closing_time: string }[];
     menu: {
         menu_categories: MenuCategory[];

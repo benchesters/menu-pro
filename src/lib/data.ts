@@ -67,7 +67,7 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
     
     // Define which fields to retrieve from MongoDB.
     const projection: any = {
-        _id: 1, id: 1, restaurant_name: 1, restaurant_name_th: 1,
+        _id: 1, id: 1, restaurant_name: 1, restaurant_name_th: 1, restaurant_image: 1,
         schedules: 1, menuImportUrl: 1, choiceGroupImportUrl: 1,
         translationsImportUrl: 1, contact_email: 1, phone_number: 1,
         street_address: 1, street_address_th: 1, city: 1, city_th: 1,
@@ -246,6 +246,7 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
       _id: restaurantDoc._id.toString(), id: restaurantDoc.id,
       restaurant_name: restaurantDoc.restaurant_name || 'Unnamed Restaurant',
       restaurant_name_th: restaurantDoc.restaurant_name_th || '',
+      restaurant_image: restaurantDoc.restaurant_image || '',
       schedules: (restaurantDoc.schedules || []).map((s: any) => ({ opening_time: s.opening_time, closing_time: s.closing_time })),
       menu: { menu_categories: transformedMenuCategories, menu_sections: transformedMenuSections, toppings: transformedToppings },
       menuImportUrl: restaurantDoc.menuImportUrl, choiceGroupImportUrl: restaurantDoc.choiceGroupImportUrl, translationsImportUrl: restaurantDoc.translationsImportUrl,
