@@ -132,14 +132,14 @@ export function AdminClientRow({ client, isSelected, onSelectionChange, onClient
             </TableCell>
             <TableCell>
                  <EditableField
-                    initialValue={client.clientDetails.subscription.amount}
+                    initialValue={client.clientDetails.subscription?.amount ?? 0}
                     onSave={(value) => handleFieldSave('subscription.amount', value as number)}
                     label="Subscription Amount"
                     inputType="number"
                     isCurrency={true}
                     textClassName="text-right"
                 />
-                <div className="text-sm text-muted-foreground text-right">{client.clientDetails.subscription.frequency} / {client.clientDetails.subscription.lengthInMonths} mo</div>
+                <div className="text-sm text-muted-foreground text-right">{client.clientDetails.subscription?.frequency ?? 'N/A'} / {client.clientDetails.subscription?.lengthInMonths ?? 'N/A'} mo</div>
             </TableCell>
             <TableCell className="text-right w-10">
                 {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
