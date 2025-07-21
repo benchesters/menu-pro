@@ -17,7 +17,7 @@ export async function middleware(request: NextRequest) {
   const isPublicMenuPath = /^\/\d+$/.test(pathname);
 
   // Paths that are always public
-  const alwaysPublicPaths = ['/login', '/signup'];
+  const alwaysPublicPaths = ['/login', '/signup', '/forgot-password', '/reset-password'];
 
   const isPublicPath = alwaysPublicPaths.includes(pathname) || isPublicMenuPath;
 
