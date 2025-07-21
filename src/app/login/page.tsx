@@ -74,7 +74,12 @@ export default async function LoginPage({
               <Input id="email" name="email" type="email" placeholder="admin@example.com" required />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+                <div className="flex items-center">
+                    <Label htmlFor="password">Password</Label>
+                    <Link href="/forgot-password" passHref className="ml-auto inline-block text-sm underline">
+                        Forgot password?
+                    </Link>
+                </div>
               <Input id="password" name="password" type="password" required />
             </div>
             <LoginButton />

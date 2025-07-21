@@ -10,6 +10,7 @@ import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
 import { unstable_noStore as noStore } from 'next/cache';
 import { createRestaurantAction } from './restaurant.actions';
+import { randomBytes } from 'crypto';
 
 // --- AUTHENTICATION ACTIONS ---
 const LoginSchema = z.object({
@@ -183,4 +184,143 @@ export async function signUpAndOnboardClientAction(
     console.error(e);
     return { error: 'An unexpected error occurred.' };
   }
+}
+
+// --- PASSWORD RESET ACTIONS ---
+const RequestResetSchema = z.object({
+  email: z.string().email('Please enter a valid email.'),
+});
+
+export async function requestPasswordResetAction(formData: FormData) {
+  noStore();
+  const validatedFields = RequestResetSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!validatedFields.success) {
+    return redirect('/forgot-password?error=Invalid%20email');
+  }
+
+  const { email } = validatedFields.data;
+
+  try {
+    const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+    const user = await usersCollection.findOne({ email });
+
+    // We don't want to reveal if an email exists or not.
+    // So, we proceed even if no user is found, but just don't send an email.
+    if (user) {
+      const token = randomBytes(32).toString('hex');
+      const resetToken = {
+        token: await bcrypt.hash(token, 10),
+        expires: new Date(Date.now() + 3600000), // 1 hour from now
+      };
+
+      await usersCollection.updateOne(
+        { _id: user._id },
+        { $set: { resetToken } }
+      );
+      
+      // Simulate sending email by logging to console
+      const resetUrl = `http://localhost:3000/reset-password?token=${token}`;
+      console.log(`
+        ===============================================
+        PASSWORD RESET REQUESTED
+        -----------------------------------------------
+        User: ${user.name} (${user.email})
+        Reset Link (valid for 1 hour): ${resetUrl}
+        ===============================================
+      `);
+    }
+  } catch (error) {
+    console.error('Password reset request error:', error);
+    // Fail silently to the user
+  }
+  
+  redirect('/forgot-password?status=success');
+}
+
+export async function verifyResetTokenAction(token: string) {
+  noStore();
+  if (!token) return { isValid: false, message: 'Token is missing.' };
+
+  try {
+    const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+    const usersWithTokens = await usersCollection.find({ 'resetToken.token': { $exists: true } }).toArray();
+    
+    let userToReset = null;
+    for (const user of usersWithTokens) {
+      if (await bcrypt.compare(token, user.resetToken.token)) {
+        userToReset = user;
+        break;
+      }
+    }
+    
+    if (!userToReset) {
+      return { isValid: false, message: 'This link is invalid. It may have been used already.' };
+    }
+
+    if (new Date() > new Date(userToReset.resetToken.expires)) {
+      return { isValid: false, message: 'This password reset link has expired.' };
+    }
+
+    return { isValid: true, message: 'Token is valid.' };
+  } catch (error) {
+    console.error('Token verification error:', error);
+    return { isValid: false, message: 'An unexpected error occurred.' };
+  }
+}
+
+const ResetPasswordSchema = z.object({
+  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  passwordConfirmation: z.string(),
+  token: z.string().min(1, 'Token is required.'),
+}).refine(data => data.password === data.passwordConfirmation, {
+  message: 'Passwords do not match.',
+  path: ['passwordConfirmation'],
+});
+
+export async function resetPasswordAction(formData: FormData) {
+  const validatedFields = ResetPasswordSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!validatedFields.success) {
+      const error = validatedFields.error.flatten().fieldErrors.passwordConfirmation?.[0] || 'Invalid data.';
+      return redirect(`/reset-password?token=${formData.get('token')}&error=${encodeURIComponent(error)}`);
+  }
+
+  const { password, token } = validatedFields.data;
+  
+  const { isValid } = await verifyResetTokenAction(token);
+  if (!isValid) {
+    return redirect(`/reset-password?error=Invalid or expired token.`);
+  }
+
+  try {
+    const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+    const usersWithTokens = await usersCollection.find({ 'resetToken.token': { $exists: true } }).toArray();
+    
+    let userToReset = null;
+    for (const user of usersWithTokens) {
+      if (await bcrypt.compare(token, user.resetToken.token)) {
+        userToReset = user;
+        break;
+      }
+    }
+    
+    if (!userToReset) {
+      return redirect(`/reset-password?error=Invalid token.`);
+    }
+
+    const newHashedPassword = await bcrypt.hash(password, 10);
+    
+    await usersCollection.updateOne(
+      { _id: userToReset._id },
+      { 
+        $set: { password: newHashedPassword },
+        $unset: { resetToken: '' } 
+      }
+    );
+
+  } catch (error) {
+    console.error('Password reset failed:', error);
+    return redirect(`/reset-password?token=${token}&error=An unexpected error occurred.`);
+  }
+
+  redirect('/login?status=password_reset_success');
 }
