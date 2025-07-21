@@ -20,8 +20,20 @@ export default async function LoginPage({
   const redirectTo = (params?.redirect_to as string) ?? '/admin';
   const status = (params?.status as string) ?? '';
 
-  if (status === 'signup_success' || status === 'pending_approval') {
+  if (status === 'signup_success' || status === 'pending_approval' || status === 'password_reset_success') {
     const isPending = status === 'pending_approval';
+    const isPasswordReset = status === 'password_reset_success';
+
+    let title = 'Sign-up Successful!';
+    let description = 'Your account has been created successfully. You can now log in.';
+    if (isPending) {
+        title = 'Account Pending Approval';
+        description = 'Your account is pending review. We will notify you by email once it has been approved.';
+    } else if (isPasswordReset) {
+        title = 'Password Reset Successful';
+        description = 'Your password has been changed. You can now log in with your new password.';
+    }
+
     return (
         <div className="flex items-center justify-center min-h-screen bg-muted/40 py-12">
             <Card className="w-full max-w-lg text-center">
@@ -35,13 +47,10 @@ export default async function LoginPage({
                         </div>
                     </div>
                     <CardTitle className="text-2xl">
-                         {isPending ? 'Account Pending Approval' : 'Sign-up Successful!'}
+                         {title}
                     </CardTitle>
                     <CardDescription>
-                        {isPending
-                            ? "Your account is pending review. We will notify you by email once it has been approved."
-                            : "Your account has been created successfully. You can now log in."
-                        }
+                        {description}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -76,7 +85,7 @@ export default async function LoginPage({
             <div className="space-y-2">
                 <div className="flex items-center">
                     <Label htmlFor="password">Password</Label>
-                    <Link href="/forgot-password" passHref className="ml-auto inline-block text-sm underline">
+                    <Link href="/forgot-password" className="ml-auto inline-block text-sm underline">
                         Forgot password?
                     </Link>
                 </div>
