@@ -328,7 +328,7 @@ export function Header({ restaurants, isLoggedIn, username, role, defaultRestaur
                       )}
                   </TooltipProvider>
 
-                  {restaurants.length > 1 ? (
+                  {role === 'admin' ? (
                        <div className="flex items-start gap-4">
                           <div className="text-right">
                               <span className="text-sm text-muted-foreground">{t('RESTAURANT')}</span>

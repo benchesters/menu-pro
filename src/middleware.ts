@@ -41,8 +41,8 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(dashboardUrl, request.url));
   }
   
-  // If a client tries to access the admin dashboard, redirect them
-  if (isLoggedIn && role === 'client' && pathname.startsWith('/admin')) {
+  // If a client tries to access an admin-only page, redirect them
+  if (isLoggedIn && role === 'client' && (pathname.startsWith('/admin') || pathname.startsWith('/translations'))) {
       const clientDashboardUrl = `/?restaurant_id=${restaurantId || 99999}`; // Fallback ID
       return NextResponse.redirect(new URL(clientDashboardUrl, request.url));
   }

@@ -31,7 +31,7 @@ export default async function RootLayout({
   const pathname = heads.get('x-pathname') || '';
 
   const isPublicMenuPath = /^\/\d+$/.test(pathname);
-  const isAuthPage = pathname === '/login' || pathname === '/signup';
+  const isAuthPage = ['/login', '/signup', '/forgot-password', '/reset-password'].includes(pathname);
   
   // A page is considered an "app page" if it is NOT a public menu or an auth page.
   // This determines whether to show the main application layout (sidebar, header, etc.).
@@ -45,7 +45,7 @@ export default async function RootLayout({
     if (session.isLoggedIn && session.role === 'client' && session.restaurantId) {
         const restaurant = await getRestaurantHeaderData(session.restaurantId);
         restaurants = restaurant ? [restaurant] : [];
-    } else if (session.isLoggedIn) { 
+    } else if (session.isLoggedIn && session.role === 'admin') { 
         restaurants = await getRestaurantList();
     }
   }
