@@ -199,6 +199,7 @@ export async function requestPasswordResetAction(formData: FormData) {
   }
 
   const { email } = validatedFields.data;
+  let tokenForRedirect = '';
 
   try {
     const usersCollection = (await clientPromise).db('Deegwa').collection('users');
@@ -208,6 +209,8 @@ export async function requestPasswordResetAction(formData: FormData) {
     // So, we proceed even if no user is found, but just don't send an email.
     if (user) {
       const token = randomBytes(32).toString('hex');
+      tokenForRedirect = token; // Keep the plain token for the redirect
+
       const resetToken = {
         token: await bcrypt.hash(token, 10),
         expires: new Date(Date.now() + 3600000), // 1 hour from now
@@ -218,7 +221,6 @@ export async function requestPasswordResetAction(formData: FormData) {
         { $set: { resetToken } }
       );
       
-      // Simulate sending email by logging to console
       const resetUrl = `http://localhost:3000/reset-password?token=${token}`;
       console.log(`
         ===============================================
@@ -234,7 +236,7 @@ export async function requestPasswordResetAction(formData: FormData) {
     // Fail silently to the user
   }
   
-  redirect('/forgot-password?status=success');
+  redirect(`/forgot-password?status=success&token=${tokenForRedirect}`);
 }
 
 export async function verifyResetTokenAction(token: string) {

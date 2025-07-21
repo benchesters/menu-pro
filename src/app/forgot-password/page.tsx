@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Mail, CheckCircle } from 'lucide-react';
+import { Mail, CheckCircle, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { SubmitButton } from '@/components/auth/SubmitButton';
@@ -18,6 +18,10 @@ export default async function ForgotPasswordPage({
 }) {
   const params = await searchParams;
   const status = (params?.status as string) ?? '';
+  const token = (params?.token as string) ?? '';
+  const isDevelopment = process.env.NODE_ENV === 'development';
+  const resetUrl = `/reset-password?token=${token}`;
+
 
   if (status === 'success') {
     return (
@@ -33,10 +37,25 @@ export default async function ForgotPasswordPage({
                         Check Your Email
                     </CardTitle>
                     <CardDescription>
-                        If an account with that email exists, we have sent a password reset link. Please check your server console for the link.
+                        If an account with that email exists, we have sent a password reset link.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-4">
+                    {isDevelopment && token && (
+                        <div className="p-4 bg-blue-500/10 rounded-md border border-blue-500/20">
+                            <p className="text-sm text-blue-800 text-left">
+                                This is a development environment. The reset link would normally be sent via email.
+                            </p>
+                            <div className="mt-2 text-left">
+                                <Link 
+                                    href={resetUrl}
+                                    className="font-medium text-blue-600 hover:underline break-all inline-flex items-center"
+                                >
+                                    Click here to reset your password <ExternalLink className="ml-1.5 h-4 w-4"/>
+                                </Link>
+                            </div>
+                        </div>
+                    )}
                     <Button asChild>
                         <Link href="/login">Return to Login</Link>
                     </Button>
