@@ -3,11 +3,12 @@ import { loginAction } from '@/lib/actions/auth.actions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ClipboardList, PartyPopper, Hourglass } from 'lucide-react';
+import { ClipboardList, PartyPopper, Hourglass, ShieldAlert } from 'lucide-react';
 import { LoginButton } from '@/components/auth/LoginButton';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ export default async function LoginPage({
   const params = await searchParams;
   const redirectTo = (params?.redirect_to as string) ?? '/admin';
   const status = (params?.status as string) ?? '';
+  const error = (params?.error as string) ?? '';
 
   if (status === 'signup_success' || status === 'pending_approval' || status === 'password_reset_success') {
     const isPending = status === 'pending_approval';
@@ -76,6 +78,13 @@ export default async function LoginPage({
           <CardDescription>Enter your credentials to access the dashboard.</CardDescription>
         </CardHeader>
         <CardContent>
+          {error && (
+              <Alert variant="destructive" className="mb-4">
+                  <ShieldAlert className="h-4 w-4" />
+                  <AlertTitle>Login Failed</AlertTitle>
+                  <AlertDescription>{decodeURIComponent(error)}</AlertDescription>
+              </Alert>
+          )}
           <form action={loginAction} className="space-y-4">
             <input type="hidden" name="redirect_to" value={redirectTo} />
             <div className="space-y-2">
