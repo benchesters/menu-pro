@@ -149,7 +149,7 @@ export function SignUpForm() {
             toast({ variant: 'destructive', title: 'Sign-up Failed', description: result.error });
             setIsSubmitting(false);
         } else if (result?.success) {
-            window.location.href = '/login?status=signup_success';
+            window.location.href = '/login?status=pending_approval';
         } else {
             toast({ variant: 'destructive', title: 'Sign-up Failed', description: 'An unknown error occurred.' });
             setIsSubmitting(false);

@@ -1,3 +1,4 @@
+
 'use server';
 
 import { z } from 'zod';
@@ -165,6 +166,17 @@ export async function signUpAndOnboardClientAction(
       // Rollback logic might be needed here in a real app
       return { error: 'Failed to complete sign-up.' };
     }
+    
+    // TODO: Implement actual email sending logic here
+    console.log(`
+      ===============================================
+      NEW SIGN-UP PENDING APPROVAL
+      -----------------------------------------------
+      User: ${name} (${email})
+      Restaurant: ${restaurant.restaurant_name} (ID: ${finalRestaurantId})
+      Please go to the admin dashboard to approve this client.
+      ===============================================
+    `);
 
     return { success: true };
   } catch (e) {

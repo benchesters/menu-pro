@@ -38,7 +38,10 @@ export default async function LoginPage({
                          {isPending ? 'Account Pending Approval' : 'Sign-up Successful!'}
                     </CardTitle>
                     <CardDescription>
-                        Your account is pending review. We will notify you by email once it has been approved.
+                        {isPending
+                            ? "Your account is pending review. We will notify you by email once it has been approved."
+                            : "Your account has been created successfully. You can now log in."
+                        }
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

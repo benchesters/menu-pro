@@ -74,8 +74,24 @@ export function AdminTable({ initialClients }: { initialClients: Client[] }) {
 
     const sortedClients = useMemo(() => {
         let sortableItems = [...filteredClients];
+        
+        // Always bring unapproved clients to the top
+        sortableItems.sort((a, b) => {
+            const aIsApproved = a.clientDetails.isApproved ?? true;
+            const bIsApproved = b.clientDetails.isApproved ?? true;
+            if (aIsApproved && !bIsApproved) return 1;
+            if (!aIsApproved && bIsApproved) return -1;
+            return 0;
+        });
+
         if (sortConfig !== null) {
             sortableItems.sort((a, b) => {
+                // Keep unapproved at the top after sorting
+                const aIsApproved = a.clientDetails.isApproved ?? true;
+                const bIsApproved = b.clientDetails.isApproved ?? true;
+                if (!aIsApproved && bIsApproved) return -1;
+                if (aIsApproved && !bIsApproved) return 1;
+
                 let aValue: any;
                 let bValue: any;
 
