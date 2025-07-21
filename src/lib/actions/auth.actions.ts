@@ -68,11 +68,16 @@ export async function logoutAction() {
   redirect('/login');
 }
 
+const passwordSchema = z.string().min(8, { message: 'Password must be at least 8 characters long.' })
+  .regex(/[a-z]/, { message: 'Password must contain at least one lowercase letter.' })
+  .regex(/[A-Z]/, { message: 'Password must contain at least one uppercase letter.' })
+  .regex(/[0-9]/, { message: 'Password must contain at least one number.' });
+
 const SignUpSchema = z
   .object({
     name: z.string().min(1, 'Your name is required.'),
     email: z.string().email('Please enter a valid email.'),
-    password: z.string().min(8, 'Password must be at least 8 characters.'),
+    password: passwordSchema,
     restaurantId: z.number().optional(),
     newRestaurantData: z
       .object({
@@ -271,7 +276,7 @@ export async function verifyResetTokenAction(token: string) {
 }
 
 const ResetPasswordSchema = z.object({
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  password: passwordSchema,
   passwordConfirmation: z.string(),
   token: z.string().min(1, 'Token is required.'),
 }).refine(data => data.password === data.passwordConfirmation, {
@@ -282,7 +287,7 @@ const ResetPasswordSchema = z.object({
 export async function resetPasswordAction(formData: FormData) {
   const validatedFields = ResetPasswordSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!validatedFields.success) {
-      const error = validatedFields.error.flatten().fieldErrors.passwordConfirmation?.[0] || 'Invalid data.';
+      const error = validatedFields.error.flatten().fieldErrors.password?.[0] || validatedFields.error.flatten().fieldErrors.passwordConfirmation?.[0] || 'Invalid data.';
       return redirect(`/reset-password?token=${formData.get('token')}&error=${encodeURIComponent(error)}`);
   }
 

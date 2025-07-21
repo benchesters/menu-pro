@@ -1,21 +1,21 @@
 
 import { resetPasswordAction, verifyResetTokenAction } from '@/lib/actions/auth.actions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Button } from '@/components/ui/button';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
-import { SubmitButton } from '@/components/auth/SubmitButton';
+import { Button } from '@/components/ui/button';
+import { ResetPasswordForm } from '@/components/auth/ResetPasswordForm';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ResetPasswordPage({
   searchParams,
 }: {
-  searchParams: { token?: string };
+  searchParams: { token?: string; error?: string };
 }) {
   const token = searchParams.token;
+  const error = searchParams.error;
   
   if (!token) {
     return (
@@ -82,18 +82,14 @@ export default async function ResetPasswordPage({
           <CardDescription>Enter a new password for your account.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={resetPasswordAction} className="space-y-4">
-            <input type="hidden" name="token" value={token} />
-            <div className="space-y-2">
-              <Label htmlFor="password">New Password</Label>
-              <Input id="password" name="password" type="password" required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="passwordConfirmation">Confirm New Password</Label>
-              <Input id="passwordConfirmation" name="passwordConfirmation" type="password" required />
-            </div>
-            <SubmitButton>Reset Password</SubmitButton>
-          </form>
+            {error && (
+              <Alert variant="destructive" className="mb-4">
+                  <ShieldAlert className="h-4 w-4" />
+                  <AlertTitle>Reset Failed</AlertTitle>
+                  <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+          <ResetPasswordForm token={token} />
         </CardContent>
       </Card>
     </div>
