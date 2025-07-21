@@ -28,13 +28,27 @@ export async function loginAction(formData: FormData) {
   }
 
   const { email, password, redirect_to } = validatedFields.data;
-
-  const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+  
+  const mongo = await clientPromise;
+  const db = mongo.db('Deegwa');
+  const usersCollection = db.collection('users');
+  
   const user = await usersCollection.findOne({ email });
 
   if (!user || !(await bcrypt.compare(password, user.password))) {
     redirect('/login?error=Invalid%20credentials');
   }
+
+  // Check for approval status for clients
+  if (user.role === 'client') {
+      const restaurantsCollection = db.collection('restaurants');
+      const restaurant = await restaurantsCollection.findOne({ id: user.restaurantId });
+      
+      if (!restaurant?.clientDetails?.isApproved) {
+          redirect('/login?error=Account%20is%20pending%20approval.');
+      }
+  }
+
 
   const session = await getIronSession<SessionData>(cookies(), sessionOptions);
   session.isLoggedIn = true;
@@ -44,7 +58,7 @@ export async function loginAction(formData: FormData) {
   session.defaultRestaurantId = user.defaultRestaurantId;
 
   if (user.defaultRestaurantId) {
-      const restaurantsCollection = (await clientPromise).db('Deegwa').collection('restaurants');
+      const restaurantsCollection = db.collection('restaurants');
       const defaultRestaurant = await restaurantsCollection.findOne({ id: user.defaultRestaurantId }, { projection: { restaurant_name: 1 } });
       if (defaultRestaurant) {
           session.defaultRestaurantName = defaultRestaurant.restaurant_name;
