@@ -364,9 +364,18 @@ export function Header({ restaurants, isLoggedIn, username, role, defaultRestaur
                   <Button variant={language === 'both' ? 'outline' : 'ghost'} size="sm" onClick={() => setLanguage('both')}>Both</Button>
               </div>
               {isLoggedIn && (
-                   <form action={logoutAction}>
-                      <LogoutButton />
-                  </form>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <form action={logoutAction}>
+                        <LogoutButton />
+                      </form>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Logout</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               )}
           </div>
       </header>
