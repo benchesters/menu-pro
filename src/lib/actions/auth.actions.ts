@@ -434,7 +434,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         return { success: false, error: errorMessage };
     }
 
-    const { firstName, lastName, email, password, phoneNumber } = validatedFields.data;
+    const { firstName, lastName, email, password, phoneNumber, restaurantId } = validatedFields.data;
 
     try {
         const mongo = await clientPromise;
@@ -474,11 +474,11 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
             -----------------------------------------------
             User: ${fullName} (${email})
             Token: ${verificationToken}
-            Simulated Link: http://localhost:3000/verify-email?token=${verificationToken}&restaurantId=${data.restaurantId}
+            Simulated Link: http://localhost:3000/verify-email?token=${verificationToken}&restaurantId=${restaurantId}
             ===============================================
         `);
 
-        return { success: true, token: verificationToken };
+        return { success: true, token: verificationToken, restaurantId };
     } catch (e: any) {
         console.error(e);
         return { success: false, error: 'A server error occurred during registration.' };
@@ -515,3 +515,5 @@ export async function verifyEmailAction(token: string) {
         return { success: false, message: 'An unexpected server error occurred.' };
     }
 }
+
+    
