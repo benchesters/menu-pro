@@ -11,14 +11,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Facebook, Mail, Loader2, Check, X, Eye, EyeOff, ExternalLink } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { sendVerificationCodeAction, verifyCodeAndLoginAction, registerUserAction } from '@/lib/actions/auth.actions';
+import { sendVerificationCodeAction, verifyCodeAndLoginAction, registerUserAction, checkEmailExists } from '@/lib/actions/auth.actions';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import validator from 'validator';
 import Link from 'next/link';
+import Image from 'next/image';
 
 const GoogleIcon = () => (
     <svg className="h-5 w-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -50,7 +50,9 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
-  const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'details' | 'email' | 'verify-email'>('options');
+  const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'details' | 'email' | 'password' | 'verify-email' | 'verify-new-email'>('options');
+  const [authMethod, setAuthMethod] = useState<'login' | 'signup'>('login');
+  const [userEmail, setUserEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [simulatedCode, setSimulatedCode] = useState('');
@@ -90,6 +92,25 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   let strengthLabel = 'Weak';
   if (passwordStrength === 2) strengthLabel = 'Medium';
   if (passwordStrength === 3) strengthLabel = 'Strong';
+  
+  const handleEmailContinue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validator.isEmail(userEmail)) {
+        setError("Please enter a valid email address.");
+        return;
+    }
+    setError('');
+    setIsPending(true);
+
+    const { exists } = await checkEmailExists(userEmail);
+
+    if (exists) {
+        setStep('password');
+    } else {
+        setStep('verify-new-email');
+    }
+    setIsPending(false);
+  }
 
   const handleSendCode = async () => {
     if (phoneNumber.length === 0) { // Simplified check
@@ -153,13 +174,58 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
   const handleBack = () => {
     setError('');
-    if (step === 'details') { setStep('verify'); return; }
+    if (step === 'details') { setStep('verify-new-email'); return; }
     if (step === 'verify') { setVerificationCode(''); setSimulatedCode(''); setStep('phone'); return; }
+    if (step === 'email' || step === 'phone' || step === 'password' || step === 'verify-new-email') { setStep('options'); return; }
     setStep('options');
   }
 
   const renderContent = () => {
     switch (step) {
+      case 'verify-new-email':
+        return (
+             <>
+                <div className="flex items-center gap-4 mb-6">
+                    <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                </div>
+                 <div className="text-center p-4 pt-8">
+                    <Image src="https://www.det-5.com/wp-content/uploads/2021/03/email-marketing.png" alt="Email verification" width={100} height={100} className="mx-auto mb-4" data-ai-hint="email envelope"/>
+                    <h2 className="text-xl font-bold">Verify your email address to get started</h2>
+                    <p className="text-muted-foreground mt-2">
+                        This helps us mitigate fraud and keep your personal data safe
+                    </p>
+                </div>
+                <DialogFooter className="mt-4 p-4 pt-0">
+                    <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setStep('details')}>
+                        Send verification email
+                    </Button>
+                </DialogFooter>
+             </>
+        )
+      case 'password':
+        return (
+             <>
+                <div className="flex items-center gap-4 mb-6">
+                    <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                    <h2 className="text-xl font-bold">Welcome back</h2>
+                </div>
+                 <div className="space-y-4">
+                    <p>Enter your password to log in as <span className="font-bold">{userEmail}</span></p>
+                    <Input type="password" placeholder="Password" />
+                    <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90">Continue</Button>
+                     <div className="flex items-center py-2">
+                        <Separator className="flex-1" />
+                        <span className="px-2 text-xs text-muted-foreground">or</span>
+                        <Separator className="flex-1" />
+                      </div>
+                    <Button variant="outline" className="w-full justify-center gap-2">Send a one-time code</Button>
+                </div>
+             </>
+        )
       case 'verify-email':
         return (
           <>
@@ -291,8 +357,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
             </DialogFooter>
           </>
         )
-      case 'phone':
-      case 'email':
+      case 'phone': // Kept for reference but disabled
         return (
              <>
                 <div className="flex items-center gap-4 mb-6">
@@ -302,15 +367,43 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                     <h2 className="text-xl font-bold">Log in or sign up</h2>
                 </div>
                  <div className="space-y-4">
-                    <Input type="email" placeholder="Email" />
-                    <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90">Continue</Button>
+                  <div className="relative">
+                    <Input id="phone" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder=" " ref={phoneInputRef} />
+                    <Label htmlFor="phone" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none transition-all duration-200 ease-in-out">
+                        Mobile number
+                    </Label>
+                  </div>
+                  {error && <p className="text-sm text-destructive">{error}</p>}
+                  <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleSendCode} disabled={isPending}>
+                    {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Continue
+                  </Button>
+                </div>
+             </>
+        );
+      case 'email':
+        return (
+             <>
+                <div className="flex items-center gap-4 mb-6">
+                    <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                    <h2 className="text-xl font-bold">{authMethod === 'login' ? 'Log in' : 'Sign up'}</h2>
+                </div>
+                 <form onSubmit={handleEmailContinue} className="space-y-4">
+                    <Input type="email" placeholder="Email" value={userEmail} onChange={(e) => setUserEmail(e.target.value)} />
+                     {error && <p className="text-sm text-destructive">{error}</p>}
+                    <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={isPending}>
+                         {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Continue
+                    </Button>
                      <div className="flex items-center py-2">
                         <Separator className="flex-1" />
                         <span className="px-2 text-xs text-muted-foreground">or</span>
                         <Separator className="flex-1" />
                       </div>
                     <Button variant="outline" className="w-full justify-center gap-2">Send a one-time code</Button>
-                </div>
+                </form>
              </>
         );
       case 'options':
@@ -340,10 +433,10 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                 <Separator className="flex-1" />
               </div>
 
-              <Button className="w-full justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setStep('email')}>
+              <Button className="w-full justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => { setAuthMethod('login'); setStep('email'); }}>
                 Log in
               </Button>
-              <Button variant="outline" className="w-full justify-center gap-2" onClick={() => setStep('email')}>
+              <Button variant="outline" className="w-full justify-center gap-2" onClick={() => { setAuthMethod('signup'); setStep('email'); }}>
                 Sign up
               </Button>
             </div>

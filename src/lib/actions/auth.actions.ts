@@ -351,6 +351,18 @@ export async function resetPasswordAction(formData: FormData) {
 
 // --- CUSTOMER MOBILE LOGIN ---
 
+export async function checkEmailExists(email: string) {
+    noStore();
+    try {
+        const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+        const user = await usersCollection.findOne({ email, role: 'customer' });
+        return { exists: !!user };
+    } catch (e) {
+        console.error('Failed to check email:', e);
+        return { exists: false, error: 'Database error' };
+    }
+}
+
 export async function sendVerificationCodeAction(phoneNumber: string) {
   noStore();
   
