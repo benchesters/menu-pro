@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,9 +49,10 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   const [verificationCode, setVerificationCode] = useState('');
   const [error, setError] = useState('');
   const [selectedCountryCode, setSelectedCountryCode] = useState('+66');
+  const phoneInputRef = useRef<HTMLInputElement>(null);
 
   const handleSendCode = () => {
-    if (phoneNumber.length < (selectedCountryCode.length + 8)) {
+    if (phoneNumber.length <= selectedCountryCode.length) {
         setError('Please enter a valid phone number.');
         return;
     }
@@ -74,11 +75,25 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   
   const handleCountryChange = (code: string) => {
     setSelectedCountryCode(code);
-    // If the user has started typing, update the country code part of the number
-    if (phoneNumber.startsWith('+')) {
-      const numberPart = phoneNumber.substring(phoneNumber.indexOf(' ', 2) + 1); // Heuristic
-      setPhoneNumber(`${code}${numberPart}`);
-    }
+    setPhoneNumber('');
+  };
+  
+  const handlePhoneFocus = () => {
+      if (phoneNumber === '') {
+          setPhoneNumber(selectedCountryCode);
+          setTimeout(() => {
+              if (phoneInputRef.current) {
+                  phoneInputRef.current.selectionStart = selectedCountryCode.length;
+                  phoneInputRef.current.selectionEnd = selectedCountryCode.length;
+              }
+          }, 0);
+      }
+  };
+
+  const handlePhoneBlur = () => {
+      if (phoneNumber === selectedCountryCode) {
+          setPhoneNumber('');
+      }
   };
 
 
@@ -120,7 +135,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 </Button>
                 <h2 className="text-xl font-bold">Continue with mobile</h2>
             </div>
-            <div className="space-y-4">
+            <div className="space-y-6">
                <div>
                   <Label htmlFor="country" className="text-muted-foreground">Country/Region</Label>
                    <Select onValueChange={handleCountryChange} defaultValue={selectedCountryCode}>
@@ -137,23 +152,19 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 </Select>
               </div>
 
-               <div className="floating-label-input mt-6">
+               <div className="floating-label-input">
                   <Input 
                       id="phone" 
+                      ref={phoneInputRef}
                       placeholder=" "
                       value={phoneNumber}
-                      onChange={(e) => {
-                          // Allow typing only if it starts with the selected country code
+                       onChange={(e) => {
                           if (e.target.value.startsWith(selectedCountryCode)) {
                               setPhoneNumber(e.target.value);
                           }
                       }}
-                      onFocus={() => {
-                        // Add country code only if the field is empty
-                        if (phoneNumber === '') {
-                          setPhoneNumber(selectedCountryCode);
-                        }
-                      }}
+                      onFocus={handlePhoneFocus}
+                      onBlur={handlePhoneBlur}
                     />
                   <label htmlFor="phone" className="label">Phone number</label>
               </div>
