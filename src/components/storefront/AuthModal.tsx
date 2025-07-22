@@ -145,9 +145,8 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
           <>
             <h2 className="text-2xl font-bold text-center">Welcome!</h2>
             <div className="space-y-2 mt-6">
-              <Button variant="outline" className="w-full justify-center gap-2" onClick={() => setStep('phone')}>
-                <svg className="h-5 w-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M16.5 2h-9C6.67 2 6 2.67 6 3.5v17C6 21.33 6.67 22 7.5 22h9c.83 0 1.5-.67 1.5-1.5v-17C18 2.67 17.33 2 16.5 2zM12 20.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm3.5-4h-7V5h7v11.5z"/></svg>
-                Sign up with your mobile number
+              <Button className="w-full justify-center gap-2" onClick={() => setStep('phone')}>
+                Continue with mobile number
               </Button>
               <div className="flex items-center py-2">
                 <Separator className="flex-1" />
