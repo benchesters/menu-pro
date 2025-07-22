@@ -74,7 +74,11 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   
   const handleCountryChange = (code: string) => {
     setSelectedCountryCode(code);
-    setPhoneNumber(code); // Prepend country code to phone number
+    // If the user has started typing, update the country code part of the number
+    if (phoneNumber.startsWith('+')) {
+      const numberPart = phoneNumber.substring(phoneNumber.indexOf(' ', 2) + 1); // Heuristic
+      setPhoneNumber(`${code}${numberPart}`);
+    }
   };
 
 
@@ -133,7 +137,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 </Select>
               </div>
 
-               <div className="floating-label-input">
+               <div className="floating-label-input mt-6">
                   <Input 
                       id="phone" 
                       placeholder=" "
@@ -145,6 +149,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                           }
                       }}
                       onFocus={() => {
+                        // Add country code only if the field is empty
                         if (phoneNumber === '') {
                           setPhoneNumber(selectedCountryCode);
                         }
