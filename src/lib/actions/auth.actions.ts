@@ -477,7 +477,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
             ===============================================
         `);
 
-        return { success: true };
+        return { success: true, token: verificationToken };
     } catch (e: any) {
         console.error(e);
         return { success: false, error: 'A server error occurred during registration.' };

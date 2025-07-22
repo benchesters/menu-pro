@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Facebook, Mail, Loader2, Check, X, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, Facebook, Mail, Loader2, Check, X, Eye, EyeOff, ExternalLink } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { sendVerificationCodeAction, verifyCodeAndLoginAction, registerUserAction } from '@/lib/actions/auth.actions';
 import { useToast } from '@/hooks/use-toast';
@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import validator from 'validator';
+import Link from 'next/link';
 
 const GoogleIcon = () => (
     <svg className="h-5 w-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -71,6 +72,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
+  const [verificationToken, setVerificationToken] = useState('');
 
   const registrationForm = useForm<RegistrationFormValues>({
     resolver: zodResolver(RegistrationSchema),
@@ -150,8 +152,9 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
     const registrationData = { ...data, phoneNumber };
     const result = await registerUserAction(registrationData);
 
-    if (result.success) {
+    if (result.success && result.token) {
         setRegisteredEmail(data.email);
+        setVerificationToken(result.token);
         setStep('verify-email');
     } else {
         setError(result.error || 'An unexpected error occurred.');
@@ -203,6 +206,21 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
               <p className="text-muted-foreground mt-2">
                   We've sent a verification email to {registeredEmail}. Please check your inbox and click the link to verify your account. Be sure to check your junk or spam folder if you don't see it.
               </p>
+              {verificationToken && (
+                <div className="mt-4 p-4 bg-blue-500/10 rounded-md border border-blue-500/20">
+                    <p className="text-sm text-blue-800 text-left">
+                        This is a development environment. The reset link would normally be sent via email.
+                    </p>
+                    <div className="mt-2 text-left">
+                        <Link 
+                            href={`/verify-email?token=${verificationToken}`}
+                            className="font-medium text-blue-600 hover:underline break-all inline-flex items-center"
+                        >
+                            Click here to verify <ExternalLink className="ml-1.5 h-4 w-4"/>
+                        </Link>
+                    </div>
+                </div>
+              )}
             </div>
              <DialogFooter className="mt-4 p-4 pt-0">
                 <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => onOpenChange(false)}>
