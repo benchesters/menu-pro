@@ -188,7 +188,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 </Select>
               </div>
 
-               <div className="floating-label-input">
+               <div className="floating-label-input mt-4">
                   <Input 
                       id="phone" 
                       ref={phoneInputRef}
