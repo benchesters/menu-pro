@@ -12,6 +12,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import { createRestaurantAction } from './restaurant.actions';
 import { randomBytes, randomInt } from 'crypto';
 import validator from 'validator';
+import { revalidatePath } from 'next/cache';
 
 // --- AUTHENTICATION ACTIONS ---
 const LoginSchema = z.object({
@@ -463,7 +464,6 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
 
         await usersCollection.insertOne(newUser);
 
-        revalidatePath('/'); // Refresh the page to reflect login state, but don't redirect
         return { success: true, user: { name: fullName, role: 'customer' } };
     } catch (e: any) {
         console.error(e);

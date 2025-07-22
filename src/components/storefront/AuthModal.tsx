@@ -152,7 +152,6 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
     if (result.success) {
         toast({ title: 'Registration Successful!', description: `Welcome, ${result.user?.name}!`});
         onOpenChange(false);
-        router.refresh();
     } else {
         setError(result.error || 'An unexpected error occurred.');
     }
