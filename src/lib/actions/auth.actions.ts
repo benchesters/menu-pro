@@ -10,7 +10,7 @@ import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
 import { unstable_noStore as noStore } from 'next/cache';
 import { createRestaurantAction } from './restaurant.actions';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomInt } from 'crypto';
 
 // --- AUTHENTICATION ACTIONS ---
 const LoginSchema = z.object({
@@ -344,4 +344,66 @@ export async function resetPasswordAction(formData: FormData) {
   }
 
   redirect('/login?status=password_reset_success');
+}
+
+
+// --- CUSTOMER MOBILE LOGIN ---
+
+export async function sendVerificationCodeAction(phoneNumber: string) {
+  noStore();
+  // In a real app, you would integrate with an SMS provider like Twilio here.
+  // You would NOT send the code back to the client. You'd store a hash of it
+  // with an expiry time in your database or a cache like Redis.
+  const verificationCode = randomInt(100000, 999999).toString();
+  
+  console.log(`
+    ===============================================
+    SIMULATING SMS VERIFICATION
+    -----------------------------------------------
+    Phone Number: ${phoneNumber}
+    Verification Code: ${verificationCode}
+    ===============================================
+  `);
+  
+  return { success: true, code: verificationCode };
+}
+
+export async function verifyCodeAndLoginAction(phoneNumber: string, code: string, simulatedCode: string) {
+    noStore();
+    // In a real app, you'd look up the stored code hash for the phone number
+    // and compare it. For this prototype, we trust the client's simulation.
+    if (code !== simulatedCode) {
+        return { success: false, error: 'Invalid verification code.' };
+    }
+    
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const usersCollection = db.collection('users');
+
+        let user = await usersCollection.findOne({ phoneNumber: phoneNumber, role: 'customer' });
+
+        if (!user) {
+            // Create a new customer user
+            const newUser = {
+                name: `Customer ${phoneNumber.slice(-4)}`, // Placeholder name
+                phoneNumber: phoneNumber,
+                role: 'customer' as const,
+                createdAt: new Date(),
+            };
+            const result = await usersCollection.insertOne(newUser);
+            user = { ...newUser, _id: result.insertedId };
+        }
+
+        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+        session.isLoggedIn = true;
+        session.username = user.name;
+        session.role = 'customer';
+        await session.save();
+
+        return { success: true, user: { name: user.name, role: user.role }};
+    } catch (e) {
+        console.error(e);
+        return { success: false, error: 'An unexpected database error occurred.' };
+    }
 }

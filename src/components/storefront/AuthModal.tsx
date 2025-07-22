@@ -7,8 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Facebook, Mail } from 'lucide-react';
+import { ArrowLeft, Facebook, Mail, Loader2 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { sendVerificationCodeAction, verifyCodeAndLoginAction } from '@/lib/actions/auth.actions';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 
 const GoogleIcon = () => (
@@ -47,24 +50,53 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'email'>('options');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
+  const [simulatedCode, setSimulatedCode] = useState(''); // Store simulated code here
+  const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
   const [selectedCountryCode, setSelectedCountryCode] = useState('+66');
   const phoneInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+  const router = useRouter();
 
-  const handleSendCode = () => {
+
+  const handleSendCode = async () => {
     if (phoneNumber.length <= selectedCountryCode.length) {
         setError('Please enter a valid phone number.');
         return;
     }
     setError('');
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    console.log(`Verification code for ${phoneNumber}: ${code}`);
-    setStep('verify');
+    setIsPending(true);
+
+    const result = await sendVerificationCodeAction(phoneNumber);
+
+    if (result.success && result.code) {
+      setSimulatedCode(result.code);
+      setStep('verify');
+    } else {
+      setError('Failed to send verification code. Please try again.');
+    }
+    setIsPending(false);
   };
   
-  const handleVerifyCode = () => {
-    console.log(`Simulating verifying code: ${verificationCode}`);
-    onOpenChange(false);
+  const handleVerifyCode = async () => {
+    if (verificationCode.length !== 6) {
+        setError('Please enter the 6-digit code.');
+        return;
+    }
+    setError('');
+    setIsPending(true);
+    
+    const result = await verifyCodeAndLoginAction(phoneNumber, verificationCode, simulatedCode);
+
+    if(result.success) {
+        toast({ title: 'Login Successful', description: `Welcome back, ${result.user?.name}!`});
+        onOpenChange(false);
+        router.refresh();
+    } else {
+        setError(result.error || 'An unknown error occurred.');
+    }
+
+    setIsPending(false);
   };
   
   const handleBack = () => {
@@ -118,11 +150,15 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 value={verificationCode}
                 onChange={(e) => setVerificationCode(e.target.value)}
                 placeholder="Enter 6-digit code"
+                disabled={isPending}
               />
               {error && <p className="text-sm text-destructive">{error}</p>}
             </div>
             <DialogFooter className="mt-6">
-              <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleVerifyCode}>Verify and Continue</Button>
+              <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleVerifyCode} disabled={isPending}>
+                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Verify and Continue
+              </Button>
             </DialogFooter>
           </>
         )
@@ -136,9 +172,9 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 <h2 className="text-xl font-bold">Continue with mobile</h2>
             </div>
             <div className="space-y-6">
-               <div>
+               <div className="space-y-2">
                   <Label htmlFor="country" className="text-muted-foreground">Country/Region</Label>
-                   <Select onValueChange={handleCountryChange} defaultValue={selectedCountryCode}>
+                   <Select onValueChange={handleCountryChange} defaultValue={selectedCountryCode} disabled={isPending}>
                     <SelectTrigger id="country" className="mt-1">
                         <SelectValue placeholder="Select a country" />
                     </SelectTrigger>
@@ -165,6 +201,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                       }}
                       onFocus={handlePhoneFocus}
                       onBlur={handlePhoneBlur}
+                      disabled={isPending}
                     />
                   <label htmlFor="phone" className="label">Phone number</label>
               </div>
@@ -175,7 +212,10 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
               </p>
             </div>
             <DialogFooter className="mt-6">
-              <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleSendCode}>Send Code</Button>
+              <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleSendCode} disabled={isPending}>
+                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Send Code
+              </Button>
             </DialogFooter>
           </>
         )
