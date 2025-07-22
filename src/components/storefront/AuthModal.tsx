@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Facebook, Mail, Loader2, Check, X, Eye, EyeOff, ExternalLink } from 'lucide-react';
-import { sendVerificationCodeAction, verifyCodeAndLoginAction, registerUserAction, checkEmailExists } from '@/lib/actions/auth.actions';
+import { sendVerificationCodeAction, verifyCodeAndLoginAction, registerUserAction, checkEmailExists, modalLoginAction, requestPasswordResetAction } from '@/lib/actions/auth.actions';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -50,9 +50,10 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
-  const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'details' | 'email' | 'password' | 'verify-email' | 'verify-new-email'>('options');
+  const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'details' | 'email' | 'password' | 'verify-email' | 'verify-new-email' | 'one-time-code'>('options');
   const [authMethod, setAuthMethod] = useState<'login' | 'signup'>('login');
   const [userEmail, setUserEmail] = useState('');
+  const [userPassword, setUserPassword] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [simulatedCode, setSimulatedCode] = useState('');
@@ -108,6 +109,38 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         setStep('password');
     } else {
         setStep('verify-new-email');
+    }
+    setIsPending(false);
+  }
+
+  const handlePasswordContinue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userPassword) {
+        setError("Please enter your password.");
+        return;
+    }
+    setError('');
+    setIsPending(true);
+    const result = await modalLoginAction(userEmail, userPassword);
+    if(result.success) {
+        toast({ title: 'Login Successful', description: `Welcome back!`});
+        onOpenChange(false);
+        router.refresh();
+    } else {
+        setError(result.error || 'Login failed. Please check your password.');
+    }
+    setIsPending(false);
+  }
+  
+  const handleSendOneTimeCode = async () => {
+    setError('');
+    setIsPending(true);
+    const result = await requestPasswordResetAction({ email: userEmail });
+    if(result.token) {
+        setVerificationToken(result.token);
+        setStep('one-time-code');
+    } else {
+        setError("Could not send one-time code. Please try again.");
     }
     setIsPending(false);
   }
@@ -176,12 +209,46 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     setError('');
     if (step === 'details') { setStep('verify-new-email'); return; }
     if (step === 'verify') { setVerificationCode(''); setSimulatedCode(''); setStep('phone'); return; }
-    if (step === 'email' || step === 'phone' || step === 'password' || step === 'verify-new-email') { setStep('options'); return; }
+    if (step === 'email' || step === 'phone' || step === 'password' || step === 'verify-new-email' || step === 'one-time-code') { setStep('options'); return; }
     setStep('options');
   }
 
   const renderContent = () => {
     switch (step) {
+      case 'one-time-code':
+        return (
+             <>
+                <div className="flex items-center gap-4 mb-6">
+                    <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                </div>
+                 <div className="text-center p-4 pt-8">
+                    <Image src="https://www.det-5.com/wp-content/uploads/2021/03/email-marketing.png" alt="Email verification" width={100} height={100} className="mx-auto mb-4" data-ai-hint="email envelope"/>
+                    <h2 className="text-xl font-bold">Check your email</h2>
+                    <p className="text-muted-foreground mt-2">
+                        We sent a login link to {userEmail}. Click the link to log in or switch to a different account.
+                    </p>
+                    {verificationToken && (
+                        <div className="mt-4 p-4 bg-blue-500/10 rounded-md border border-blue-500/20">
+                            <p className="text-sm text-blue-800 text-left">
+                                This is a development environment. The reset link would normally be sent via email.
+                            </p>
+                            <div className="mt-2 text-left">
+                                <Link 
+                                    href={`/reset-password?token=${verificationToken}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-medium text-blue-600 hover:underline break-all inline-flex items-center"
+                                >
+                                    Click here to log in <ExternalLink className="ml-1.5 h-4 w-4"/>
+                                </Link>
+                            </div>
+                        </div>
+                    )}
+                </div>
+             </>
+        )
       case 'verify-new-email':
         return (
              <>
@@ -213,17 +280,24 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                     </Button>
                     <h2 className="text-xl font-bold">Welcome back</h2>
                 </div>
-                 <div className="space-y-4">
+                 <form onSubmit={handlePasswordContinue} className="space-y-4">
                     <p>Enter your password to log in as <span className="font-bold">{userEmail}</span></p>
-                    <Input type="password" placeholder="Password" />
-                    <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90">Continue</Button>
+                    <Input type="password" placeholder="Password" value={userPassword} onChange={(e) => setUserPassword(e.target.value)} />
+                    {error && <p className="text-sm text-destructive">{error}</p>}
+                    <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={isPending}>
+                        {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Continue
+                    </Button>
                      <div className="flex items-center py-2">
                         <Separator className="flex-1" />
                         <span className="px-2 text-xs text-muted-foreground">or</span>
                         <Separator className="flex-1" />
                       </div>
-                    <Button variant="outline" className="w-full justify-center gap-2">Send a one-time code</Button>
-                </div>
+                    <Button type="button" onClick={handleSendOneTimeCode} variant="outline" className="w-full justify-center gap-2" disabled={isPending}>
+                        {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Send a one-time code
+                    </Button>
+                </form>
              </>
         )
       case 'verify-email':
@@ -241,7 +315,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
               {verificationToken && (
                 <div className="mt-4 p-4 bg-blue-500/10 rounded-md border border-blue-500/20">
                     <p className="text-sm text-blue-800 text-left">
-                        This is a development environment. The reset link would normally be sent via email.
+                        This is a development environment. The verification link would normally be sent via email.
                     </p>
                     <div className="mt-2 text-left">
                         <Link 
@@ -453,3 +527,4 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     </Dialog>
   );
 }
+

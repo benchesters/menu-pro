@@ -212,29 +212,22 @@ const RequestResetSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
 });
 
-export async function requestPasswordResetAction(formData: FormData) {
+export async function requestPasswordResetAction(validatedData: z.infer<typeof RequestResetSchema>) {
   noStore();
-  const validatedFields = RequestResetSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!validatedFields.success) {
-    return redirect('/forgot-password?error=Invalid%20email');
-  }
-
-  const { email } = validatedFields.data;
+  const { email } = validatedData;
   let tokenForRedirect = '';
 
   try {
     const usersCollection = (await clientPromise).db('Deegwa').collection('users');
     const user = await usersCollection.findOne({ email });
 
-    // We don't want to reveal if an email exists or not.
-    // So, we proceed even if no user is found, but just don't send an email.
     if (user) {
       const token = randomBytes(32).toString('hex');
-      tokenForRedirect = token; // Keep the plain token for the redirect
+      tokenForRedirect = token; 
 
       const resetToken = {
         token: await bcrypt.hash(token, 10),
-        expires: new Date(Date.now() + 3600000), // 1 hour from now
+        expires: new Date(Date.now() + 3600000), // 1 hour
       };
 
       await usersCollection.updateOne(
@@ -243,21 +236,13 @@ export async function requestPasswordResetAction(formData: FormData) {
       );
       
       const resetUrl = `http://localhost:3000/reset-password?token=${token}`;
-      console.log(`
-        ===============================================
-        PASSWORD RESET REQUESTED
-        -----------------------------------------------
-        User: ${user.name} (${user.email})
-        Reset Link (valid for 1 hour): ${resetUrl}
-        ===============================================
-      `);
+      console.log(`Password reset link for ${email}: ${resetUrl}`);
     }
   } catch (error) {
     console.error('Password reset request error:', error);
-    // Fail silently to the user
   }
   
-  redirect(`/forgot-password?status=success&token=${tokenForRedirect}`);
+  return { token: tokenForRedirect };
 }
 
 export async function verifyResetTokenAction(token: string) {
@@ -362,6 +347,28 @@ export async function checkEmailExists(email: string) {
         return { exists: false, error: 'Database error' };
     }
 }
+
+export async function modalLoginAction(email: string, password: string): Promise<{success: boolean, error?: string}> {
+  noStore();
+  const mongo = await clientPromise;
+  const db = mongo.db('Deegwa');
+  const usersCollection = db.collection('users');
+  
+  const user = await usersCollection.findOne({ email: email, role: 'customer' });
+
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    return { success: false, error: "Invalid credentials" };
+  }
+
+  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  session.isLoggedIn = true;
+  session.username = user.name;
+  session.role = 'customer';
+  await session.save();
+
+  return { success: true };
+}
+
 
 export async function sendVerificationCodeAction(phoneNumber: string) {
   noStore();
