@@ -392,7 +392,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                         </ul>
                     </div>
                      {error && <p className="text-sm text-destructive">{error}</p>}
-                    <p className="text-sm text-center text-muted-foreground pt-2">Phone number verified successfully</p>
                     <DialogFooter className="mt-4">
                         <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={isPending}>
                             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -485,7 +484,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                         <span className="px-2 text-xs text-muted-foreground">or</span>
                         <Separator className="flex-1" />
                       </div>
-                    <Button variant="outline" className="w-full justify-center gap-2">Send a one-time code</Button>
+                    <Button type="button" onClick={handleSendOneTimeCode} variant="outline" className="w-full justify-center gap-2">Send a one-time code</Button>
                 </form>
              </>
         );

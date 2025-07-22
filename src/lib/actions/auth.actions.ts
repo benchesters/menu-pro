@@ -542,7 +542,7 @@ export async function verifyEmailAction(token: string) {
             }
         );
 
-        return { success: true, message: 'Your email has been successfully verified!' };
+        return { success: true, message: 'Your email has been successfully verified! You can now log in.' };
 
     } catch (error) {
         console.error('Email verification error:', error);
