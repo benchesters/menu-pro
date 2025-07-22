@@ -209,6 +209,23 @@
   .add-to-cart-btn {
       @apply bg-primary text-primary-foreground;
   }
+  
+  .floating-label-input {
+      @apply relative border rounded-md;
+  }
+  .floating-label-input .label {
+      @apply absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground pointer-events-none transition-all duration-200 ease-in-out;
+  }
+  .floating-label-input input {
+      @apply bg-transparent border-0 h-12 pt-4;
+  }
+  .floating-label-input input:focus + .label,
+  .floating-label-input input:not(:placeholder-shown) + .label {
+      @apply top-2 left-3 text-xs -translate-y-0 text-primary;
+  }
+   .floating-label-input input:focus {
+       @apply ring-2 ring-primary ring-offset-0;
+   }
 }
 
 @layer utilities {

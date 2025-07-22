@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,21 +37,19 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   const [error, setError] = useState('');
 
   const handleSendCode = () => {
-    // In a real app, this would call an API to send an SMS.
-    // For now, we'll simulate it and move to the verification step.
     if (phoneNumber.length < 9) {
         setError('Please enter a valid phone number.');
         return;
     }
     setError('');
-    console.log(`Simulating sending verification code to +66${phoneNumber}`);
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    console.log(`Verification code for +66${phoneNumber}: ${code}`);
     setStep('verify');
   };
   
   const handleVerifyCode = () => {
-    // Simulate code verification
     console.log(`Simulating verifying code: ${verificationCode}`);
-    onOpenChange(false); // Close modal on success
+    onOpenChange(false);
   };
   
   const handleBack = () => {
@@ -85,7 +83,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
               {error && <p className="text-sm text-destructive">{error}</p>}
             </div>
             <DialogFooter className="mt-6">
-              <Button className="w-full" onClick={handleVerifyCode}>Verify and Continue</Button>
+              <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleVerifyCode}>Verify and Continue</Button>
             </DialogFooter>
           </>
         )
@@ -96,32 +94,31 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
                     <ArrowLeft className="h-5 w-5" />
                 </Button>
-                <div>
-                    <h2 className="text-xl font-bold">Sign up with your mobile</h2>
-                    <p className="text-sm text-muted-foreground">Enter your number to continue</p>
-                </div>
+                <h2 className="text-xl font-bold">Continue with mobile</h2>
             </div>
             <div className="space-y-4">
               <div>
-                  <Label htmlFor="country">Country/Region</Label>
-                  <Input id="country" value="Thailand (+66)" readOnly />
+                  <Label htmlFor="country" className="text-muted-foreground">Country/Region</Label>
+                  <Input id="country" value="Thailand (+66)" readOnly className="mt-1" />
               </div>
-              <div>
-                  <Label htmlFor="phone">Phone number</Label>
+
+               <div className="floating-label-input">
                   <Input 
                       id="phone" 
-                      placeholder="Enter phone number" 
+                      placeholder=" "
                       value={phoneNumber}
                       onChange={(e) => setPhoneNumber(e.target.value)}
                     />
+                  <label htmlFor="phone" className="label">Phone number</label>
               </div>
+
               {error && <p className="text-sm text-destructive">{error}</p>}
               <p className="text-xs text-muted-foreground">
                 We'll call or text you to confirm your number. Standard message and data rates apply. <a href="#" className="underline">Privacy Policy</a>
               </p>
             </div>
             <DialogFooter className="mt-6">
-              <Button className="w-full" onClick={handleSendCode}>Send Code</Button>
+              <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleSendCode}>Send Code</Button>
             </DialogFooter>
           </>
         )
@@ -145,7 +142,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
           <>
             <h2 className="text-2xl font-bold text-center">Welcome!</h2>
             <div className="space-y-2 mt-6">
-              <Button className="w-full justify-center gap-2" onClick={() => setStep('phone')}>
+              <Button className="w-full justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setStep('phone')}>
                 Continue with mobile number
               </Button>
               <div className="flex items-center py-2">
