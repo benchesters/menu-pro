@@ -35,17 +35,6 @@ const AppleIcon = () => (
     </svg>
 );
 
-const countries = [
-    { name: 'Thailand', code: '+66' },
-    { name: 'United States', code: '+1' },
-    { name: 'United Kingdom', code: '+44' },
-    { name: 'Singapore', code: '+65' },
-    { name: 'Malaysia', code: '+60' },
-    { name: 'Japan', code: '+81' },
-    { name: 'South Korea', code: '+82' },
-    { name: 'Australia', code: '+61' },
-];
-
 const RegistrationSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
@@ -67,7 +56,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const [simulatedCode, setSimulatedCode] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
-  const [selectedCountryCode, setSelectedCountryCode] = useState('+66');
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const router = useRouter();
@@ -104,7 +92,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   if (passwordStrength === 3) strengthLabel = 'Strong';
 
   const handleSendCode = async () => {
-    if (phoneNumber.length <= selectedCountryCode.length) {
+    if (phoneNumber.length === 0) { // Simplified check
         setError('Please enter a valid phone number.');
         return;
     }
@@ -169,29 +157,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     if (step === 'verify') { setVerificationCode(''); setSimulatedCode(''); setStep('phone'); return; }
     setStep('options');
   }
-  
-  const handleCountryChange = (code: string) => {
-    setSelectedCountryCode(code);
-    setPhoneNumber('');
-  };
-  
-  const handlePhoneFocus = () => {
-      if (phoneNumber === '') {
-          setPhoneNumber(selectedCountryCode);
-          setTimeout(() => {
-              if (phoneInputRef.current) {
-                  phoneInputRef.current.selectionStart = selectedCountryCode.length;
-                  phoneInputRef.current.selectionEnd = selectedCountryCode.length;
-              }
-          }, 0);
-      }
-  };
-
-  const handlePhoneBlur = () => {
-      if (phoneNumber === selectedCountryCode) {
-          setPhoneNumber('');
-      }
-  };
 
   const renderContent = () => {
     switch (step) {
@@ -327,62 +292,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           </>
         )
       case 'phone':
-        return (
-          <>
-            <div className="flex items-center gap-4 mb-6">
-                <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
-                    <ArrowLeft className="h-5 w-5" />
-                </Button>
-                <h2 className="text-xl font-bold">Continue with mobile</h2>
-            </div>
-            <div className="space-y-6">
-               <div className="space-y-4">
-                  <Label htmlFor="country" className="text-muted-foreground">Country/Region</Label>
-                   <Select onValueChange={handleCountryChange} defaultValue={selectedCountryCode} disabled={isPending}>
-                    <SelectTrigger id="country" className="mt-1">
-                        <SelectValue placeholder="Select a country" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {countries.map(country => (
-                            <SelectItem key={country.code} value={country.code}>
-                                {country.name} ({country.code})
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-              </div>
-
-               <div className="floating-label-input mt-4">
-                  <Input 
-                      id="phone" 
-                      ref={phoneInputRef}
-                      placeholder=" "
-                      value={phoneNumber}
-                       onChange={(e) => {
-                          if (e.target.value.startsWith(selectedCountryCode)) {
-                              setPhoneNumber(e.target.value);
-                          }
-                      }}
-                      onFocus={handlePhoneFocus}
-                      onBlur={handlePhoneBlur}
-                      disabled={isPending}
-                    />
-                  <label htmlFor="phone" className="label">Phone number</label>
-              </div>
-
-              {error && <p className="text-sm text-destructive">{error}</p>}
-              <p className="text-xs text-muted-foreground">
-                We'll call or text you to confirm your number. Standard message and data rates apply. <a href="#" className="underline">Privacy Policy</a>
-              </p>
-            </div>
-            <DialogFooter className="mt-6">
-              <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleSendCode} disabled={isPending}>
-                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Send Code
-              </Button>
-            </DialogFooter>
-          </>
-        )
       case 'email':
         return (
              <>
@@ -390,10 +299,17 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                     <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
                         <ArrowLeft className="h-5 w-5" />
                     </Button>
-                    <h2 className="text-xl font-bold">Continue with Email</h2>
+                    <h2 className="text-xl font-bold">Log in or sign up</h2>
                 </div>
                  <div className="space-y-4">
-                    <p className="text-sm text-center text-muted-foreground">Email login is not implemented yet.</p>
+                    <Input type="email" placeholder="Email" />
+                    <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90">Continue</Button>
+                     <div className="flex items-center py-2">
+                        <Separator className="flex-1" />
+                        <span className="px-2 text-xs text-muted-foreground">or</span>
+                        <Separator className="flex-1" />
+                      </div>
+                    <Button variant="outline" className="w-full justify-center gap-2">Send a one-time code</Button>
                 </div>
              </>
         );
@@ -401,28 +317,35 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       default:
         return (
           <>
+            <DialogClose className="absolute top-4 right-4 z-10 rounded-full p-1.5 transition-colors text-muted-foreground hover:text-foreground">
+                <X className="h-5 w-5" />
+                <span className="sr-only">Close</span>
+            </DialogClose>
             <h2 className="text-2xl font-bold text-center">Welcome!</h2>
+            <p className="text-center text-sm text-muted-foreground mt-1">Sign up or log in to continue</p>
             <div className="space-y-2 mt-6">
-              <Button className="w-full justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setStep('phone')}>
-                Continue with mobile number
-              </Button>
+               <Button variant="outline" className="w-full justify-center gap-2 bg-blue-600 text-white hover:bg-blue-700 hover:text-white">
+                    <Facebook className="text-white fill-white" /> Continue with Facebook
+                </Button>
+               <Button variant="outline" className="w-full justify-center gap-2">
+                    <GoogleIcon /> Continue with Google
+                </Button>
+                <Button variant="outline" className="w-full justify-center gap-2 bg-black text-white hover:bg-gray-800 hover:text-white">
+                    <AppleIcon /> Continue with Apple
+                </Button>
+
               <div className="flex items-center py-2">
                 <Separator className="flex-1" />
                 <span className="px-2 text-xs text-muted-foreground">or</span>
                 <Separator className="flex-1" />
               </div>
-               <Button variant="outline" className="w-full justify-center gap-2">
-                    <GoogleIcon /> Continue with Google
-                </Button>
-                <Button variant="outline" className="w-full justify-center gap-2">
-                    <AppleIcon /> Continue with Apple
-                </Button>
-                <Button variant="outline" className="w-full justify-center gap-2" onClick={() => setStep('email')}>
-                    <Mail /> Continue with email
-                </Button>
-                <Button variant="outline" className="w-full justify-center gap-2">
-                    <Facebook /> Continue with Facebook
-                </Button>
+
+              <Button className="w-full justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setStep('email')}>
+                Log in
+              </Button>
+              <Button variant="outline" className="w-full justify-center gap-2" onClick={() => setStep('email')}>
+                Sign up
+              </Button>
             </div>
           </>
         );
