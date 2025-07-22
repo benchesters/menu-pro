@@ -1,3 +1,4 @@
+
 'use server';
 
 import { z } from 'zod';
@@ -294,8 +295,8 @@ const ResetPasswordSchema = z.object({
   passwordConfirmation: z.string(),
   token: z.string().min(1, 'Token is required.'),
 }).refine(data => data.password === data.passwordConfirmation, {
-  message: 'Passwords do not match.',
-  path: ['passwordConfirmation'],
+    message: 'Passwords do not match.',
+    path: ['passwordConfirmation'],
 });
 
 export async function resetPasswordAction(formData: FormData) {
@@ -462,13 +463,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
 
         await usersCollection.insertOne(newUser);
 
-        // Automatically log the user in after successful registration
-        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-        session.isLoggedIn = true;
-        session.username = fullName;
-        session.role = 'customer';
-        await session.save();
-
+        revalidatePath('/'); // Refresh the page to reflect login state, but don't redirect
         return { success: true, user: { name: fullName, role: 'customer' } };
     } catch (e: any) {
         console.error(e);
