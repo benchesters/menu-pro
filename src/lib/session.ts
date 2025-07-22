@@ -1,9 +1,10 @@
+
 import { IronSessionData } from 'iron-session';
 
 export interface SessionData {
   isLoggedIn: boolean;
   username: string;
-  role?: 'admin' | 'client';
+  role?: 'admin' | 'client' | 'customer';
   restaurantId?: number;
   defaultRestaurantId?: number;
   defaultRestaurantName?: string;
