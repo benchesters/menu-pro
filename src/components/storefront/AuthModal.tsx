@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import validator from 'validator';
 import Link from 'next/link';
 import Image from 'next/image';
+import { Checkbox } from '../ui/checkbox';
 
 const GoogleIcon = () => (
     <svg className="h-5 w-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -35,12 +36,38 @@ const AppleIcon = () => (
     </svg>
 );
 
+const passwordSchema = z.string().min(8, 'At least 8 characters')
+  .refine(val => validator.isStrongPassword(val, { minSymbols: 1, minNumbers: 1, minLength: 1, minLowercase: 0, minUppercase: 0 }), {
+    message: 'Contains a number or symbol'
+  });
+
 const RegistrationSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
   email: z.string().email('Please enter a valid email.'),
-  password: z.string(),
+  password: z.string().optional(),
+  passwordConfirmation: z.string().optional(),
+  usePassword: z.boolean(),
+}).refine(data => {
+    if (data.usePassword) {
+        return data.password && data.password === data.passwordConfirmation;
+    }
+    return true;
+}, {
+    message: "Passwords do not match.",
+    path: ["passwordConfirmation"],
+}).refine(data => {
+     if (data.usePassword && data.password) {
+        if (data.password.toLowerCase().includes(data.firstName.toLowerCase()) && data.firstName) return false;
+        if (data.password.toLowerCase().includes(data.lastName.toLowerCase()) && data.lastName) return false;
+        if (data.password.toLowerCase().includes(data.email.toLowerCase())) return false;
+    }
+    return true;
+}, {
+    message: "Can’t contain your name or email address",
+    path: ["password"],
 });
+
 type RegistrationFormValues = z.infer<typeof RegistrationSchema>;
 
 interface AuthModalProps {
@@ -63,16 +90,17 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const { toast } = useToast();
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [verificationToken, setVerificationToken] = useState('');
 
   const registrationForm = useForm<RegistrationFormValues>({
     resolver: zodResolver(RegistrationSchema),
-    defaultValues: { firstName: '', lastName: '', email: '', password: '' },
+    defaultValues: { firstName: '', lastName: '', email: '', usePassword: false, password: '', passwordConfirmation: '' },
     mode: 'onChange'
   });
 
-  const { password, firstName, lastName, email } = registrationForm.watch();
+  const { password, firstName, lastName, email, usePassword } = registrationForm.watch();
 
   const passwordChecks = [
     {
@@ -88,11 +116,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       isValid: validator.isStrongPassword(password || '', { minSymbols: 1, minNumbers: 1, minLength: 1, minLowercase: 0, minUppercase: 0 }),
     },
   ];
-
-  const passwordStrength = passwordChecks.filter(c => c.isValid).length;
-  let strengthLabel = 'Weak';
-  if (passwordStrength === 2) strengthLabel = 'Medium';
-  if (passwordStrength === 3) strengthLabel = 'Strong';
   
   const handleEmailContinue = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -265,7 +288,10 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                     </p>
                 </div>
                 <DialogFooter className="mt-4 p-4 pt-0">
-                    <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setStep('details')}>
+                    <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => {
+                        registrationForm.setValue('email', userEmail);
+                        setStep('details')
+                    }}>
                         Send verification email
                     </Button>
                 </DialogFooter>
@@ -345,57 +371,96 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           </>
         )
       case 'details':
+        const formValues = registrationForm.getValues();
+        const isFormValid = formValues.firstName && formValues.lastName && (!formValues.usePassword || (formValues.password && formValues.password === formValues.passwordConfirmation && passwordChecks.every(c => c.isValid)));
         return (
           <>
-            <div className="flex items-center gap-4 mb-6">
-                <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
-                    <ArrowLeft className="h-5 w-5" />
-                </Button>
-                <div>
-                    <h2 className="text-xl font-bold">Sign Up for Auth Service</h2>
-                    <p className="text-sm text-muted-foreground">Complete your details to create an account</p>
-                </div>
+             <div className="text-center space-y-2 mb-6">
+                <Image src="https://placehold.co/80x80.png" data-ai-hint="avatar user" alt="Avatar" width={80} height={80} className="mx-auto rounded-full"/>
+                <h2 className="text-2xl font-bold">Let's get you started!</h2>
+                <p className="text-muted-foreground px-4">
+                    First, let's create your account with {userEmail}
+                </p>
             </div>
             <Form {...registrationForm}>
                 <form onSubmit={registrationForm.handleSubmit(handleRegister)} className="space-y-4">
-                    <FormField control={registrationForm.control} name="firstName" render={({ field }) => (
-                        <FormItem><FormControl><Input placeholder="First Name" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={registrationForm.control} name="lastName" render={({ field }) => (
-                        <FormItem><FormControl><Input placeholder="Last Name" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={registrationForm.control} name="email" render={({ field }) => (
-                        <FormItem><FormControl><Input type="email" placeholder="Email" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={registrationForm.control} name="password" render={({ field }) => (
-                        <FormItem>
-                            <FormControl>
-                                <div className="relative">
-                                    <Input type={showPassword ? "text" : "password"} placeholder="Password" {...field} />
-                                    <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" onClick={() => setShowPassword(p => !p)}>
-                                        {showPassword ? <EyeOff /> : <Eye />}
-                                    </Button>
-                                </div>
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )} />
-                    <div className="space-y-2 pt-2">
-                        <p className="text-sm font-semibold">Password strength: <span className={cn(passwordStrength === 3 ? 'text-green-600' : 'text-yellow-600')}>{strengthLabel}</span></p>
-                        <ul className="space-y-1">
-                            {passwordChecks.map(check => (
-                                <li key={check.label} className={cn("flex items-center text-sm", check.isValid ? "text-green-600" : "text-red-600")}>
-                                    {check.isValid ? <Check className="h-4 w-4 mr-2" /> : <X className="h-4 w-4 mr-2" />}
-                                    <span>{check.label}</span>
-                                </li>
-                            ))}
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormField control={registrationForm.control} name="firstName" render={({ field }) => (
+                            <FormItem><FormControl><Input placeholder="First Name" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={registrationForm.control} name="lastName" render={({ field }) => (
+                            <FormItem><FormControl><Input placeholder="Last Name" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                    </div>
+
+                    <div className="p-4 bg-muted rounded-lg space-y-3">
+                        <FormField
+                            control={registrationForm.control}
+                            name="usePassword"
+                            render={({ field }) => (
+                                <FormItem className="flex items-center gap-3">
+                                    <FormControl>
+                                        <Checkbox checked={!field.value} onCheckedChange={(checked) => field.onChange(!checked)} id="no-password" />
+                                    </FormControl>
+                                    <Label htmlFor="no-password" className="font-bold text-base cursor-pointer">Continue without a password</Label>
+                                </FormItem>
+                            )}
+                        />
+                         <ul className="space-y-1 pl-7 text-sm text-muted-foreground">
+                            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary"/> No need to remember your password</li>
+                            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary"/> Log in using your email</li>
+                            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary"/> Fast, reliable & secure experience every time</li>
                         </ul>
                     </div>
+
+                    {usePassword && (
+                        <div className="space-y-4 pt-2">
+                           <FormField control={registrationForm.control} name="password" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Password</FormLabel>
+                                    <FormControl>
+                                        <div className="relative">
+                                            <Input type={showPassword ? "text" : "password"} {...field} />
+                                            <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" onClick={() => setShowPassword(p => !p)}>
+                                                {showPassword ? <EyeOff /> : <Eye />}
+                                            </Button>
+                                        </div>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )} />
+                            <FormField control={registrationForm.control} name="passwordConfirmation" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Confirm Password</FormLabel>
+                                    <FormControl>
+                                        <div className="relative">
+                                            <Input type={showConfirmPassword ? "text" : "password"} {...field} />
+                                            <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" onClick={() => setShowConfirmPassword(p => !p)}>
+                                                {showConfirmPassword ? <EyeOff /> : <Eye />}
+                                            </Button>
+                                        </div>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )} />
+                            <div className="space-y-2 pt-2">
+                                <ul className="space-y-1">
+                                    {passwordChecks.map(check => (
+                                        <li key={check.label} className={cn("flex items-center text-sm", check.isValid ? "text-green-600" : "text-muted-foreground")}>
+                                            {check.isValid ? <Check className="h-4 w-4 mr-2" /> : <div className="h-1 w-1 rounded-full bg-muted-foreground mr-3" />}
+                                            <span>{check.label}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </div>
+                    )}
+                    
                      {error && <p className="text-sm text-destructive">{error}</p>}
                     <DialogFooter className="mt-4">
-                        <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={isPending}>
+                        <Button type="submit" className="w-full" disabled={isPending || !isFormValid}>
                             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Agree and continue
+                            Create account
                         </Button>
                     </DialogFooter>
                 </form>
@@ -439,7 +504,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
             </DialogFooter>
           </>
         )
-      case 'phone': // Kept for reference but disabled
+      case 'phone': 
         return (
              <>
                 <div className="flex items-center gap-4 mb-6">

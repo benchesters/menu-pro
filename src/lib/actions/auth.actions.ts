@@ -437,30 +437,18 @@ export async function verifyCodeAndLoginAction(phoneNumber: string, code: string
 }
 
 // -- CUSTOMER REGISTRATION --
-const registrationPasswordSchema = z.string().min(8, 'Password must be at least 8 characters.');
-
-const RegisterUserSchema = z.object({
+const CustomerRegistrationSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
   email: z.string().email('Please enter a valid email.'),
-  password: registrationPasswordSchema,
-  phoneNumber: z.string().min(1, 'Phone number is required.'),
+  password: z.string().optional(),
   restaurantId: z.number(),
-}).refine(data => {
-    // Custom refinement for password
-    const namePart = `${data.firstName} ${data.lastName}`.toLowerCase();
-    if (data.password.toLowerCase().includes(namePart) || (data.email && data.password.toLowerCase().includes(data.email.toLowerCase()))) {
-        return false;
-    }
-    return true;
-}, {
-    message: "Password can't contain your name or email address.",
-    path: ['password'],
+  usePassword: z.boolean(),
 });
 
-export async function registerUserAction(data: z.infer<typeof RegisterUserSchema>) {
+export async function registerUserAction(data: z.infer<typeof CustomerRegistrationSchema>) {
     noStore();
-    const validatedFields = RegisterUserSchema.safeParse(data);
+    const validatedFields = CustomerRegistrationSchema.safeParse(data);
 
     if (!validatedFields.success) {
         const firstError = validatedFields.error.flatten().fieldErrors;
@@ -468,7 +456,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         return { success: false, error: errorMessage };
     }
 
-    const { firstName, lastName, email, password, phoneNumber, restaurantId } = validatedFields.data;
+    const { firstName, lastName, email, password, restaurantId, usePassword } = validatedFields.data;
 
     try {
         const mongo = await clientPromise;
@@ -480,25 +468,21 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
             return { success: false, error: 'An account with this email already exists.' };
         }
 
-        const existingPhone = await usersCollection.findOne({ phoneNumber });
-        if (existingPhone) {
-             return { success: false, error: 'An account with this phone number already exists.' };
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 10);
         const fullName = `${firstName} ${lastName}`;
         const verificationToken = randomBytes(32).toString('hex');
-
-        const newUser = {
+        
+        const newUser: any = {
             name: fullName,
             email,
-            password: hashedPassword,
-            phoneNumber,
             role: 'customer' as const,
             emailVerified: false,
             emailVerificationToken: verificationToken,
             createdAt: new Date(),
         };
+
+        if (usePassword && password) {
+            newUser.password = await bcrypt.hash(password, 10);
+        }
 
         await usersCollection.insertOne(newUser);
         
