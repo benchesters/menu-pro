@@ -483,3 +483,34 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         return { success: false, error: 'A server error occurred during registration.' };
     }
 }
+
+export async function verifyEmailAction(token: string) {
+    noStore();
+    if (!token) return { success: false, message: 'Verification token is missing.' };
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const usersCollection = db.collection('users');
+
+        const user = await usersCollection.findOne({ emailVerificationToken: token });
+
+        if (!user) {
+            return { success: false, message: 'This verification link is invalid or has already been used.' };
+        }
+
+        await usersCollection.updateOne(
+            { _id: user._id },
+            { 
+                $set: { emailVerified: true },
+                $unset: { emailVerificationToken: '' } 
+            }
+        );
+
+        return { success: true, message: 'Your email has been successfully verified!' };
+
+    } catch (error) {
+        console.error('Email verification error:', error);
+        return { success: false, message: 'An unexpected server error occurred.' };
+    }
+}
