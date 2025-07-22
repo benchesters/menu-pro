@@ -215,7 +215,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     setError('');
     setIsPending(true);
     
-    const registrationData = { ...data, phoneNumber, restaurantId };
+    const registrationData = { ...data, restaurantId };
     const result = await registerUserAction(registrationData);
 
     if (result.success && result.token) {
@@ -544,12 +544,16 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                          {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Continue
                     </Button>
-                     <div className="flex items-center py-2">
-                        <Separator className="flex-1" />
-                        <span className="px-2 text-xs text-muted-foreground">or</span>
-                        <Separator className="flex-1" />
-                      </div>
-                    <Button type="button" onClick={handleSendOneTimeCode} variant="outline" className="w-full justify-center gap-2">Send a one-time code</Button>
+                    {authMethod === 'login' && (
+                        <>
+                            <div className="flex items-center py-2">
+                                <Separator className="flex-1" />
+                                <span className="px-2 text-xs text-muted-foreground">or</span>
+                                <Separator className="flex-1" />
+                            </div>
+                            <Button type="button" onClick={handleSendOneTimeCode} variant="outline" className="w-full justify-center gap-2">Send a one-time code</Button>
+                        </>
+                    )}
                 </form>
              </>
         );
@@ -600,4 +604,3 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     </Dialog>
   );
 }
-
