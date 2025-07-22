@@ -283,20 +283,29 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                  <form onSubmit={handlePasswordContinue} className="space-y-4">
                     <p>Enter your password to log in as <span className="font-bold">{userEmail}</span></p>
                     <Input type="password" placeholder="Password" value={userPassword} onChange={(e) => setUserPassword(e.target.value)} />
-                    {error && <p className="text-sm text-destructive">{error}</p>}
+                    {error && (
+                        <div className="text-sm text-destructive flex flex-col gap-2">
+                            <span>{error}</span>
+                             <button type="button" className="text-left font-semibold underline" onClick={handleSendOneTimeCode}>Forgot password?</button>
+                        </div>
+                    )}
                     <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={isPending}>
                         {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Continue
                     </Button>
-                     <div className="flex items-center py-2">
-                        <Separator className="flex-1" />
-                        <span className="px-2 text-xs text-muted-foreground">or</span>
-                        <Separator className="flex-1" />
-                      </div>
-                    <Button type="button" onClick={handleSendOneTimeCode} variant="outline" className="w-full justify-center gap-2" disabled={isPending}>
-                        {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Send a one-time code
-                    </Button>
+                     {!error && (
+                        <>
+                            <div className="flex items-center py-2">
+                                <Separator className="flex-1" />
+                                <span className="px-2 text-xs text-muted-foreground">or</span>
+                                <Separator className="flex-1" />
+                            </div>
+                            <Button type="button" onClick={handleSendOneTimeCode} variant="outline" className="w-full justify-center gap-2" disabled={isPending}>
+                                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Send a one-time code
+                            </Button>
+                        </>
+                     )}
                 </form>
              </>
         )
