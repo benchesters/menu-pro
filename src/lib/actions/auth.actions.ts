@@ -1,4 +1,3 @@
-
 'use server';
 
 import { z } from 'zod';
@@ -11,6 +10,7 @@ import bcrypt from 'bcryptjs';
 import { unstable_noStore as noStore } from 'next/cache';
 import { createRestaurantAction } from './restaurant.actions';
 import { randomBytes, randomInt } from 'crypto';
+import validator from 'validator';
 
 // --- AUTHENTICATION ACTIONS ---
 const LoginSchema = z.object({
@@ -352,8 +352,7 @@ export async function resetPasswordAction(formData: FormData) {
 export async function sendVerificationCodeAction(phoneNumber: string) {
   noStore();
   // In a real app, you would integrate with an SMS provider like Twilio here.
-  // You would NOT send the code back to the client. You'd store a hash of it
-  // with an expiry time in your database or a cache like Redis.
+  // For this prototype, we just generate a code and send it back.
   const verificationCode = randomInt(100000, 999999).toString();
   
   console.log(`
@@ -370,10 +369,9 @@ export async function sendVerificationCodeAction(phoneNumber: string) {
 
 export async function verifyCodeAndLoginAction(phoneNumber: string, code: string, simulatedCode: string) {
     noStore();
-    // In a real app, you'd look up the stored code hash for the phone number
-    // and compare it. For this prototype, we trust the client's simulation.
+
     if (code !== simulatedCode) {
-        return { success: false, error: 'Invalid verification code.' };
+        return { success: false, error: 'Invalid verification code.', needsDetails: false };
     }
     
     try {
@@ -384,26 +382,96 @@ export async function verifyCodeAndLoginAction(phoneNumber: string, code: string
         let user = await usersCollection.findOne({ phoneNumber: phoneNumber, role: 'customer' });
 
         if (!user) {
-            // Create a new customer user
-            const newUser = {
-                name: `Customer ${phoneNumber.slice(-4)}`, // Placeholder name
-                phoneNumber: phoneNumber,
-                role: 'customer' as const,
-                createdAt: new Date(),
-            };
-            const result = await usersCollection.insertOne(newUser);
-            user = { ...newUser, _id: result.insertedId };
+            // User is new, they need to enter details
+            return { success: true, needsDetails: true };
         }
-
+        
+        // Existing user, log them in directly
         const session = await getIronSession<SessionData>(cookies(), sessionOptions);
         session.isLoggedIn = true;
         session.username = user.name;
         session.role = 'customer';
         await session.save();
 
-        return { success: true, user: { name: user.name, role: user.role }};
+        return { success: true, user: { name: user.name, role: user.role }, needsDetails: false };
     } catch (e) {
         console.error(e);
-        return { success: false, error: 'An unexpected database error occurred.' };
+        return { success: false, error: 'An unexpected database error occurred.', needsDetails: false };
+    }
+}
+
+// -- CUSTOMER REGISTRATION --
+const registrationPasswordSchema = z.string().min(8, 'Password must be at least 8 characters.');
+
+const RegisterUserSchema = z.object({
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
+  email: z.string().email('Please enter a valid email.'),
+  password: registrationPasswordSchema,
+  phoneNumber: z.string().min(1, 'Phone number is required.'),
+}).refine(data => {
+    // Custom refinement for password
+    const namePart = `${data.firstName} ${data.lastName}`.toLowerCase();
+    if (data.password.toLowerCase().includes(namePart) || (data.email && data.password.toLowerCase().includes(data.email.toLowerCase()))) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Password can't contain your name or email address.",
+    path: ['password'],
+});
+
+export async function registerUserAction(data: z.infer<typeof RegisterUserSchema>) {
+    noStore();
+    const validatedFields = RegisterUserSchema.safeParse(data);
+
+    if (!validatedFields.success) {
+        const firstError = validatedFields.error.flatten().fieldErrors;
+        const errorMessage = Object.values(firstError)[0]?.[0] || 'Invalid data provided.';
+        return { success: false, error: errorMessage };
+    }
+
+    const { firstName, lastName, email, password, phoneNumber } = validatedFields.data;
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const usersCollection = db.collection('users');
+
+        const existingEmail = await usersCollection.findOne({ email });
+        if (existingEmail) {
+            return { success: false, error: 'An account with this email already exists.' };
+        }
+
+        const existingPhone = await usersCollection.findOne({ phoneNumber });
+        if (existingPhone) {
+             return { success: false, error: 'An account with this phone number already exists.' };
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const fullName = `${firstName} ${lastName}`;
+
+        const newUser = {
+            name: fullName,
+            email,
+            password: hashedPassword,
+            phoneNumber,
+            role: 'customer' as const,
+            createdAt: new Date(),
+        };
+
+        await usersCollection.insertOne(newUser);
+
+        // Automatically log the user in after successful registration
+        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+        session.isLoggedIn = true;
+        session.username = fullName;
+        session.role = 'customer';
+        await session.save();
+
+        return { success: true, user: { name: fullName, role: 'customer' } };
+    } catch (e: any) {
+        console.error(e);
+        return { success: false, error: 'A server error occurred during registration.' };
     }
 }

@@ -1,18 +1,23 @@
 
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Facebook, Mail, Loader2 } from 'lucide-react';
+import { ArrowLeft, Facebook, Mail, Loader2, Check, X, Eye, EyeOff } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { sendVerificationCodeAction, verifyCodeAndLoginAction } from '@/lib/actions/auth.actions';
+import { sendVerificationCodeAction, verifyCodeAndLoginAction, registerUserAction } from '@/lib/actions/auth.actions';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { cn } from '@/lib/utils';
+import validator from 'validator';
 
 const GoogleIcon = () => (
     <svg className="h-5 w-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -40,6 +45,13 @@ const countries = [
     { name: 'Australia', code: '+61' },
 ];
 
+const RegistrationSchema = z.object({
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
+  email: z.string().email('Please enter a valid email.'),
+  password: z.string(),
+});
+type RegistrationFormValues = z.infer<typeof RegistrationSchema>;
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -47,17 +59,45 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
-  const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'email'>('options');
+  const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'details' | 'email'>('options');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
-  const [simulatedCode, setSimulatedCode] = useState(''); // Store simulated code here
+  const [simulatedCode, setSimulatedCode] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
   const [selectedCountryCode, setSelectedCountryCode] = useState('+66');
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
 
+  const registrationForm = useForm<RegistrationFormValues>({
+    resolver: zodResolver(RegistrationSchema),
+    defaultValues: { firstName: '', lastName: '', email: '', password: '' },
+    mode: 'onChange'
+  });
+
+  const { password, firstName, lastName, email } = registrationForm.watch();
+
+  const passwordChecks = [
+    {
+      label: 'Can’t contain your name or email address',
+      isValid: password && firstName && lastName && email ? !password.toLowerCase().includes(firstName.toLowerCase()) && !password.toLowerCase().includes(lastName.toLowerCase()) && !password.toLowerCase().includes(email.toLowerCase()) : false,
+    },
+    {
+      label: 'At least 8 characters',
+      isValid: (password?.length || 0) >= 8,
+    },
+    {
+      label: 'Contains a number or symbol',
+      isValid: validator.isStrongPassword(password || '', { minSymbols: 1, minNumbers: 1, minLength: 1, minLowercase: 0, minUppercase: 0 }),
+    },
+  ];
+
+  const passwordStrength = passwordChecks.filter(c => c.isValid).length;
+  let strengthLabel = 'Weak';
+  if (passwordStrength === 2) strengthLabel = 'Medium';
+  if (passwordStrength === 3) strengthLabel = 'Strong';
 
   const handleSendCode = async () => {
     if (phoneNumber.length <= selectedCountryCode.length) {
@@ -89,22 +129,41 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
     const result = await verifyCodeAndLoginAction(phoneNumber, verificationCode, simulatedCode);
 
     if(result.success) {
-        toast({ title: 'Login Successful', description: `Welcome back, ${result.user?.name}!`});
-        onOpenChange(false);
-        router.refresh();
+        if(result.needsDetails) {
+            setStep('details');
+        } else {
+            toast({ title: 'Login Successful', description: `Welcome back, ${result.user?.name}!`});
+            onOpenChange(false);
+            router.refresh();
+        }
     } else {
         setError(result.error || 'An unknown error occurred.');
     }
-
     setIsPending(false);
   };
   
+  const handleRegister = async (data: RegistrationFormValues) => {
+    setError('');
+    setIsPending(true);
+    
+    const registrationData = { ...data, phoneNumber };
+    const result = await registerUserAction(registrationData);
+
+    if (result.success) {
+        toast({ title: 'Registration Successful!', description: `Welcome, ${result.user?.name}!`});
+        onOpenChange(false);
+        router.refresh();
+    } else {
+        setError(result.error || 'An unexpected error occurred.');
+    }
+    setIsPending(false);
+  };
+
   const handleBack = () => {
     setError('');
-    setVerificationCode('');
-    setSimulatedCode('');
-    if(step === 'verify') setStep('phone');
-    else setStep('options');
+    if (step === 'details') { setStep('verify'); return; }
+    if (step === 'verify') { setVerificationCode(''); setSimulatedCode(''); setStep('phone'); return; }
+    setStep('options');
   }
   
   const handleCountryChange = (code: string) => {
@@ -130,9 +189,67 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
       }
   };
 
-
   const renderContent = () => {
     switch (step) {
+      case 'details':
+        return (
+          <>
+            <div className="flex items-center gap-4 mb-6">
+                <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
+                    <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div>
+                    <h2 className="text-xl font-bold">Sign Up for Auth Service</h2>
+                    <p className="text-sm text-muted-foreground">Complete your details to create an account</p>
+                </div>
+            </div>
+            <Form {...registrationForm}>
+                <form onSubmit={registrationForm.handleSubmit(handleRegister)} className="space-y-4">
+                    <FormField control={registrationForm.control} name="firstName" render={({ field }) => (
+                        <FormItem><FormControl><Input placeholder="First Name" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={registrationForm.control} name="lastName" render={({ field }) => (
+                        <FormItem><FormControl><Input placeholder="Last Name" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={registrationForm.control} name="email" render={({ field }) => (
+                        <FormItem><FormControl><Input type="email" placeholder="Email" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={registrationForm.control} name="password" render={({ field }) => (
+                        <FormItem>
+                            <FormControl>
+                                <div className="relative">
+                                    <Input type={showPassword ? "text" : "password"} placeholder="Password" {...field} />
+                                    <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8" onClick={() => setShowPassword(p => !p)}>
+                                        {showPassword ? <EyeOff /> : <Eye />}
+                                    </Button>
+                                </div>
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <div className="space-y-2 pt-2">
+                        <p className="text-sm font-semibold">Password strength: <span className={cn(passwordStrength === 3 ? 'text-green-600' : 'text-yellow-600')}>{strengthLabel}</span></p>
+                        <ul className="space-y-1">
+                            {passwordChecks.map(check => (
+                                <li key={check.label} className={cn("flex items-center text-sm", check.isValid ? "text-green-600" : "text-red-600")}>
+                                    {check.isValid ? <Check className="h-4 w-4 mr-2" /> : <X className="h-4 w-4 mr-2" />}
+                                    <span>{check.label}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                     {error && <p className="text-sm text-destructive">{error}</p>}
+                    <p className="text-sm text-center text-muted-foreground pt-2">Phone number verified successfully</p>
+                    <DialogFooter className="mt-4">
+                        <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={isPending}>
+                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Agree and continue
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </Form>
+          </>
+        )
       case 'verify':
         return (
           <>
@@ -180,7 +297,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 <h2 className="text-xl font-bold">Continue with mobile</h2>
             </div>
             <div className="space-y-6">
-               <div className="space-y-2">
+               <div className="space-y-4">
                   <Label htmlFor="country" className="text-muted-foreground">Country/Region</Label>
                    <Select onValueChange={handleCountryChange} defaultValue={selectedCountryCode} disabled={isPending}>
                     <SelectTrigger id="country" className="mt-1">

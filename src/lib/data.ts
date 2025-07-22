@@ -238,7 +238,7 @@ export async function getRestaurantData(restaurantId: number, options: Restauran
     if (Array.isArray(cuisineThData)) {
         cuisineThString = cuisineThData.map(c => (typeof c === 'object' && c !== null && (c as any).name) ? (c as any).name : String(c)).join(', ');
     } else if (typeof cuisineThData === 'string') {
-        cuisineThString = cuisineData; // Corrected typo from cuisineString=cuisineData
+        cuisineThString = cuisineThData;
     }
 
     // Assemble the final, clean Restaurant object to be returned to the application.
