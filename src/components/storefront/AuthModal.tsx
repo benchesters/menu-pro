@@ -5,7 +5,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -59,7 +59,7 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
-  const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'details' | 'email'>('options');
+  const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'details' | 'email' | 'verify-email'>('options');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [simulatedCode, setSimulatedCode] = useState('');
@@ -70,6 +70,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   const { toast } = useToast();
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
 
   const registrationForm = useForm<RegistrationFormValues>({
     resolver: zodResolver(RegistrationSchema),
@@ -150,8 +151,8 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
     const result = await registerUserAction(registrationData);
 
     if (result.success) {
-        toast({ title: 'Registration Successful!', description: `Welcome, ${result.user?.name}!`});
-        onOpenChange(false);
+        setRegisteredEmail(data.email);
+        setStep('verify-email');
     } else {
         setError(result.error || 'An unexpected error occurred.');
     }
@@ -190,6 +191,26 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
 
   const renderContent = () => {
     switch (step) {
+      case 'verify-email':
+        return (
+          <>
+            <DialogClose className="absolute top-4 right-4 z-10 rounded-full p-1.5 transition-colors text-muted-foreground hover:text-foreground">
+                <X className="h-5 w-5" />
+                <span className="sr-only">Close</span>
+            </DialogClose>
+            <div className="text-center p-4 pt-8">
+              <h2 className="text-xl font-bold">Verify Your Email</h2>
+              <p className="text-muted-foreground mt-2">
+                  We've sent a verification email to {registeredEmail}. Please check your inbox and click the link to verify your account. Be sure to check your junk or spam folder if you don't see it.
+              </p>
+            </div>
+             <DialogFooter className="mt-4 p-4 pt-0">
+                <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => onOpenChange(false)}>
+                    Close
+                </Button>
+            </DialogFooter>
+          </>
+        )
       case 'details':
         return (
           <>
@@ -391,7 +412,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm" onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="sm:max-w-sm p-6" onInteractOutside={(e) => e.preventDefault()}>
         {renderContent()}
       </DialogContent>
     </Dialog>
