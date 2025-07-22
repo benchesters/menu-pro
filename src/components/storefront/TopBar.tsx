@@ -9,6 +9,7 @@ import { Check, User } from 'lucide-react';
 import type { Restaurant } from '@/lib/types';
 import { useLanguage } from '@/hooks/use-language';
 import Link from 'next/link';
+import { AuthModal } from './AuthModal';
 
 interface TopBarProps {
   restaurant: Restaurant;
@@ -19,6 +20,8 @@ interface TopBarProps {
 export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) {
   const { language, setLanguage } = useLanguage();
   const [isClient, setIsClient] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
 
   useEffect(() => {
     setIsClient(true);
@@ -44,12 +47,7 @@ export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) 
 
           {/* Right: Menu */}
           <div className="flex items-center gap-2">
-             <Button variant="ghost" className="px-3 py-1.5 rounded-lg flex items-center space-x-1 text-sm text-gray-800 hover:bg-gray-100 hover:text-primary group" asChild>
-                <Link href="/account">
-                    <User className="h-5 w-5"/>
-                    <span>Ben</span>
-                </Link>
-             </Button>
+            <Button variant="ghost" onClick={() => setIsAuthModalOpen(true)}>Login</Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="px-3 py-1.5 rounded-lg flex items-center space-x-1 text-sm text-gray-800 hover:bg-gray-100 hover:text-primary group">
@@ -78,6 +76,7 @@ export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) 
           </div>
         </div>
       </header>
+      <AuthModal isOpen={isAuthModalOpen} onOpenChange={setIsAuthModalOpen} />
     </>
   );
 }
