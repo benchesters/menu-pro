@@ -221,7 +221,7 @@
   }
   .floating-label-input input:focus + .label,
   .floating-label-input input:not(:placeholder-shown) + .label {
-      @apply top-2 left-3 text-xs -translate-y-0 text-primary;
+      @apply top-2 left-3 text-xs -translate-y-0 text-foreground;
   }
    .floating-label-input input:focus {
        @apply ring-2 ring-primary ring-offset-0;

@@ -51,14 +51,13 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   const [selectedCountryCode, setSelectedCountryCode] = useState('+66');
 
   const handleSendCode = () => {
-    const fullPhoneNumber = `${selectedCountryCode}${phoneNumber}`;
-    if (phoneNumber.length < 9) {
+    if (phoneNumber.length < (selectedCountryCode.length + 8)) {
         setError('Please enter a valid phone number.');
         return;
     }
     setError('');
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    console.log(`Verification code for ${fullPhoneNumber}: ${code}`);
+    console.log(`Verification code for ${phoneNumber}: ${code}`);
     setStep('verify');
   };
   
@@ -75,6 +74,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   
   const handleCountryChange = (code: string) => {
     setSelectedCountryCode(code);
+    setPhoneNumber(code); // Prepend country code to phone number
   };
 
 
@@ -89,7 +89,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 </Button>
                 <div>
                     <h2 className="text-xl font-bold">Enter verification code</h2>
-                    <p className="text-sm text-muted-foreground">We sent a code to {selectedCountryCode} {phoneNumber}</p>
+                    <p className="text-sm text-muted-foreground">We sent a code to {phoneNumber}</p>
                 </div>
             </div>
              <div className="space-y-4">
@@ -138,7 +138,17 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                       id="phone" 
                       placeholder=" "
                       value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value)}
+                      onChange={(e) => {
+                          // Allow typing only if it starts with the selected country code
+                          if (e.target.value.startsWith(selectedCountryCode)) {
+                              setPhoneNumber(e.target.value);
+                          }
+                      }}
+                      onFocus={() => {
+                        if (phoneNumber === '') {
+                          setPhoneNumber(selectedCountryCode);
+                        }
+                      }}
                     />
                   <label htmlFor="phone" className="label">Phone number</label>
               </div>
