@@ -353,6 +353,21 @@ export async function resetPasswordAction(formData: FormData) {
 
 export async function sendVerificationCodeAction(phoneNumber: string) {
   noStore();
+  
+  try {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+
+    const existingPhone = await usersCollection.findOne({ phoneNumber: phoneNumber, role: 'customer' });
+    if (existingPhone) {
+        return { success: false, error: 'An account with this phone number already exists.' };
+    }
+  } catch (e) {
+    console.error(e);
+    return { success: false, error: 'A database error occurred.' };
+  }
+  
   // In a real app, you would integrate with an SMS provider like Twilio here.
   // For this prototype, we just generate a code and send it back.
   const verificationCode = randomInt(100000, 999999).toString();
@@ -515,5 +530,3 @@ export async function verifyEmailAction(token: string) {
         return { success: false, message: 'An unexpected server error occurred.' };
     }
 }
-
-    

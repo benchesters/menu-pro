@@ -117,7 +117,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       setSimulatedCode(result.code);
       setStep('verify');
     } else {
-      setError('Failed to send verification code. Please try again.');
+      setError(result.error || 'Failed to send verification code. Please try again.');
     }
     setIsPending(false);
   };
