@@ -76,7 +76,7 @@ export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) 
           </div>
         </div>
       </header>
-      <AuthModal isOpen={isAuthModalOpen} onOpenChange={setIsAuthModalOpen} />
+      <AuthModal isOpen={isAuthModalOpen} onOpenChange={setIsAuthModalOpen} restaurantId={restaurant.id} />
     </>
   );
 }

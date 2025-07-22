@@ -57,9 +57,10 @@ type RegistrationFormValues = z.infer<typeof RegistrationSchema>;
 interface AuthModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
+  restaurantId: number;
 }
 
-export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
+export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
   const [step, setStep] = useState<'options' | 'phone' | 'verify' | 'details' | 'email' | 'verify-email'>('options');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
@@ -149,7 +150,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
     setError('');
     setIsPending(true);
     
-    const registrationData = { ...data, phoneNumber };
+    const registrationData = { ...data, phoneNumber, restaurantId };
     const result = await registerUserAction(registrationData);
 
     if (result.success && result.token) {
@@ -213,7 +214,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                     </p>
                     <div className="mt-2 text-left">
                         <Link 
-                            href={`/verify-email?token=${verificationToken}`}
+                            href={`/verify-email?token=${verificationToken}&restaurantId=${restaurantId}`}
                             className="font-medium text-blue-600 hover:underline break-all inline-flex items-center"
                         >
                             Click here to verify <ExternalLink className="ml-1.5 h-4 w-4"/>

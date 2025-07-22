@@ -411,6 +411,7 @@ const RegisterUserSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
   password: registrationPasswordSchema,
   phoneNumber: z.string().min(1, 'Phone number is required.'),
+  restaurantId: z.number(),
 }).refine(data => {
     // Custom refinement for password
     const namePart = `${data.firstName} ${data.lastName}`.toLowerCase();
@@ -473,7 +474,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
             -----------------------------------------------
             User: ${fullName} (${email})
             Token: ${verificationToken}
-            Simulated Link: http://localhost:3000/verify-email?token=${verificationToken}
+            Simulated Link: http://localhost:3000/verify-email?token=${verificationToken}&restaurantId=${data.restaurantId}
             ===============================================
         `);
 

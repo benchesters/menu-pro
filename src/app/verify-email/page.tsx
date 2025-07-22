@@ -13,6 +13,9 @@ export default async function VerifyEmailPage({
   searchParams: { [key: string]: string | string[] | undefined } 
 }) {
   const token = (searchParams?.token as string) ?? '';
+  const restaurantId = (searchParams?.restaurantId as string) ?? '';
+  const returnUrl = restaurantId ? `/${restaurantId}` : '/';
+
   let verificationResult;
 
   if (token) {
@@ -40,7 +43,7 @@ export default async function VerifyEmailPage({
           </CardHeader>
           <CardContent>
             <Button asChild>
-              <Link href="/">Return to Store</Link>
+              <Link href={returnUrl}>Return to Store</Link>
             </Button>
           </CardContent>
         </Card>
@@ -66,7 +69,7 @@ export default async function VerifyEmailPage({
         </CardHeader>
         <CardContent>
           <Button asChild>
-            <Link href="/">Return to Store</Link>
+            <Link href={returnUrl}>Return to Store</Link>
           </Button>
         </CardContent>
       </Card>
