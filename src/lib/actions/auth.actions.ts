@@ -452,6 +452,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
 
         const hashedPassword = await bcrypt.hash(password, 10);
         const fullName = `${firstName} ${lastName}`;
+        const verificationToken = randomBytes(32).toString('hex');
 
         const newUser = {
             name: fullName,
@@ -459,12 +460,24 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
             password: hashedPassword,
             phoneNumber,
             role: 'customer' as const,
+            emailVerified: false,
+            emailVerificationToken: verificationToken,
             createdAt: new Date(),
         };
 
         await usersCollection.insertOne(newUser);
+        
+        console.log(`
+            ===============================================
+            SIMULATING EMAIL VERIFICATION
+            -----------------------------------------------
+            User: ${fullName} (${email})
+            Token: ${verificationToken}
+            Simulated Link: http://localhost:3000/verify-email?token=${verificationToken}
+            ===============================================
+        `);
 
-        return { success: true, user: { name: fullName, role: 'customer' } };
+        return { success: true };
     } catch (e: any) {
         console.error(e);
         return { success: false, error: 'A server error occurred during registration.' };
