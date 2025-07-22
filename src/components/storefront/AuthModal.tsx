@@ -101,6 +101,8 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   
   const handleBack = () => {
     setError('');
+    setVerificationCode('');
+    setSimulatedCode('');
     if(step === 'verify') setStep('phone');
     else setStep('options');
   }
@@ -152,6 +154,12 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 placeholder="Enter 6-digit code"
                 disabled={isPending}
               />
+               {simulatedCode && (
+                <div className="text-center text-sm text-muted-foreground pt-2">
+                    <p>Enter this code (for prototype):</p>
+                    <p className="font-bold text-lg tracking-widest">{simulatedCode}</p>
+                </div>
+                )}
               {error && <p className="text-sm text-destructive">{error}</p>}
             </div>
             <DialogFooter className="mt-6">
