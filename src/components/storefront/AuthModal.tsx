@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Facebook, Mail } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 
 const GoogleIcon = () => (
     <svg className="h-5 w-5" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -24,6 +26,17 @@ const AppleIcon = () => (
     </svg>
 );
 
+const countries = [
+    { name: 'Thailand', code: '+66' },
+    { name: 'United States', code: '+1' },
+    { name: 'United Kingdom', code: '+44' },
+    { name: 'Singapore', code: '+65' },
+    { name: 'Malaysia', code: '+60' },
+    { name: 'Japan', code: '+81' },
+    { name: 'South Korea', code: '+82' },
+    { name: 'Australia', code: '+61' },
+];
+
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -35,15 +48,17 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [error, setError] = useState('');
+  const [selectedCountryCode, setSelectedCountryCode] = useState('+66');
 
   const handleSendCode = () => {
+    const fullPhoneNumber = `${selectedCountryCode}${phoneNumber}`;
     if (phoneNumber.length < 9) {
         setError('Please enter a valid phone number.');
         return;
     }
     setError('');
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    console.log(`Verification code for +66${phoneNumber}: ${code}`);
+    console.log(`Verification code for ${fullPhoneNumber}: ${code}`);
     setStep('verify');
   };
   
@@ -57,6 +72,11 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
     if(step === 'verify') setStep('phone');
     else setStep('options');
   }
+  
+  const handleCountryChange = (code: string) => {
+    setSelectedCountryCode(code);
+  };
+
 
   const renderContent = () => {
     switch (step) {
@@ -69,7 +89,7 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 </Button>
                 <div>
                     <h2 className="text-xl font-bold">Enter verification code</h2>
-                    <p className="text-sm text-muted-foreground">We sent a code to +66 {phoneNumber}</p>
+                    <p className="text-sm text-muted-foreground">We sent a code to {selectedCountryCode} {phoneNumber}</p>
                 </div>
             </div>
              <div className="space-y-4">
@@ -97,9 +117,20 @@ export function AuthModal({ isOpen, onOpenChange }: AuthModalProps) {
                 <h2 className="text-xl font-bold">Continue with mobile</h2>
             </div>
             <div className="space-y-4">
-              <div>
+               <div>
                   <Label htmlFor="country" className="text-muted-foreground">Country/Region</Label>
-                  <Input id="country" value="Thailand (+66)" readOnly className="mt-1" />
+                   <Select onValueChange={handleCountryChange} defaultValue={selectedCountryCode}>
+                    <SelectTrigger id="country" className="mt-1">
+                        <SelectValue placeholder="Select a country" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {countries.map(country => (
+                            <SelectItem key={country.code} value={country.code}>
+                                {country.name} ({country.code})
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
               </div>
 
                <div className="floating-label-input">
