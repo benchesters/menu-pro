@@ -35,6 +35,7 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
+  console.log('AuthModal render, isOpen:', isOpen, 'view:', view);
   const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup' | 'verification_sent'>('welcome');
   const [authMethod, setAuthMethod] = useState<'login' | 'signup'>('signup');
   const [email, setEmail] = useState('');
@@ -45,6 +46,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const emailCheckForm = useForm<z.infer<typeof EmailCheckSchema>>({
     resolver: zodResolver(EmailCheckSchema),
     defaultValues: { email: '' },
+    mode: 'onChange',
   });
 
   const loginForm = useForm<z.infer<typeof LoginSchema>>({
@@ -62,10 +64,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   }, [isOpen]);
 
   const handleEmailCheckSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
+    console.log('handleEmailCheckSubmit called with:', data);
     setIsPending(true);
     setError('');
     setEmail(data.email);
     const result = await checkUserExistsAction(data.email);
+    console.log('checkUserExistsAction result:', result);
     if (result.error) {
       setError(result.error);
     } else {
@@ -113,6 +117,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   };
 
   const resetToWelcome = () => {
+    console.log('resetToWelcome called');
     setView('welcome');
     setError('');
     setEmail('');
@@ -196,17 +201,31 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
         <Form {...emailCheckForm}>
             <form onSubmit={emailCheckForm.handleSubmit(handleEmailCheckSubmit)} className="space-y-4 mt-8">
-                <FormField control={emailCheckForm.control} name="email" render={({ field }) => (
-                    <FormItem className="floating-label-input">
-                        <div className="relative control-wrapper">
-                          <FormControl>
-                            <Input placeholder=" " {...field} />
-                          </FormControl>
-                          <Label className="label pointer-events-none">Email</Label>
-                        </div>
-                        <FormMessage className="pt-1 pl-3" />
-                    </FormItem>
-                )} />
+                <FormField control={emailCheckForm.control} name="email" render={({ field }) => {
+                    console.log('Email field render, value:', field.value);
+                    return (
+                        <FormItem className="floating-label-input">
+                            <div className="relative control-wrapper">
+                              <FormControl>
+                                <Input 
+                                    placeholder=" " 
+                                    {...field} 
+                                    onChange={(e) => {
+                                        console.log('Email input onChange:', e.target.value);
+                                        field.onChange(e);
+                                    }}
+                                    onBlur={(e) => {
+                                        console.log('Email input onBlur:', e.target.value);
+                                        field.onBlur();
+                                    }}
+                                />
+                              </FormControl>
+                              <Label className="label pointer-events-none">Email</Label>
+                            </div>
+                            <FormMessage className="pt-1 pl-3" />
+                        </FormItem>
+                    );
+                }} />
                 {error && <p className="text-sm text-destructive pl-3">{error}</p>}
                 <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending || !emailCheckForm.formState.isDirty}>
                     {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
