@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -170,6 +171,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const LoginView = () => {
     const loginForm = useForm<z.infer<typeof LoginSchema>>({
       resolver: zodResolver(LoginSchema),
+      defaultValues: { password: '' },
     });
 
     const handleSubmit = async (data: z.infer<typeof LoginSchema>) => {
@@ -233,6 +235,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const SignUpView = () => {
     const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
         resolver: zodResolver(SignUpSchema),
+        defaultValues: { password: '' },
     });
 
     const handleSubmit = async (data: z.infer<typeof SignUpSchema>) => {
