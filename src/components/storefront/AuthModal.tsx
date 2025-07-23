@@ -436,8 +436,8 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         return (
              <>
                 <div className="flex items-center gap-4 mb-6">
-                    <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8 -ml-2">
-                        <ArrowLeft className="h-5 w-5" />
+                    <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -ml-2">
+                        <X className="h-5 w-5" />
                     </Button>
                 </div>
                  <div className="text-center space-y-2 mb-6">
