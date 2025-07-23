@@ -1,4 +1,3 @@
-
 'use server';
 
 import { ManagementDashboard } from '@/components/layout/ManagementDashboard';
@@ -14,19 +13,6 @@ export default async function ManagementPage({
 }) {
   const params = await searchParams;
   const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-
-  // --- TEMPORARY LOGIN ---
-  // This will log you in as the client for restaurant ID 99999
-  // to allow you to work on the account page.
-  if (!session.isLoggedIn) {
-    session.isLoggedIn = true;
-    session.username = "benchesters@hotmail.com";
-    session.role = "client";
-    session.restaurantId = 99999;
-    await session.save();
-  }
-  // --- END TEMPORARY LOGIN ---
-
 
   let restaurantId: number | undefined;
 
