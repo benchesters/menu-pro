@@ -316,3 +316,5 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     </Dialog>
   );
 }
+
+    
