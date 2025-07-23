@@ -346,6 +346,7 @@ export async function resetPasswordAction(formData: FormData) {
 // --- CUSTOMER MOBILE LOGIN ---
 const RegisterUserSchema = z.object({
   email: z.string().email(),
+  password: passwordSchema,
   restaurantId: z.number(),
 });
 
@@ -355,7 +356,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
     if (!validatedFields.success) {
         return { success: false, error: 'Invalid data.' };
     }
-    const { email, restaurantId } = validatedFields.data;
+    const { email, password, restaurantId } = validatedFields.data;
 
     try {
         const mongo = await clientPromise;
@@ -368,10 +369,11 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         }
         
         const token = randomBytes(32).toString('hex');
+        const hashedPassword = await bcrypt.hash(password, 10);
         
         const newUser = {
             email,
-            password: '', // No password set at this stage
+            password: hashedPassword,
             role: 'customer' as const,
             emailVerified: null,
             createdAt: new Date(),
@@ -418,6 +420,50 @@ export async function checkUserExistsAction(email: string): Promise<{ exists: bo
         console.error(e);
         return { exists: false, error: 'A database error occurred.' };
     }
+}
+
+const CustomerLoginSchema = z.object({
+    email: z.string().email(),
+    password: z.string().min(1, 'Password is required.'),
+});
+
+export async function customerLoginAction(data: z.infer<typeof CustomerLoginSchema>) {
+    noStore();
+    const validatedFields = CustomerLoginSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { success: false, error: 'Invalid login data.' };
+    }
+
+    const { email, password } = validatedFields.data;
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+
+    const user = await usersCollection.findOne({ email, role: 'customer' });
+
+    if (!user) {
+        return { success: false, error: 'Invalid credentials.' };
+    }
+
+    if (!user.password) {
+        return { success: false, error: 'Account was created without a password. Please sign up again.' };
+    }
+
+    if (!(await bcrypt.compare(password, user.password))) {
+        return { success: false, error: 'Invalid credentials.' };
+    }
+
+    if (!user.emailVerified) {
+        return { success: false, error: 'Please verify your email before logging in.' };
+    }
+
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    session.isLoggedIn = true;
+    session.username = user.name || user.email;
+    session.role = 'customer';
+    await session.save();
+
+    return { success: true };
 }
 
 const UserDetailsSchema = z.object({
