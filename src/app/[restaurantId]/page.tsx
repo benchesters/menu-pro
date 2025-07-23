@@ -2,6 +2,9 @@
 import { getRestaurantData } from '@/lib/data';
 import { Storefront } from '@/components/storefront/Storefront';
 import type { Metadata } from 'next';
+import { getIronSession } from 'iron-session';
+import { sessionOptions, type SessionData } from '@/lib/session';
+import { cookies } from 'next/headers';
 
 export async function generateMetadata({ params }: { params: { restaurantId: string } }): Promise<Metadata> {
   const restaurantId = parseInt(params.restaurantId);
@@ -18,6 +21,8 @@ export async function generateMetadata({ params }: { params: { restaurantId: str
 
 export default async function PublicMenuPage({ params }: { params: { restaurantId: string } }) {
   const restaurantId = parseInt(params.restaurantId);
+  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+
   if (isNaN(restaurantId)) {
     return (
         <div className="flex items-center justify-center h-screen">
@@ -57,6 +62,9 @@ export default async function PublicMenuPage({ params }: { params: { restaurantI
 
   // We parse and stringify to ensure only serializable data is passed to the client component.
   return (
-    <Storefront restaurant={JSON.parse(JSON.stringify(restaurant))} />
+    <Storefront 
+      restaurant={JSON.parse(JSON.stringify(restaurant))} 
+      session={JSON.parse(JSON.stringify(session))} 
+    />
   );
 }

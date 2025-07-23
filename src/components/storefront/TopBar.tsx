@@ -5,19 +5,23 @@ import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from '@/components/ui/button';
-import { Check, User } from 'lucide-react';
+import { Check, User, LogOut } from 'lucide-react';
 import type { Restaurant } from '@/lib/types';
 import { useLanguage } from '@/hooks/use-language';
 import Link from 'next/link';
 import { AuthModal } from './AuthModal';
+import { logoutAction } from '@/lib/actions/auth.actions';
+import { LogoutButton } from '../auth/LogoutButton';
 
 interface TopBarProps {
   restaurant: Restaurant;
   cartItemCount: number;
   onCartClick: () => void;
+  isLoggedIn?: boolean;
+  username?: string;
 }
 
-export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) {
+export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, username }: TopBarProps) {
   const { language, setLanguage } = useLanguage();
   const [isClient, setIsClient] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -47,7 +51,33 @@ export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) 
 
           {/* Right: Menu */}
           <div className="flex items-center gap-2">
-            <Button variant="ghost" onClick={() => setIsAuthModalOpen(true)}>Login</Button>
+            {isLoggedIn && username ? (
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="px-3 py-1.5 rounded-lg flex items-center space-x-1 text-sm text-gray-800 hover:bg-gray-100 hover:text-primary group">
+                            <User className="h-5 w-5 mr-1" />
+                            <span className="truncate max-w-[100px]">{username}</span>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent id="userMenu" className="animate-slide-up mt-2 shadow-lg border-gray-100 text-[14px] text-popover-foreground py-4 w-56">
+                        <DropdownMenuItem asChild className="py-2 px-4 font-semibold gap-2 cursor-pointer">
+                           <Link href="/account">
+                            <User className="w-5 h-5"/> Profile
+                           </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="py-2 px-4 font-semibold gap-2 cursor-pointer" onSelect={(e) => e.preventDefault()}>
+                            <form action={logoutAction} className="w-full">
+                                <button type="submit" className="flex items-center gap-2 w-full">
+                                    <LogOut className="w-5 h-5"/> Logout
+                                </button>
+                            </form>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            ) : (
+                <Button variant="ghost" onClick={() => setIsAuthModalOpen(true)}>Login</Button>
+            )}
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="px-3 py-1.5 rounded-lg flex items-center space-x-1 text-sm text-gray-800 hover:bg-gray-100 hover:text-primary group">

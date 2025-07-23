@@ -17,12 +17,14 @@ import { cn } from '@/lib/utils';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useLanguage } from '@/hooks/use-language';
+import { SessionData } from '@/lib/session';
 
 interface StorefrontProps {
   restaurant: Restaurant;
+  session: SessionData | null;
 }
 
-export function Storefront({ restaurant }: StorefrontProps) {
+export function Storefront({ restaurant, session }: StorefrontProps) {
   const [cartItems, setCartItems] = useLocalStorage<CartItem[]>('menuaid-cart', []);
   const [modalItem, setModalItem] = useState<MenuItem | null>(null);
   const [isCartSheetOpen, setIsCartSheetOpen] = useState(false);
@@ -275,7 +277,13 @@ export function Storefront({ restaurant }: StorefrontProps) {
         </SheetContent>
       </Sheet>
 
-      <TopBar restaurant={restaurant} cartItemCount={totalCartItems} onCartClick={() => setIsCartSheetOpen(true)} />
+      <TopBar 
+        restaurant={restaurant} 
+        cartItemCount={totalCartItems} 
+        onCartClick={() => setIsCartSheetOpen(true)} 
+        isLoggedIn={session?.isLoggedIn}
+        username={session?.username}
+      />
       
       {isMobileSearchOpen && (
         <div className="lg:hidden fixed top-0 left-0 right-0 bg-white z-50 p-4 border-b shadow-md">
