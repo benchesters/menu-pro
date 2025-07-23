@@ -1,4 +1,3 @@
-
 'use server';
 
 import { z } from 'zod';
@@ -357,6 +356,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         return { success: false, error: 'Invalid data.' };
     }
     const { email, password, restaurantId } = validatedFields.data;
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
 
     try {
         const mongo = await clientPromise;
@@ -368,19 +368,14 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
             return { success: false, error: 'An account with this email already exists.' };
         }
         
-        const token = randomBytes(32).toString('hex');
         const hashedPassword = await bcrypt.hash(password, 10);
         
         const newUser = {
             email,
             password: hashedPassword,
             role: 'customer' as const,
-            emailVerified: null,
+            emailVerified: new Date(), // Auto-verify for now
             createdAt: new Date(),
-            verificationToken: {
-                token: token,
-                expires: new Date(Date.now() + 3600000), // 1 hour
-            }
         };
 
         const result = await usersCollection.insertOne(newUser);
@@ -388,10 +383,14 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         if (!result.acknowledged) {
             return { success: false, error: 'Failed to create user account.' };
         }
+        
+        // Log the user in immediately
+        session.isLoggedIn = true;
+        session.username = email;
+        session.role = 'customer';
+        await session.save();
 
-        console.log(`Verification link for ${email}: /verify-email?token=${token}&restaurantId=${restaurantId}`);
-
-        return { success: true, token, restaurantId };
+        return { success: true, token: null }; // No token needed now
         
     } catch (e) {
         console.error(e);
@@ -452,16 +451,14 @@ export async function customerLoginAction(data: z.infer<typeof CustomerLoginSche
     if (!(await bcrypt.compare(password, user.password))) {
         return { success: false, error: 'Invalid credentials.' };
     }
-
-    if (!user.emailVerified) {
-        return { success: false, error: 'Please verify your email before logging in.' };
-    }
-
+    
     const session = await getIronSession<SessionData>(cookies(), sessionOptions);
     session.isLoggedIn = true;
     session.username = user.name || user.email;
     session.role = 'customer';
     await session.save();
+
+    revalidatePath('/account');
 
     return { success: true };
 }
@@ -469,44 +466,45 @@ export async function customerLoginAction(data: z.infer<typeof CustomerLoginSche
 const UserDetailsSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
-  email: z.string().email('Please enter a valid email.').optional().or(z.literal('')),
   phoneNumber: z.string().refine(validator.isMobilePhone),
 });
 
-export async function completeRegistrationAction(data: z.infer<typeof UserDetailsSchema>) {
+export async function updateUserDetailsAction(data: z.infer<typeof UserDetailsSchema>) {
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    if (!session.isLoggedIn || session.role !== 'customer') {
+      return { success: false, error: 'Unauthorized' };
+    }
+
     const validatedFields = UserDetailsSchema.safeParse(data);
     if (!validatedFields.success) {
         return { success: false, error: 'Invalid data.' };
     }
 
     try {
-        const { firstName, lastName, email, phoneNumber } = validatedFields.data;
+        const { firstName, lastName, phoneNumber } = validatedFields.data;
+        const fullName = `${firstName} ${lastName}`;
         
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const usersCollection = db.collection('users');
         
         const result = await usersCollection.updateOne(
-            { phoneNumber: phoneNumber, role: 'customer' },
-            { $set: { name: `${firstName} ${lastName}`, email: email || '' } }
+            { email: session.username, role: 'customer' },
+            { $set: { name: fullName, phoneNumber: phoneNumber } }
         );
 
         if (result.matchedCount === 0) {
             return { success: false, error: 'User not found.' };
         }
 
-        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-        session.username = `${firstName} ${lastName}`;
+        session.username = fullName;
         await session.save();
 
-        revalidatePath('/');
+        revalidatePath('/account');
         return { success: true };
     } catch (e: any) {
-        if (e.code === 11000) { // duplicate key error for email
-            return { success: false, error: 'This email address is already in use.' };
-        }
         console.error(e);
-        return { success: false, error: 'Failed to complete registration.' };
+        return { success: false, error: 'Failed to update details.' };
     }
 }
 
