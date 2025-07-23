@@ -378,7 +378,6 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
             firstName,
             lastName,
             role: 'customer' as const,
-            emailVerified: new Date(),
             createdAt: new Date(),
         };
 
