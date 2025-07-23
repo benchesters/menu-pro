@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -35,8 +35,8 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
-  console.log('AuthModal render, isOpen:', isOpen, 'view:', view);
   const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup' | 'verification_sent'>('welcome');
+  console.log('AuthModal render, isOpen:', isOpen, 'view:', view);
   const [authMethod, setAuthMethod] = useState<'login' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [isPending, setIsPending] = useState(false);
@@ -63,7 +63,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       }
   }, [isOpen]);
 
-  const handleEmailCheckSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
+  const handleEmailCheckSubmit = useCallback(async (data: z.infer<typeof EmailCheckSchema>) => {
     console.log('handleEmailCheckSubmit called with:', data);
     setIsPending(true);
     setError('');
@@ -80,7 +80,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       }
     }
     setIsPending(false);
-  };
+  }, []);
   
   const handleLoginSubmit = async (data: z.infer<typeof LoginSchema>) => {
     setIsPending(true);
@@ -116,7 +116,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     setIsPending(false);
   };
 
-  const resetToWelcome = () => {
+  const resetToWelcome = useCallback(() => {
     console.log('resetToWelcome called');
     setView('welcome');
     setError('');
@@ -124,7 +124,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     emailCheckForm.reset();
     loginForm.reset();
     signUpForm.reset();
-  }
+  }, [emailCheckForm, loginForm, signUpForm]);
   
   const handleOpenChange = (open: boolean) => {
     if (!open) {
