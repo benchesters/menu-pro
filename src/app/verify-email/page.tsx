@@ -10,11 +10,10 @@ export const dynamic = 'force-dynamic';
 export default async function VerifyEmailPage({ 
   searchParams 
 }: { 
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }> 
+  searchParams: { [key: string]: string | string[] | undefined };
 }) {
-  const params = await searchParams;
-  const token = (params?.token as string) ?? '';
-  const restaurantId = (params?.restaurantId as string) ?? '';
+  const token = (searchParams?.token as string) ?? '';
+  const restaurantId = (searchParams?.restaurantId as string) ?? '';
   const returnUrl = restaurantId ? `/${restaurantId}` : '/';
 
   let verificationResult;
