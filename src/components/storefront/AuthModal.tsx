@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -36,27 +36,24 @@ interface AuthModalProps {
 
 export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
   const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup' | 'verification_sent'>('welcome');
-  console.log('AuthModal render, isOpen:', isOpen, 'view:', view);
   const [authMethod, setAuthMethod] = useState<'login' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
   const [verificationData, setVerificationData] = useState<{ token: string; restaurantId: number } | null>(null);
 
-  // Create forms with useMemo to prevent recreation on every render
-  const emailCheckForm = useMemo(() => useForm<z.infer<typeof EmailCheckSchema>>({
+  const emailCheckForm = useForm<z.infer<typeof EmailCheckSchema>>({
     resolver: zodResolver(EmailCheckSchema),
     defaultValues: { email: '' },
-    mode: 'onChange',
-  }), []);
+  });
 
-  const loginForm = useMemo(() => useForm<z.infer<typeof LoginSchema>>({
+  const loginForm = useForm<z.infer<typeof LoginSchema>>({
     resolver: zodResolver(LoginSchema),
-  }), []);
+  });
 
-  const signUpForm = useMemo(() => useForm<z.infer<typeof SignUpSchema>>({
+  const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
       resolver: zodResolver(SignUpSchema),
-  }), []);
+  });
 
   useEffect(() => {
       if (isOpen) {
@@ -65,12 +62,10 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   }, [isOpen]);
 
   const handleEmailCheckSubmit = useCallback(async (data: z.infer<typeof EmailCheckSchema>) => {
-    console.log('handleEmailCheckSubmit called with:', data);
     setIsPending(true);
     setError('');
     setEmail(data.email);
     const result = await checkUserExistsAction(data.email);
-    console.log('checkUserExistsAction result:', result);
     if (result.error) {
       setError(result.error);
     } else {
@@ -118,7 +113,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   };
 
   const resetToWelcome = useCallback(() => {
-    console.log('resetToWelcome called');
     setView('welcome');
     setError('');
     setEmail('');
@@ -202,33 +196,19 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
         <Form {...emailCheckForm}>
             <form onSubmit={emailCheckForm.handleSubmit(handleEmailCheckSubmit)} className="space-y-4 mt-8">
-                <FormField control={emailCheckForm.control} name="email" render={({ field }) => {
-                    console.log('Email field render, value:', field.value);
-                    return (
-                        <FormItem className="floating-label-input">
-                            <div className="relative control-wrapper">
-                              <FormControl>
-                                <Input 
-                                    placeholder=" " 
-                                    {...field} 
-                                    onChange={(e) => {
-                                        console.log('Email input onChange:', e.target.value);
-                                        field.onChange(e);
-                                    }}
-                                    onBlur={(e) => {
-                                        console.log('Email input onBlur:', e.target.value);
-                                        field.onBlur();
-                                    }}
-                                />
-                              </FormControl>
-                              <Label className="label pointer-events-none">Email</Label>
-                            </div>
-                            <FormMessage className="pt-1 pl-3" />
-                        </FormItem>
-                    );
-                }} />
+                <FormField control={emailCheckForm.control} name="email" render={({ field }) => (
+                    <FormItem className="floating-label-input">
+                        <div className="relative control-wrapper">
+                          <FormControl>
+                            <Input placeholder=" " {...field} />
+                          </FormControl>
+                          <Label className="label pointer-events-none">Email</Label>
+                        </div>
+                        <FormMessage className="pt-1 pl-3" />
+                    </FormItem>
+                )} />
                 {error && <p className="text-sm text-destructive pl-3">{error}</p>}
-                <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending || !emailCheckForm.formState.isDirty}>
+                <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
                     {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Continue
                 </Button>
