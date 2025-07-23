@@ -116,12 +116,17 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     });
 
     const handleSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
+      console.log('Email check - handleSubmit called!');
+      console.log('Form data:', data);
+      
       setIsPending(true);
       setError('');
       setEmail(data.email);
       
       try {
         const result = await checkUserExistsAction(data.email);
+        console.log('checkUserExistsAction result:', result);
+        
         if (result.error) {
           setError(result.error);
         } else {
@@ -132,6 +137,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           }
         }
       } catch (err) {
+        console.error('Error in email check:', err);
         setError('An error occurred. Please try again.');
       }
       setIsPending(false);
@@ -187,17 +193,33 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     });
 
     const handleSubmit = async (data: z.infer<typeof LoginSchema>) => {
+      console.log('Login - handleSubmit called!');
+      console.log('Login form data:', data);
+      console.log('Email from state:', email);
+      
       setIsPending(true);
       setError('');
-      const result = await customerLoginAction({
-        email: email,
-        password: data.password
-      });
-      if(result.success) {
-          onOpenChange(false);
-      } else {
-          setError(result.error || 'An unknown error occurred.');
+      
+      try {
+        const result = await customerLoginAction({
+          email: email,
+          password: data.password
+        });
+        
+        console.log('Login result:', result);
+        
+        if(result.success) {
+            console.log('Login successful, closing modal');
+            onOpenChange(false);
+        } else {
+            console.log('Login failed:', result.error);
+            setError(result.error || 'An unknown error occurred.');
+        }
+      } catch (err) {
+        console.error('Login error:', err);
+        setError('An error occurred. Please try again.');
       }
+      
       setIsPending(false);
     };
 
@@ -250,22 +272,37 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     });
 
     const handleSubmit = async (data: z.infer<typeof SignUpSchema>) => {
+      console.log('SignUp - handleSubmit called!');
+      console.log('SignUp form data:', data);
+      console.log('Email from state:', email);
+      console.log('Restaurant ID:', restaurantId);
+      
       setIsPending(true);
       setError('');
-      const result = await registerUserAction({
-        email: email,
-        password: data.password,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        restaurantId: restaurantId
-      });
+      
+      try {
+        const result = await registerUserAction({
+          email: email,
+          password: data.password,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          restaurantId: restaurantId
+        });
 
-      if (result.error) {
-        setError(result.error);
-      } else if(result.success) {
-        // User is now logged in, close the modal
-        onOpenChange(false);
+        console.log('RegisterUser result:', result);
+
+        if (result.error) {
+          console.log('Registration failed:', result.error);
+          setError(result.error);
+        } else if(result.success) {
+          console.log('Registration successful, closing modal');
+          onOpenChange(false);
+        }
+      } catch (err) {
+        console.error('Registration error:', err);
+        setError('An error occurred. Please try again.');
       }
+      
       setIsPending(false);
     };
 
