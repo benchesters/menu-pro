@@ -346,7 +346,6 @@ export async function resetPasswordAction(formData: FormData) {
 // --- CUSTOMER MOBILE LOGIN ---
 const RegisterUserSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8),
   restaurantId: z.number(),
 });
 
@@ -356,7 +355,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
     if (!validatedFields.success) {
         return { success: false, error: 'Invalid data.' };
     }
-    const { email, password, restaurantId } = validatedFields.data;
+    const { email, restaurantId } = validatedFields.data;
 
     try {
         const mongo = await clientPromise;
@@ -365,15 +364,26 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
 
         const existingUser = await usersCollection.findOne({ email, role: 'customer' });
         if (existingUser) {
+            // Re-send verification if user exists but is not verified
+            if (!existingUser.emailVerified) {
+                const token = randomBytes(32).toString('hex');
+                await usersCollection.updateOne(
+                    { _id: existingUser._id },
+                    { $set: { 
+                        'verificationToken.token': token, 
+                        'verificationToken.expires': new Date(Date.now() + 3600000) 
+                    } }
+                );
+                console.log(`Re-sent verification link for ${email}: /verify-email?token=${token}&restaurantId=${restaurantId}`);
+                return { success: true, token, restaurantId };
+            }
             return { success: false, error: 'An account with this email already exists.' };
         }
         
         const token = randomBytes(32).toString('hex');
-        const hashedPassword = await bcrypt.hash(password, 10);
 
         const newUser = {
             email,
-            password: hashedPassword,
             role: 'customer',
             emailVerified: null,
             createdAt: new Date(),
@@ -502,5 +512,3 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
     return { success: false, message: 'An unexpected error occurred during verification.' };
   }
 }
-
-    
