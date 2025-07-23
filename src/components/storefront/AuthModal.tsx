@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +13,6 @@ import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Loader2, Mail, Lock, User, X, CheckCircle, ExternalLink } from 'lucide-react';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { checkUserExistsAction, registerUserAction, customerLoginAction, requestPasswordResetAction } from '@/lib/actions/auth.actions';
-import { useRouter } from 'next/navigation';
 
 const EmailCheckSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
@@ -31,11 +29,6 @@ const SignUpSchema = z.object({
     password: passwordSchema,
 });
 
-const ForgotPasswordSchema = z.object({
-    email: z.string().email('Please enter a valid email.'),
-});
-
-
 interface AuthModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
@@ -48,23 +41,25 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
   const [resetToken, setResetToken] = useState<string | null>(null);
-  const router = useRouter();
-
 
   useEffect(() => {
       if (isOpen) {
-          setView('welcome');
-          setError('');
-          setEmail('');
+          resetToWelcome();
       }
   }, [isOpen]);
 
-  const handleSuccessfulLogin = () => {
-    onOpenChange(false);
-    router.refresh(); 
-  }
+  const resetToWelcome = () => {
+    setView('welcome');
+    setError('');
+    setEmail('');
+  };
   
-  // --- View Components ---
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      resetToWelcome();
+    }
+    onOpenChange(open);
+  };
 
   const SocialButton = ({ provider, icon, children, className }: { provider: string, icon: React.ReactNode, children: React.ReactNode, className?: string }) => (
     <Button variant="outline" className={`w-full h-12 text-base justify-center gap-3 ${className}`}>
@@ -118,12 +113,16 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     const onSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
       setIsPending(true);
       setError('');
-      const result = await checkUserExistsAction(data.email);
-      if (result.error) {
-        setError(result.error);
-      } else {
-        setEmail(data.email);
-        setView(result.exists ? 'login' : 'signup');
+      try {
+        const result = await checkUserExistsAction(data.email);
+        if (result.error) {
+          setError(result.error);
+        } else {
+          setEmail(data.email);
+          setView(result.exists ? 'login' : 'signup');
+        }
+      } catch (e) {
+        setError('An unexpected error occurred.');
       }
       setIsPending(false);
     };
@@ -152,7 +151,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       setError('');
       const result = await customerLoginAction({ email, password: data.password });
       if (result.success) {
-        handleSuccessfulLogin();
+        handleOpenChange(false);
       } else {
         setError(result.error || 'An unknown error occurred.');
       }
@@ -186,9 +185,9 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     const onSubmit = async (data: z.infer<typeof SignUpSchema>) => {
       setIsPending(true);
       setError('');
-      const result = await registerUserAction({ email, ...data });
+      const result = await registerUserAction({ email, restaurantId, ...data });
       if (result.success) {
-        handleSuccessfulLogin();
+        handleOpenChange(false);
       } else {
         setError(result.error || 'An unknown error occurred.');
       }
@@ -221,8 +220,8 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   };
   
   const ForgotPasswordView = () => {
-    const form = useForm<z.infer<typeof ForgotPasswordSchema>>({ resolver: zodResolver(ForgotPasswordSchema), defaultValues: { email } });
-    const onSubmit = async (data: z.infer<typeof ForgotPasswordSchema>) => {
+    const form = useForm<z.infer<typeof EmailCheckSchema>>({ resolver: zodResolver(EmailCheckSchema), defaultValues: { email } });
+    const onSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
       setIsPending(true);
       setError('');
       const result = await requestPasswordResetAction(data);
