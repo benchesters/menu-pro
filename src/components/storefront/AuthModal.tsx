@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -24,6 +23,10 @@ const LoginSchema = z.object({
   password: z.string().min(1, 'Password is required.'),
 });
 
+const SignUpSchema = z.object({
+  password: z.string().min(8, 'Password must be at least 8 characters.'),
+});
+
 interface AuthModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
@@ -31,7 +34,7 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
-  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'verify_email' | 'verification_sent' | 'signup'>('welcome');
+  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup' | 'verification_sent'>('welcome');
   const [authMethod, setAuthMethod] = useState<'login' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [isPending, setIsPending] = useState(false);
@@ -48,10 +51,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
   const loginForm = useForm<z.infer<typeof LoginSchema>>({
     resolver: zodResolver(LoginSchema),
-  });
-
-  const SignUpSchema = z.object({
-    password: z.string().min(8, 'Password must be at least 8 characters.'),
   });
 
   const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
@@ -82,8 +81,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
             setView('signup');
         } else {
             setError("No account found with this email. Please sign up.");
-            // Or automatically switch to sign up
-            // setView('verify_email');
         }
       }
     }
@@ -116,6 +113,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     setError('');
     emailCheckForm.reset();
     loginForm.reset();
+    signUpForm.reset();
   }
   
   const handleOpenChange = (open: boolean) => {
@@ -195,12 +193,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
             <form onSubmit={emailCheckForm.handleSubmit(handleEmailCheckSubmit)} className="space-y-4 mt-8">
                 <FormField control={emailCheckForm.control} name="email" render={({ field }) => (
                     <FormItem className="floating-label-input">
-                        <FormControl>
-                            <div className="relative control-wrapper">
-                                <Input placeholder=" " {...field} />
-                                <Label className="label pointer-events-none">Email</Label>
-                            </div>
-                        </FormControl>
+                        <div className="relative control-wrapper">
+                          <FormControl>
+                            <Input placeholder=" " {...field} />
+                          </FormControl>
+                          <Label className="label pointer-events-none">Email</Label>
+                        </div>
                         <FormMessage className="pt-1 pl-3" />
                     </FormItem>
                 )} />
@@ -238,12 +236,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                 <input type="hidden" {...loginForm.register("email")} value={email} />
                 <FormField control={loginForm.control} name="password" render={({ field }) => (
                     <FormItem className="floating-label-input">
-                        <FormControl>
-                           <div className="relative control-wrapper">
+                        <div className="relative control-wrapper">
+                          <FormControl>
                              <Input type="password" placeholder=" " {...field} />
-                             <Label className="label pointer-events-none">Password</Label>
-                           </div>
-                        </FormControl>
+                          </FormControl>
+                           <Label className="label pointer-events-none">Password</Label>
+                        </div>
                         <FormMessage className="pt-1 pl-3"/>
                     </FormItem>
                 )} />
@@ -276,15 +274,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
             control={signUpForm.control}
             name="password"
             render={({ field }) => (
-              <FormItem className="floating-label-input">
+              <FormItem>
+                 <Label>Password</Label>
                 <FormControl>
-                  <div className="relative control-wrapper">
-                    <Input type="password" placeholder=" " {...field} />
-                    <Label className="label pointer-events-none">Password</Label>
-                  </div>
+                  <Input type="password" placeholder="Must be at least 8 characters" {...field} />
                 </FormControl>
-                 <p className="text-xs text-muted-foreground pt-2 pl-3">Must be at least 8 characters</p>
-                <FormMessage className="pt-1 pl-3" />
+                <FormMessage />
               </FormItem>
             )}
           />
