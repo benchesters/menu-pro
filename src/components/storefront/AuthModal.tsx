@@ -107,7 +107,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   );
 
   const FacebookIcon = () => (
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"><path fill="#1877F2" d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
   );
 
   const AppleIcon = () => (
@@ -119,13 +119,13 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       <DialogTitle className="text-4xl font-bold text-center">Welcome!</DialogTitle>
       <p className="text-muted-foreground text-center -mt-2">Sign up or log in to continue</p>
       <div className="flex flex-col gap-3 pt-6">
+        <SocialButton provider="facebook" icon={<FacebookIcon />} className="bg-[#1877F2] text-white hover:bg-[#1877F2]/90 border-[#1877F2]">
+            Continue with Facebook
+        </SocialButton>
         <SocialButton provider="google" icon={<GoogleIcon />}>
             Continue with Google
         </SocialButton>
-         <SocialButton provider="facebook" icon={<FacebookIcon />}>
-            Continue with Facebook
-        </SocialButton>
-         <SocialButton provider="apple" icon={<AppleIcon />} className="border-primary">
+         <SocialButton provider="apple" icon={<AppleIcon />} className="bg-black text-white hover:bg-black/90">
             Continue with Apple
         </SocialButton>
       </div>
@@ -134,7 +134,10 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         <span className="text-muted-foreground text-sm">or</span>
         <Separator className="flex-1" />
       </div>
-       <Button className="w-full h-12 text-base font-semibold" onClick={() => { setView('email_check'); }}>Log in or sign up</Button>
+      <div className="space-y-3">
+         <Button className="w-full h-12 text-base font-semibold" onClick={() => { setView('email_check'); }}>Log in</Button>
+         <Button variant="outline" className="w-full h-12 text-base font-semibold" onClick={() => { setView('email_check'); }}>Sign up</Button>
+      </div>
     </>
   );
   
