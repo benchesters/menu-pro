@@ -344,93 +344,27 @@ export async function resetPasswordAction(formData: FormData) {
 
 
 // --- CUSTOMER MOBILE LOGIN ---
-export async function sendVerificationCodeAction(phoneNumber: string): Promise<{ success: boolean; error?: string }> {
-  noStore();
-  const validatedPhone = validator.isMobilePhone(phoneNumber);
-  if (!validatedPhone) {
-    return { success: false, error: 'Invalid phone number format.' };
-  }
-  
-  try {
-    const code = randomInt(100000, 999999).toString();
-    console.log(`Verification code for ${phoneNumber}: ${code}`);
-    
-    // Upsert user and code
-    const mongo = await clientPromise;
-    const db = mongo.db('Deegwa');
-    const usersCollection = db.collection('users');
-    
-    await usersCollection.updateOne(
-      { phoneNumber: phoneNumber, role: 'customer' },
-      {
-        $set: {
-          verificationCode: code,
-          verificationCodeExpires: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
-        },
-        $setOnInsert: {
-            phoneNumber: phoneNumber,
-            role: 'customer',
-            createdAt: new Date(),
-        }
-      },
-      { upsert: true }
-    );
-    
-    return { success: true };
-  } catch (e) {
-    console.error(e);
-    return { success: false, error: 'Failed to send verification code.' };
-  }
-}
 
-export async function verifyCodeAndLoginAction(
-  phoneNumber: string,
-  code: string
-): Promise<{ success: boolean; isNewUser?: boolean; error?: string }> {
-  noStore();
-  if (!validator.isMobilePhone(phoneNumber) || !/^\d{6}$/.test(code)) {
-    return { success: false, error: 'Invalid phone number or code.' };
-  }
-
-  try {
-    const mongo = await clientPromise;
-    const db = mongo.db('Deegwa');
-    const usersCollection = db.collection('users');
-
-    const user = await usersCollection.findOne({
-      phoneNumber: phoneNumber,
-      role: 'customer',
-      verificationCode: code,
-      verificationCodeExpires: { $gt: new Date() },
-    });
-    
-    if (!user) {
-      return { success: false, error: 'Invalid or expired verification code.' };
-    }
-    
-    const isNewUser = !user.name;
-
-    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-    session.isLoggedIn = true;
-    session.username = user.name || user.phoneNumber;
-    session.role = 'customer';
-    
-    await Promise.all([
-      usersCollection.updateOne({ _id: user._id }, { $unset: { verificationCode: "", verificationCodeExpires: "" } }),
-      session.save()
-    ]);
-    
-    if (isNewUser) {
-        return { success: true, isNewUser: true };
+export async function checkUserExistsAction(email: string): Promise<{ exists: boolean; error?: string }> {
+    noStore();
+    const validatedEmail = z.string().email().safeParse(email);
+    if (!validatedEmail.success) {
+        return { exists: false, error: 'Invalid email format.' };
     }
 
-    revalidatePath('/'); // Revalidate to update UI based on new session
-    return { success: true, isNewUser: false };
-    
-  } catch (e) {
-    console.error(e);
-    return { success: false, error: 'An unexpected error occurred.' };
-  }
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const usersCollection = db.collection('users');
+
+        const user = await usersCollection.findOne({ email: validatedEmail.data, role: 'customer' });
+        
+        return { exists: !!user };
+
+    } catch (e) {
+        console.error(e);
+        return { exists: false, error: 'A database error occurred.' };
+    }
 }
 
 const UserDetailsSchema = z.object({
