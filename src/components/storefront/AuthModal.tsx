@@ -182,9 +182,11 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                 <FormField control={emailCheckForm.control} name="email" render={({ field }) => (
                     <FormItem className="floating-label-input">
                         <FormControl>
-                          <Input placeholder=" " {...field} />
+                            <div className="relative control-wrapper">
+                                <Input placeholder=" " {...field} />
+                                <Label className="label pointer-events-none">Email</Label>
+                            </div>
                         </FormControl>
-                        <Label className="label">Email</Label>
                         <FormMessage className="pt-1 pl-3" />
                     </FormItem>
                 )} />
@@ -223,9 +225,11 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                 <FormField control={loginForm.control} name="password" render={({ field }) => (
                     <FormItem className="floating-label-input">
                         <FormControl>
-                          <Input type="password" placeholder=" " {...field} />
+                           <div className="relative control-wrapper">
+                             <Input type="password" placeholder=" " {...field} />
+                             <Label className="label pointer-events-none">Password</Label>
+                           </div>
                         </FormControl>
-                        <Label className="label">Password</Label>
                         <FormMessage className="pt-1 pl-3"/>
                     </FormItem>
                 )} />
