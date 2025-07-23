@@ -440,11 +440,8 @@ export async function verifyCodeAndLoginAction(phoneNumber: string, code: string
 const CustomerRegistrationSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
-  email: z.string().email('Please enter a valid email.'),
-  password: z.string().optional(),
-  restaurantId: z.number(),
-  usePassword: z.boolean(),
-  marketingConsent: z.boolean().default(false),
+  phoneNumber: z.string().min(1, 'Phone number is required.'),
+  email: z.string().email('Please enter a valid email.').optional().or(z.literal('')),
 });
 
 export async function registerUserAction(data: z.infer<typeof CustomerRegistrationSchema>) {
@@ -457,48 +454,44 @@ export async function registerUserAction(data: z.infer<typeof CustomerRegistrati
         return { success: false, error: errorMessage };
     }
 
-    const { firstName, lastName, email, password, restaurantId, usePassword, marketingConsent } = validatedFields.data;
+    const { firstName, lastName, phoneNumber, email } = validatedFields.data;
 
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const usersCollection = db.collection('users');
 
-        const existingEmail = await usersCollection.findOne({ email });
-        if (existingEmail) {
-            return { success: false, error: 'An account with this email already exists.' };
+        const existingPhone = await usersCollection.findOne({ phoneNumber: phoneNumber, role: 'customer' });
+        if (existingPhone) {
+            return { success: false, error: 'An account with this phone number already exists.' };
         }
-
-        const fullName = `${firstName} ${lastName}`;
-        const verificationToken = randomBytes(32).toString('hex');
+        if (email) {
+            const existingEmail = await usersCollection.findOne({ email });
+            if (existingEmail) {
+                return { success: false, error: 'An account with this email already exists.' };
+            }
+        }
         
-        const newUser: any = {
+        const fullName = `${firstName} ${lastName}`;
+        const newUser = {
             name: fullName,
+            phoneNumber,
             email,
             role: 'customer' as const,
-            emailVerified: false,
-            emailVerificationToken: verificationToken,
-            marketingConsent,
             createdAt: new Date(),
         };
 
-        if (usePassword && password) {
-            newUser.password = await bcrypt.hash(password, 10);
-        }
-
         await usersCollection.insertOne(newUser);
         
-        console.log(`
-            ===============================================
-            SIMULATING EMAIL VERIFICATION
-            -----------------------------------------------
-            User: ${fullName} (${email})
-            Token: ${verificationToken}
-            Simulated Link: http://localhost:3000/verify-email?token=${verificationToken}&restaurantId=${restaurantId}
-            ===============================================
-        `);
+        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+        session.isLoggedIn = true;
+        session.username = fullName;
+        session.role = 'customer';
+        await session.save();
 
-        return { success: true, token: verificationToken, restaurantId };
+        revalidatePath('/');
+        return { success: true };
+
     } catch (e: any) {
         console.error(e);
         return { success: false, error: 'A server error occurred during registration.' };
