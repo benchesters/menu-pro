@@ -476,3 +476,40 @@ export async function completeRegistrationAction(data: z.infer<typeof UserDetail
         return { success: false, error: 'Failed to complete registration.' };
     }
 }
+
+
+export async function verifyEmailAction(token: string): Promise<{ success: boolean; message: string }> {
+  noStore();
+  if (!token) return { success: false, message: 'No verification token provided.' };
+
+  try {
+    const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+    const user = await usersCollection.findOne({ 'verificationToken.token': token });
+
+    if (!user) {
+      return { success: false, message: 'This verification link is invalid.' };
+    }
+
+    if (user.verificationToken.expires < new Date()) {
+       await usersCollection.updateOne({ _id: user._id }, { $unset: { verificationToken: '' } });
+       return { success: false, message: 'This verification link has expired. Please try signing up again.' };
+    }
+    
+    await usersCollection.updateOne(
+      { _id: user._id },
+      { $set: { emailVerified: new Date() }, $unset: { verificationToken: '' } }
+    );
+    
+    // Log the user in
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    session.isLoggedIn = true;
+    session.username = user.email;
+    session.role = 'customer';
+    await session.save();
+
+    return { success: true, message: 'Your email has been successfully verified! You are now logged in.' };
+  } catch (error) {
+    console.error('Email verification error:', error);
+    return { success: false, message: 'An unexpected error occurred during verification.' };
+  }
+}
