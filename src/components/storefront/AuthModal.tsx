@@ -5,14 +5,15 @@ import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import Link from 'next/link';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Loader2, Mail, Lock, User, X } from 'lucide-react';
+import { ArrowLeft, Loader2, Mail, Lock, User, X, CheckCircle, ExternalLink } from 'lucide-react';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { checkUserExistsAction } from '@/lib/actions/auth.actions';
+import { checkUserExistsAction, registerUserAction } from '@/lib/actions/auth.actions';
 
 const EmailCheckSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
@@ -35,10 +36,12 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
-  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup'>('welcome');
+  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup' | 'verify_email' | 'verification_sent'>('welcome');
+  const [authMethod, setAuthMethod] = useState<'login' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
+  const [verificationData, setVerificationData] = useState<{ token: string; restaurantId: number } | null>(null);
 
   const emailCheckForm = useForm<z.infer<typeof EmailCheckSchema>>({
     resolver: zodResolver(EmailCheckSchema),
@@ -67,7 +70,11 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     if (result.error) {
       setError(result.error);
     } else {
-      setView(result.exists ? 'login' : 'signup');
+      if (result.exists) {
+        setView('login');
+      } else {
+        setView('signup');
+      }
     }
     setIsPending(false);
   };
@@ -76,8 +83,21 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     console.log('Login attempt:', data);
   };
   
-  const handleSignUpSubmit = (data: z.infer<typeof SignUpSchema>) => {
-    console.log('Sign up attempt:', data);
+  const handleSignUpSubmit = async (data: z.infer<typeof SignUpSchema>) => {
+    setIsPending(true);
+    setError('');
+    const result = await registerUserAction({
+      email: data.email,
+      password: data.password,
+      restaurantId: restaurantId
+    });
+    if (result.error) {
+      setError(result.error);
+    } else if(result.success && result.token) {
+      setVerificationData({ token: result.token, restaurantId });
+      setView('verification_sent');
+    }
+    setIsPending(false);
   };
 
   const resetToWelcome = () => {
@@ -135,8 +155,8 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         <Separator className="flex-1" />
       </div>
       <div className="space-y-3">
-         <Button className="w-full h-12 text-base font-semibold" onClick={() => { setView('email_check'); }}>Log in</Button>
-         <Button variant="outline" className="w-full h-12 text-base font-semibold" onClick={() => { setView('email_check'); }}>Sign up</Button>
+         <Button className="w-full h-12 text-base font-semibold" onClick={() => { setAuthMethod('login'); setView('email_check'); }}>Log in</Button>
+         <Button variant="outline" className="w-full h-12 text-base font-semibold" onClick={() => { setAuthMethod('signup'); setView('email_check'); }}>Sign up</Button>
       </div>
     </>
   );
@@ -239,6 +259,36 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     </>
   );
 
+  const VerificationSentView = () => (
+    <div className="text-center">
+      <div className="flex items-center justify-center mb-4">
+          <div className="flex items-center justify-center h-16 w-16 rounded-full bg-green-100 text-green-700">
+              <CheckCircle className="h-8 w-8" />
+          </div>
+      </div>
+      <h2 className="text-2xl font-bold">Verification Email Sent</h2>
+      <p className="text-muted-foreground mt-2">A verification link has been sent to {email}.</p>
+      
+      {process.env.NODE_ENV === 'development' && verificationData && (
+          <div className="p-4 bg-blue-500/10 rounded-md border border-blue-500/20 mt-6">
+              <p className="text-sm text-blue-800 text-left">
+                  This is a development environment. The reset link would normally be sent via email.
+              </p>
+              <div className="mt-2 text-left">
+                  <Link 
+                      href={`/verify-email?token=${verificationData.token}&restaurantId=${verificationData.restaurantId}`}
+                      target="_blank"
+                      className="font-medium text-blue-600 hover:underline break-all inline-flex items-center"
+                  >
+                      Click here to verify your email <ExternalLink className="ml-1.5 h-4 w-4"/>
+                  </Link>
+              </div>
+          </div>
+      )}
+      <Button onClick={() => onOpenChange(false)} className="mt-6 w-full">Got it</Button>
+    </div>
+  );
+
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md p-8">
@@ -246,6 +296,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         {view === 'email_check' && <EmailCheckView />}
         {view === 'login' && <LoginView />}
         {view === 'signup' && <SignUpView />}
+        {view === 'verification_sent' && <VerificationSentView />}
       </DialogContent>
     </Dialog>
   );

@@ -344,6 +344,61 @@ export async function resetPasswordAction(formData: FormData) {
 
 
 // --- CUSTOMER MOBILE LOGIN ---
+const RegisterUserSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+  restaurantId: z.number(),
+});
+
+export async function registerUserAction(data: z.infer<typeof RegisterUserSchema>) {
+    noStore();
+    const validatedFields = RegisterUserSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { success: false, error: 'Invalid data.' };
+    }
+    const { email, password, restaurantId } = validatedFields.data;
+
+    try {
+        const mongo = await clientPromise;
+        const db = mongo.db('Deegwa');
+        const usersCollection = db.collection('users');
+
+        const existingUser = await usersCollection.findOne({ email, role: 'customer' });
+        if (existingUser) {
+            return { success: false, error: 'An account with this email already exists.' };
+        }
+        
+        const token = randomBytes(32).toString('hex');
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        const newUser = {
+            email,
+            password: hashedPassword,
+            role: 'customer',
+            emailVerified: null,
+            createdAt: new Date(),
+            verificationToken: {
+                token: token,
+                expires: new Date(Date.now() + 3600000), // 1 hour
+            }
+        };
+
+        const result = await usersCollection.insertOne(newUser);
+        
+        if (!result.acknowledged) {
+            return { success: false, error: 'Failed to create user account.' };
+        }
+
+        console.log(`Verification link for ${email}: /verify-email?token=${token}&restaurantId=${restaurantId}`);
+
+        return { success: true, token, restaurantId };
+        
+    } catch (e) {
+        console.error(e);
+        return { success: false, error: 'An unexpected server error occurred.' };
+    }
+}
+
 
 export async function checkUserExistsAction(email: string): Promise<{ exists: boolean; error?: string }> {
     noStore();
