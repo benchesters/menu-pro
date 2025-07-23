@@ -47,7 +47,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
   const emailCheckForm = useForm<z.infer<typeof EmailCheckSchema>>({
     resolver: zodResolver(EmailCheckSchema),
-    defaultValues: { email: '' }
+    defaultValues: { email: '' },
   });
 
   const loginForm = useForm<z.infer<typeof LoginSchema>>({
@@ -117,6 +117,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     setError('');
     emailCheckForm.reset();
     loginForm.reset();
+    signUpForm.reset();
   }
   
   const handleOpenChange = (open: boolean) => {
