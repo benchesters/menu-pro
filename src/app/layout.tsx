@@ -32,20 +32,26 @@ export default async function RootLayout({
 
   const isPublicMenuPath = /^\/\d+$/.test(pathname);
   const isAuthPage = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email'].includes(pathname);
-  
-  // A page is considered an "app page" if it is NOT a public menu or an auth page.
+  const isCustomerAccountPage = pathname.startsWith('/account');
+
+  // A page is considered an "app page" if it is NOT a public menu, an auth page, or a customer account page.
   // This determines whether to show the main application layout (sidebar, header, etc.).
-  const isAppPage = !isPublicMenuPath && !isAuthPage;
+  const isAppPage = !isPublicMenuPath && !isAuthPage && !isCustomerAccountPage;
   
   // Conditionally fetch data only for app pages to avoid running server logic on public pages.
   let session: IronSession<SessionData> | null = null;
   let restaurants: Awaited<ReturnType<typeof getRestaurantList>> = [];
-  if (isAppPage) {
+
+  // Fetch session for any page that is NOT a public menu page, as auth status might be needed.
+  if (!isPublicMenuPath) {
     session = await getIronSession<SessionData>(await cookies(), sessionOptions);
-    if (session.isLoggedIn && session.role === 'client' && session.restaurantId) {
+  }
+  
+  if (isAppPage) {
+    if (session?.isLoggedIn && session.role === 'client' && session.restaurantId) {
         const restaurant = await getRestaurantHeaderData(session.restaurantId);
         restaurants = restaurant ? [restaurant] : [];
-    } else if (session.isLoggedIn && session.role === 'admin') { 
+    } else if (session?.isLoggedIn && session.role === 'admin') { 
         restaurants = await getRestaurantList();
     }
   }
@@ -61,7 +67,7 @@ export default async function RootLayout({
         className={cn(
             "font-body antialiased", 
             isAppPage ? "bg-muted/40" : "bg-background",
-            isPublicMenuPath && "bg-gray-100"
+            (isPublicMenuPath || isCustomerAccountPage) && "bg-gray-100"
         )} 
         suppressHydrationWarning
       >
@@ -78,7 +84,7 @@ export default async function RootLayout({
                   </SidebarInset>
                 </SidebarProvider>
               ) : (
-                // Render only the page content for public pages
+                // Render only the page content for public/customer pages
                 children
               )}
               <Toaster />

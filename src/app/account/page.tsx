@@ -4,18 +4,25 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { getIronSession } from 'iron-session';
+import { cookies } from 'next/headers';
+import { sessionOptions, type SessionData } from '@/lib/session';
+import { TopBar } from '@/components/storefront/TopBar';
+import { getRestaurantData } from '@/lib/data';
 
-export default function AccountPage() {
+export default async function AccountPage() {
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+
+    // A placeholder restaurant is needed for the TopBar component.
+    // In a real scenario, you might fetch this based on the user's last order or a default.
+    const restaurant = await getRestaurantData(99999)
+
   return (
-    <div className="bg-gray-50 min-h-screen">
-       <header className="bg-white shadow-sm py-3 px-4 sticky top-0 z-30">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-           <h1 className="text-xl font-bold">My Profile</h1>
-           <div></div>
-        </div>
-      </header>
+    <div className="bg-gray-100 min-h-screen">
+       {restaurant && <TopBar restaurant={restaurant} cartItemCount={0} onCartClick={() => {}} isLoggedIn={session.isLoggedIn} username={session.username}/>}
 
       <main className="max-w-4xl mx-auto py-8 px-4 space-y-8">
+         <h1 className="text-3xl font-bold">My Profile</h1>
         {/* Profile Section */}
         <Card>
           <CardHeader>
@@ -120,4 +127,3 @@ export default function AccountPage() {
     </div>
   );
 }
-
