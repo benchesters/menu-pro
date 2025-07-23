@@ -44,7 +44,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
   const emailCheckForm = useForm<z.infer<typeof EmailCheckSchema>>({
     resolver: zodResolver(EmailCheckSchema),
-    mode: 'onChange',
     defaultValues: {
       email: '',
     }
@@ -204,7 +203,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
                     </FormItem>
                 )} />
                 {error && <p className="text-sm text-destructive pl-3">{error}</p>}
-                <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending || !emailCheckForm.formState.isValid}>
+                <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending || !emailCheckForm.formState.isDirty}>
                     {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Continue
                 </Button>
@@ -335,3 +334,5 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     </Dialog>
   );
 }
+
+    
