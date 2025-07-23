@@ -248,12 +248,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
             <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
                 <ArrowLeft className="h-5 w-5" />
             </Button>
-            <h2 className="text-2xl font-bold">Sign up</h2>
+            <h2 className="text-2xl font-bold text-center flex-1">Sign up</h2>
             <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
                 <X className="h-5 w-5" />
             </Button>
         </div>
-        <p className="text-sm text-muted-foreground mb-4">Creating a new account for <span className="font-semibold text-foreground">{email}</span>.</p>
+        <p className="text-sm text-muted-foreground mb-4 text-center">Creating a new account for <span className="font-semibold text-foreground">{email}</span>.</p>
         <Form {...signUpForm}>
             <form onSubmit={signUpForm.handleSubmit(handleSignUpSubmit)} className="space-y-4">
                 <input type="hidden" {...signUpForm.register("email")} value={email} />
@@ -316,5 +316,3 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     </Dialog>
   );
 }
-
-    
