@@ -479,7 +479,7 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
       return { success: false, message: 'This verification link is invalid.' };
     }
 
-    if (user.verificationToken.expires < new Date()) {
+    if (new Date() > new Date(user.verificationToken.expires)) {
        await usersCollection.updateOne({ _id: user._id }, { $unset: { verificationToken: '' } });
        return { success: false, message: 'This verification link has expired. Please try signing up again.' };
     }

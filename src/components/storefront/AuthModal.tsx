@@ -203,21 +203,33 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
   const LoginView = () => (
     <>
-        <div className="flex items-center gap-2 mb-4">
+        <div className="flex items-center justify-between mb-4">
             <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
                 <ArrowLeft className="h-5 w-5" />
             </Button>
-             <DialogTitle className="text-2xl font-bold">Log in</DialogTitle>
+            <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
+                <X className="h-5 w-5" />
+            </Button>
         </div>
-        <p className="text-sm text-muted-foreground mb-4">Logging in as <span className="font-semibold text-foreground">{email}</span>.</p>
+        <div className="text-center space-y-4">
+            <div className="inline-block bg-pink-100 p-3 rounded-full">
+                <div className="inline-block bg-pink-200 p-3 rounded-full">
+                    <Lock className="h-8 w-8 text-primary" />
+                </div>
+            </div>
+            <h2 className="text-3xl font-bold">Enter your password</h2>
+            <p className="text-muted-foreground">Welcome back! You're logging in as <strong className="text-foreground">{email}</strong>.</p>
+        </div>
         <Form {...loginForm}>
-            <form onSubmit={loginForm.handleSubmit(handleLoginSubmit)} className="space-y-4">
+            <form onSubmit={loginForm.handleSubmit(handleLoginSubmit)} className="space-y-4 mt-8">
                 <input type="hidden" {...loginForm.register("email")} value={email} />
                 <FormField control={loginForm.control} name="password" render={({ field }) => (
-                    <FormItem>
-                        <Label>Password</Label>
-                        <FormControl><Input type="password" {...field} /></FormControl>
-                        <FormMessage />
+                    <FormItem className="floating-label-input">
+                        <FormControl>
+                          <Input type="password" placeholder=" " {...field} />
+                        </FormControl>
+                        <Label className="label">Password</Label>
+                        <FormMessage className="pt-1 pl-3"/>
                     </FormItem>
                 )} />
                  {error && <p className="text-sm text-destructive">{error}</p>}
@@ -232,11 +244,14 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   
   const SignUpView = () => (
      <>
-        <div className="flex items-center gap-2 mb-4">
+        <div className="flex items-center justify-between mb-4">
             <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
                 <ArrowLeft className="h-5 w-5" />
             </Button>
-             <DialogTitle className="text-2xl font-bold">Sign up</DialogTitle>
+            <h2 className="text-2xl font-bold">Sign up</h2>
+            <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
+                <X className="h-5 w-5" />
+            </Button>
         </div>
         <p className="text-sm text-muted-foreground mb-4">Creating a new account for <span className="font-semibold text-foreground">{email}</span>.</p>
         <Form {...signUpForm}>
