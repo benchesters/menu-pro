@@ -318,7 +318,7 @@ export async function resetPasswordAction(formData: FormData) {
     }
     
     if (!userToReset) {
-      return redirect(`/reset-password?error=Invalid token.`);
+      return redirect(`/reset-password?token=${token}&error=Invalid token.`);
     }
 
     const newHashedPassword = await bcrypt.hash(password, 10);
@@ -544,7 +544,7 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
     return { success: true, message: 'Your email has been successfully verified! You are now logged in.' };
   } catch (error) {
     console.error('Email verification error:', error);
-    return { success: false, message: 'An unexpected error occurred.' };
+    return { success: false, message: 'An unexpected error occurred during verification.' };
   }
 }
     
