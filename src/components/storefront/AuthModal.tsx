@@ -24,10 +24,6 @@ const LoginSchema = z.object({
   password: z.string().min(1, 'Password is required.'),
 });
 
-const SignUpSchema = z.object({
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
-});
-
 interface AuthModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
@@ -35,7 +31,7 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
-  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup' | 'verification_sent'>('welcome');
+  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'verify_email' | 'verification_sent'>('welcome');
   const [authMethod, setAuthMethod] = useState<'login' | 'signup'>('signup');
   const [email, setEmail] = useState('');
   const [isPending, setIsPending] = useState(false);
@@ -45,7 +41,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const emailCheckForm = useForm<z.infer<typeof EmailCheckSchema>>({
     resolver: zodResolver(EmailCheckSchema),
     defaultValues: {
-      email: '',
+        email: ''
     }
   });
 
@@ -53,13 +49,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     resolver: zodResolver(LoginSchema),
   });
 
-  const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
-    resolver: zodResolver(SignUpSchema),
-    defaultValues: {
-      password: '',
-    }
-  });
-  
   useEffect(() => {
       if (isOpen) {
           resetToWelcome();
@@ -77,11 +66,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       if (result.exists) {
         setView('login');
       } else {
-        if (authMethod === 'signup') {
-            setView('signup');
-        } else {
-            setError("No account found with this email. Please sign up.");
-        }
+        setView('verify_email');
       }
     }
     setIsPending(false);
@@ -90,15 +75,15 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const handleLoginSubmit = (data: z.infer<typeof LoginSchema>) => {
     console.log('Login attempt:', data);
   };
-  
-  const handleSignUpSubmit = async (data: z.infer<typeof SignUpSchema>) => {
+
+  const handleSendVerification = async () => {
     setIsPending(true);
     setError('');
     const result = await registerUserAction({
       email: email,
-      password: data.password,
       restaurantId: restaurantId
     });
+
     if (result.error) {
       setError(result.error);
     } else if(result.success && result.token) {
@@ -113,7 +98,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     setError('');
     emailCheckForm.reset();
     loginForm.reset();
-    signUpForm.reset();
   }
   
   const handleOpenChange = (open: boolean) => {
@@ -255,9 +239,9 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     </>
   );
 
-  const SignUpView = () => (
+  const VerifyEmailView = () => (
     <>
-      <div className="flex items-center justify-between mb-4">
+       <div className="flex items-center justify-between mb-4">
           <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
               <ArrowLeft className="h-5 w-5" />
           </Button>
@@ -266,33 +250,22 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
               <X className="h-5 w-5" />
           </Button>
       </div>
-      <p className="text-muted-foreground text-center mb-6">Creating a new account for <strong className="text-foreground">{email}</strong></p>
-
-      <Form {...signUpForm}>
-        <form onSubmit={signUpForm.handleSubmit(handleSignUpSubmit)} className="space-y-4">
-          <FormField
-            control={signUpForm.control}
-            name="password"
-            render={({ field }) => (
-              <FormItem>
-                 <Label>Password</Label>
-                <FormControl>
-                  <Input type="password" placeholder="Must be at least 8 characters" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          {error && <p className="text-sm text-destructive pl-3">{error}</p>}
-          <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending || !signUpForm.formState.isValid}>
+      <div className="text-center space-y-4">
+            <div className="inline-block bg-pink-100 p-3 rounded-full">
+                <div className="inline-block bg-pink-200 p-3 rounded-full">
+                    <Mail className="h-8 w-8 text-primary" />
+                </div>
+            </div>
+            <h2 className="text-3xl font-bold">Verify your email</h2>
+            <p className="text-muted-foreground">We need to confirm it's you. Click the button below to send a verification link to <strong className="text-foreground">{email}</strong>.</p>
+        </div>
+         <Button onClick={handleSendVerification} className="w-full h-12 text-base font-semibold mt-8" disabled={isPending}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Create account
-          </Button>
-        </form>
-      </Form>
+            Send verification email
+        </Button>
     </>
   );
-  
+
   const VerificationSentView = () => (
     <div className="text-center">
       <div className="flex items-center justify-center mb-4">
@@ -328,7 +301,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         {view === 'welcome' && <WelcomeView />}
         {view === 'email_check' && <EmailCheckView />}
         {view === 'login' && <LoginView />}
-        {view === 'signup' && <SignUpView />}
+        {view === 'verify_email' && <VerifyEmailView />}
         {view === 'verification_sent' && <VerificationSentView />}
       </DialogContent>
     </Dialog>

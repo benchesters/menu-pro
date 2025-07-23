@@ -346,7 +346,6 @@ export async function resetPasswordAction(formData: FormData) {
 // --- CUSTOMER MOBILE LOGIN ---
 const RegisterUserSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8),
   restaurantId: z.number(),
 });
 
@@ -356,7 +355,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
     if (!validatedFields.success) {
         return { success: false, error: 'Invalid data.' };
     }
-    const { email, password, restaurantId } = validatedFields.data;
+    const { email, restaurantId } = validatedFields.data;
 
     try {
         const mongo = await clientPromise;
@@ -369,11 +368,10 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         }
         
         const token = randomBytes(32).toString('hex');
-        const hashedPassword = await bcrypt.hash(password, 10);
-
+        
         const newUser = {
             email,
-            password: hashedPassword,
+            password: '', // No password set at this stage
             role: 'customer' as const,
             emailVerified: null,
             createdAt: new Date(),
