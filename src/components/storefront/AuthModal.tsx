@@ -121,7 +121,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         <span className="text-muted-foreground text-sm">or</span>
         <Separator className="flex-1" />
       </div>
-       <Button className="w-full h-12 text-base font-semibold" onClick={() => { setView('email_check'); setAuthMethod('login'); }}>Log in or sign up</Button>
+       <Button className="w-full h-12 text-base font-semibold" onClick={() => { setView('email_check'); }}>Log in or sign up</Button>
     </>
   );
   
