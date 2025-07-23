@@ -83,8 +83,17 @@ export async function loginAction(formData: FormData) {
 
 export async function logoutAction() {
   const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  const currentRole = session.role;
+  
   session.destroy();
-  redirect('/login');
+
+  if (currentRole === 'customer') {
+    // For customers, redirect to the homepage or a specific public page
+    redirect('/'); 
+  } else {
+    // For admins/clients, redirect to the admin login page
+    redirect('/login');
+  }
 }
 
 const passwordSchema = z.string().min(8, { message: 'Password must be at least 8 characters long.' })
