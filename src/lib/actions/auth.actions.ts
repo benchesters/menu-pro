@@ -212,9 +212,16 @@ const RequestResetSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
 });
 
-export async function requestPasswordResetAction(validatedData: z.infer<typeof RequestResetSchema>) {
-  noStore();
-  const { email } = validatedData;
+export async function requestPasswordResetAction(formData: FormData) {
+  const validatedFields = RequestResetSchema.safeParse(
+    Object.fromEntries(formData.entries())
+  );
+  if (!validatedFields.success) {
+    // Silently fail to prevent email enumeration
+    return redirect('/forgot-password?status=success');
+  }
+
+  const { email } = validatedFields.data;
   let tokenForRedirect = '';
 
   try {
@@ -240,9 +247,11 @@ export async function requestPasswordResetAction(validatedData: z.infer<typeof R
     }
   } catch (error) {
     console.error('Password reset request error:', error);
+    // Also fail silently on server error
   }
   
-  return { token: tokenForRedirect };
+  // Always redirect to success to prevent user enumeration
+  redirect(`/forgot-password?status=success&token=${tokenForRedirect}`);
 }
 
 export async function verifyResetTokenAction(token: string) {
@@ -335,154 +344,135 @@ export async function resetPasswordAction(formData: FormData) {
 
 
 // --- CUSTOMER MOBILE LOGIN ---
-
-export async function checkEmailExists(email: string) {
-    noStore();
-    try {
-        const usersCollection = (await clientPromise).db('Deegwa').collection('users');
-        const user = await usersCollection.findOne({ email, role: 'customer' });
-        return { exists: !!user, hasPassword: !!user?.password };
-    } catch (e) {
-        console.error('Failed to check email:', e);
-        return { exists: false, hasPassword: false, error: 'Database error' };
-    }
+export async function sendVerificationCodeAction(phoneNumber: string): Promise<{ success: boolean; error?: string }> {
+  noStore();
+  const validatedPhone = validator.isMobilePhone(phoneNumber);
+  if (!validatedPhone) {
+    return { success: false, error: 'Invalid phone number format.' };
+  }
+  
+  try {
+    const code = randomInt(100000, 999999).toString();
+    console.log(`Verification code for ${phoneNumber}: ${code}`);
+    
+    // Upsert user and code
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+    
+    await usersCollection.updateOne(
+      { phoneNumber: phoneNumber, role: 'customer' },
+      {
+        $set: {
+          verificationCode: code,
+          verificationCodeExpires: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
+        },
+        $setOnInsert: {
+            phoneNumber: phoneNumber,
+            role: 'customer',
+            createdAt: new Date(),
+        }
+      },
+      { upsert: true }
+    );
+    
+    return { success: true };
+  } catch (e) {
+    console.error(e);
+    return { success: false, error: 'Failed to send verification code.' };
+  }
 }
 
-export async function modalLoginAction(email: string, password: string): Promise<{success: boolean, error?: string}> {
+export async function verifyCodeAndLoginAction(
+  phoneNumber: string,
+  code: string
+): Promise<{ success: boolean; isNewUser?: boolean; error?: string }> {
   noStore();
-  const mongo = await clientPromise;
-  const db = mongo.db('Deegwa');
-  const usersCollection = db.collection('users');
-  
-  const user = await usersCollection.findOne({ email: email, role: 'customer' });
-
-  if (!user || !user.password || !(await bcrypt.compare(password, user.password))) {
-    return { success: false, error: "Invalid credentials" };
+  if (!validator.isMobilePhone(phoneNumber) || !/^\d{6}$/.test(code)) {
+    return { success: false, error: 'Invalid phone number or code.' };
   }
 
-  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-  session.isLoggedIn = true;
-  session.username = user.name;
-  session.role = 'customer';
-  await session.save();
+  try {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
 
-  return { success: true };
-}
+    const user = await usersCollection.findOne({
+      phoneNumber: phoneNumber,
+      role: 'customer',
+      verificationCode: code,
+      verificationCodeExpires: { $gt: new Date() },
+    });
+    
+    if (!user) {
+      return { success: false, error: 'Invalid or expired verification code.' };
+    }
+    
+    const isNewUser = !user.name;
 
-// -- CUSTOMER REGISTRATION --
-const CustomerRegistrationSchema = z.object({
-  firstName: z.string().min(1, 'First name is required.').optional(),
-  lastName: z.string().min(1, 'Last name is required.').optional(),
-  email: z.string().email('Please enter a valid email.'),
-  password: z.string().optional(),
-  marketingConsent: z.boolean().optional(),
-});
-
-export async function registerUserAction(data: z.infer<typeof CustomerRegistrationSchema>) {
-    noStore();
-    const validatedFields = CustomerRegistrationSchema.safeParse(data);
-
-    if (!validatedFields.success) {
-        const firstError = validatedFields.error.flatten().fieldErrors;
-        const errorMessage = Object.values(firstError)[0]?.[0] || 'Invalid data provided.';
-        return { success: false, error: errorMessage };
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    session.isLoggedIn = true;
+    session.username = user.name || user.phoneNumber;
+    session.role = 'customer';
+    
+    await Promise.all([
+      usersCollection.updateOne({ _id: user._id }, { $unset: { verificationCode: "", verificationCodeExpires: "" } }),
+      session.save()
+    ]);
+    
+    if (isNewUser) {
+        return { success: true, isNewUser: true };
     }
 
-    const { firstName, lastName, email, password, marketingConsent } = validatedFields.data;
+    revalidatePath('/'); // Revalidate to update UI based on new session
+    return { success: true, isNewUser: false };
+    
+  } catch (e) {
+    console.error(e);
+    return { success: false, error: 'An unexpected error occurred.' };
+  }
+}
+
+const UserDetailsSchema = z.object({
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
+  email: z.string().email('Please enter a valid email.').optional().or(z.literal('')),
+  phoneNumber: z.string().refine(validator.isMobilePhone),
+});
+
+export async function completeRegistrationAction(data: z.infer<typeof UserDetailsSchema>) {
+    const validatedFields = UserDetailsSchema.safeParse(data);
+    if (!validatedFields.success) {
+        return { success: false, error: 'Invalid data.' };
+    }
 
     try {
+        const { firstName, lastName, email, phoneNumber } = validatedFields.data;
+        
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const usersCollection = db.collection('users');
-
-        const existingUser = await usersCollection.findOne({ email });
-        if (existingUser) {
-            return { success: false, error: 'An account with this email already exists.' };
-        }
         
-        let hashedPassword;
-        if (password) {
-            hashedPassword = await bcrypt.hash(password, 10);
-        }
+        const result = await usersCollection.updateOne(
+            { phoneNumber: phoneNumber, role: 'customer' },
+            { $set: { name: `${firstName} ${lastName}`, email: email || '' } }
+        );
 
-        const newUser: any = {
-            email: email,
-            role: 'customer' as const,
-            createdAt: new Date(),
-            marketingConsent: marketingConsent || false,
-        };
-        
-        if (firstName && lastName) {
-            newUser.name = `${firstName} ${lastName}`;
-        }
-        if (hashedPassword) {
-            newUser.password = hashedPassword;
+        if (result.matchedCount === 0) {
+            return { success: false, error: 'User not found.' };
         }
 
-        if (!firstName) { // This is the first step: creating a placeholder user to get verification token
-            const token = randomBytes(32).toString('hex');
-            newUser.emailVerificationToken = token;
-            
-            const result = await usersCollection.insertOne(newUser);
-            const restaurantId = result.insertedId.toString(); // Not a real restaurant ID, but needed for URL
-            
-            const verifyUrl = `/verify-email?token=${token}&restaurantId=${restaurantId}`;
-            console.log(`Verification link for ${email}: ${verifyUrl}`);
-
-            return { success: true, token, restaurantId };
-        }
-        
-        // This is the second step: user has provided details
-        await usersCollection.updateOne({ email: email }, { $set: newUser }, { upsert: true });
-        
         const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-        session.isLoggedIn = true;
-        session.username = newUser.name;
-        session.role = 'customer';
+        session.username = `${firstName} ${lastName}`;
         await session.save();
 
         revalidatePath('/');
         return { success: true };
-
     } catch (e: any) {
-        console.error(e);
-        return { success: false, error: 'A server error occurred during registration.' };
-    }
-}
-
-export async function verifyEmailAction(token: string) {
-    noStore();
-    if (!token) return { success: false, message: 'Verification token is missing.' };
-
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        const usersCollection = db.collection('users');
-
-        const user = await usersCollection.findOne({ emailVerificationToken: token });
-
-        if (!user) {
-            return { success: false, message: 'This verification link is invalid or has already been used.' };
+        if (e.code === 11000) { // duplicate key error for email
+            return { success: false, error: 'This email address is already in use.' };
         }
-
-        await usersCollection.updateOne(
-            { _id: user._id },
-            { 
-                $set: { emailVerified: true },
-                $unset: { emailVerificationToken: "" }
-            }
-        );
-        
-        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-        session.isLoggedIn = true;
-        session.username = user.email; // Use email as username until they set their name
-        session.role = 'customer';
-        await session.save();
-
-        return { success: true, message: 'Email verified! Please complete your details to log in.' };
-
-    } catch (error) {
-        console.error('Email verification error:', error);
-        return { success: false, message: 'An unexpected server error occurred.' };
+        console.error(e);
+        return { success: false, error: 'Failed to complete registration.' };
     }
 }
