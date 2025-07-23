@@ -19,13 +19,11 @@ const EmailCheckSchema = z.object({
 });
 
 const LoginSchema = z.object({
-  email: z.string().email(),
   password: z.string().min(1, 'Password is required.'),
 });
 
 const passwordSchema = z.string().min(8, { message: 'Must be at least 8 characters.' });
 const SignUpSchema = z.object({
-    email: z.string().email(),
     password: passwordSchema,
 });
 
@@ -51,12 +49,10 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
   const loginForm = useForm<z.infer<typeof LoginSchema>>({
     resolver: zodResolver(LoginSchema),
-    defaultValues: { email: '', password: '' },
   });
 
   const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
       resolver: zodResolver(SignUpSchema),
-      defaultValues: { email: '', password: '' },
   });
 
   useEffect(() => {
@@ -64,14 +60,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           resetToWelcome();
       }
   }, [isOpen]);
-
-  // Set email in forms when email changes
-  useEffect(() => {
-    if (email) {
-      loginForm.setValue('email', email);
-      signUpForm.setValue('email', email);
-    }
-  }, [email, loginForm, signUpForm]);
 
   const handleEmailCheckSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
     setIsPending(true);
@@ -93,7 +81,10 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const handleLoginSubmit = async (data: z.infer<typeof LoginSchema>) => {
     setIsPending(true);
     setError('');
-    const result = await customerLoginAction(data);
+    const result = await customerLoginAction({
+      email: email,
+      password: data.password
+    });
     if(result.success) {
         onOpenChange(false);
         // Optionally refresh page state or show a success message
@@ -107,7 +98,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     setIsPending(true);
     setError('');
     const result = await registerUserAction({
-      email: data.email,
+      email: email,
       password: data.password,
       restaurantId: restaurantId
     });
@@ -247,9 +238,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         </div>
         <Form {...loginForm}>
             <form onSubmit={loginForm.handleSubmit(handleLoginSubmit)} className="space-y-4 mt-8">
-                <FormField control={loginForm.control} name="email" render={({ field }) => (
-                    <input type="hidden" {...field} />
-                )} />
                 <FormField control={loginForm.control} name="password" render={({ field }) => (
                     <FormItem className="floating-label-input">
                         <div className="relative control-wrapper">
@@ -292,9 +280,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         </div>
          <Form {...signUpForm}>
             <form onSubmit={signUpForm.handleSubmit(handleSignUpSubmit)} className="space-y-4 mt-8">
-                <FormField control={signUpForm.control} name="email" render={({ field }) => (
-                    <input type="hidden" {...field} />
-                )} />
                 <FormField control={signUpForm.control} name="password" render={({ field }) => (
                      <FormItem className="floating-label-input">
                         <div className="relative control-wrapper">
@@ -333,7 +318,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
               </p>
               <div className="mt-2 text-left">
                   <Link 
-                      href={`/verify-email?token=${verificationData.token}&restaurantId=${restaurantId}`}
+                      href={`/verify-email?token=${verificationData.token}&restaurantId=${verificationData.restaurantId}`}
                       className="font-medium text-blue-600 hover:underline break-all inline-flex items-center"
                   >
                       Click here to verify your email <ExternalLink className="ml-1.5 h-4 w-4"/>
