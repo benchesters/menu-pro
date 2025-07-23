@@ -1,3 +1,4 @@
+
 'use server';
 
 import { z } from 'zod';
@@ -211,13 +212,11 @@ const RequestResetSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
 });
 
-export async function requestPasswordResetAction(formData: FormData) {
-  const validatedFields = RequestResetSchema.safeParse(
-    Object.fromEntries(formData.entries())
-  );
+export async function requestPasswordResetAction(formData: z.infer<typeof RequestResetSchema>) {
+  const validatedFields = RequestResetSchema.safeParse(formData);
   if (!validatedFields.success) {
     // Silently fail to prevent email enumeration
-    return redirect('/forgot-password?status=success');
+     return { success: true, token: null };
   }
 
   const { email } = validatedFields.data;
@@ -249,8 +248,7 @@ export async function requestPasswordResetAction(formData: FormData) {
     // Also fail silently on server error
   }
   
-  // Always redirect to success to prevent user enumeration
-  redirect(`/forgot-password?status=success&token=${tokenForRedirect}`);
+  return { success: true, token: tokenForRedirect };
 }
 
 export async function verifyResetTokenAction(token: string) {
@@ -462,8 +460,6 @@ export async function customerLoginAction(data: z.infer<typeof CustomerLoginSche
     session.role = 'customer';
     await session.save();
 
-    revalidatePath('/account');
-
     return { success: true };
 }
 
@@ -546,6 +542,6 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
     return { success: true, message: 'Your email has been successfully verified! You are now logged in.' };
   } catch (error) {
     console.error('Email verification error:', error);
-    return { success: false, message: 'An unexpected error occurred during verification.' };
+    return { success: false, message: 'An unexpected server error occurred during verification.' };
   }
 }

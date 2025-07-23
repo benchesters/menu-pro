@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -109,7 +109,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   );
 
   const EmailCheckView = () => {
-    const emailForm = useForm<z.infer<typeof EmailCheckSchema>>({ resolver: zodResolver(EmailCheckSchema) });
+    const form = useForm<z.infer<typeof EmailCheckSchema>>({ resolver: zodResolver(EmailCheckSchema), defaultValues: { email } });
     const onSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
       setIsPending(true);
       setError('');
@@ -129,9 +129,9 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     return (
       <ViewWrapper onBack={() => setView('welcome')}>
         <IconHeader icon={Mail} title="What's your email?" description="We'll check if you have an account." />
-        <Form {...emailForm}>
-          <form onSubmit={emailForm.handleSubmit(onSubmit)} className="space-y-4 mt-8">
-            <FormField control={emailForm.control} name="email" render={({ field }) => (
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-8">
+            <FormField control={form.control} name="email" render={({ field }) => (
               <FloatingLabelInput formLabel="Email" field={field} />
             )} />
             {error && <p className="text-sm text-destructive pl-3">{error}</p>}
@@ -151,7 +151,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       setError('');
       const result = await customerLoginAction({ email, password: data.password });
       if (result.success) {
-        handleOpenChange(false);
+        window.location.reload();
       } else {
         setError(result.error || 'An unknown error occurred.');
       }
@@ -185,9 +185,10 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     const onSubmit = async (data: z.infer<typeof SignUpSchema>) => {
       setIsPending(true);
       setError('');
+      // @ts-ignore
       const result = await registerUserAction({ email, restaurantId, ...data });
       if (result.success) {
-        handleOpenChange(false);
+        window.location.reload();
       } else {
         setError(result.error || 'An unknown error occurred.');
       }
