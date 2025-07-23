@@ -346,6 +346,8 @@ export async function resetPasswordAction(formData: FormData) {
 const RegisterUserSchema = z.object({
   email: z.string().email(),
   password: passwordSchema,
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
   restaurantId: z.number(),
 });
 
@@ -355,7 +357,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
     if (!validatedFields.success) {
         return { success: false, error: 'Invalid data.' };
     }
-    const { email, password, restaurantId } = validatedFields.data;
+    const { email, password, firstName, lastName, restaurantId } = validatedFields.data;
     const session = await getIronSession<SessionData>(cookies(), sessionOptions);
 
     try {
@@ -369,10 +371,12 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         }
         
         const hashedPassword = await bcrypt.hash(password, 10);
+        const fullName = `${firstName} ${lastName}`;
         
         const newUser = {
             email,
             password: hashedPassword,
+            name: fullName,
             role: 'customer' as const,
             emailVerified: new Date(), // Auto-verify for now
             createdAt: new Date(),
@@ -386,11 +390,11 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         
         // Log the user in immediately
         session.isLoggedIn = true;
-        session.username = email;
+        session.username = fullName;
         session.role = 'customer';
         await session.save();
 
-        return { success: true, token: null }; // No token needed now
+        return { success: true };
         
     } catch (e) {
         console.error(e);

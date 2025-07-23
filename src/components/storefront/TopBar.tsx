@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -12,19 +11,19 @@ import Link from 'next/link';
 import { AuthModal } from './AuthModal';
 import { logoutAction } from '@/lib/actions/auth.actions';
 import { LogoutButton } from '../auth/LogoutButton';
+import { useSession } from '@/hooks/use-session';
 
 interface TopBarProps {
   restaurant: Restaurant;
   cartItemCount: number;
   onCartClick: () => void;
-  isLoggedIn?: boolean;
-  username?: string;
 }
 
-export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, username }: TopBarProps) {
+export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) {
   const { language, setLanguage } = useLanguage();
   const [isClient, setIsClient] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const { session } = useSession();
 
 
   useEffect(() => {
@@ -39,7 +38,7 @@ export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, use
         <div className="max-w-screen-xl mx-auto flex items-center justify-between">
           {/* Left: Logo */}
           <div className="flex items-center">
-            <Image src={logoUrl} alt="Logo" height={24} width={135} className="h-6 w-auto mr-4 object-contain" data-ai-hint="logo" />
+            <Image src={logoUrl} alt="Logo" height={24} width={135} className="h-6 w-auto mr-4 object-contain" data-ai-hint="logo"/>
           </div>
 
           {/* Center: Address */}
@@ -51,12 +50,12 @@ export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, use
 
           {/* Right: Menu */}
           <div className="flex items-center gap-2">
-            {isLoggedIn && username ? (
+            {session?.isLoggedIn && session.role === 'customer' ? (
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="px-3 py-1.5 rounded-lg flex items-center space-x-1 text-sm text-gray-800 hover:bg-gray-100 hover:text-primary group">
                             <User className="h-5 w-5 mr-1" />
-                            <span className="truncate max-w-[100px]">{username}</span>
+                            <span className="truncate max-w-[100px]">{session.username}</span>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent id="userMenu" className="animate-slide-up mt-2 shadow-lg border-gray-100 text-[14px] text-popover-foreground py-4 w-56">
