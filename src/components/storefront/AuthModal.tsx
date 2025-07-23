@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -43,19 +43,20 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const [error, setError] = useState('');
   const [verificationData, setVerificationData] = useState<{ token: string; restaurantId: number } | null>(null);
 
-  const emailCheckForm = useForm<z.infer<typeof EmailCheckSchema>>({
+  // Create forms with useMemo to prevent recreation on every render
+  const emailCheckForm = useMemo(() => useForm<z.infer<typeof EmailCheckSchema>>({
     resolver: zodResolver(EmailCheckSchema),
     defaultValues: { email: '' },
     mode: 'onChange',
-  });
+  }), []);
 
-  const loginForm = useForm<z.infer<typeof LoginSchema>>({
+  const loginForm = useMemo(() => useForm<z.infer<typeof LoginSchema>>({
     resolver: zodResolver(LoginSchema),
-  });
+  }), []);
 
-  const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
+  const signUpForm = useMemo(() => useForm<z.infer<typeof SignUpSchema>>({
       resolver: zodResolver(SignUpSchema),
-  });
+  }), []);
 
   useEffect(() => {
       if (isOpen) {
@@ -124,7 +125,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     emailCheckForm.reset();
     loginForm.reset();
     signUpForm.reset();
-  }, [emailCheckForm, loginForm, signUpForm]);
+  }, []);  // Remove the form dependencies
   
   const handleOpenChange = (open: boolean) => {
     if (!open) {
