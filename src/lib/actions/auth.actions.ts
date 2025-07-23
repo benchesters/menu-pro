@@ -344,7 +344,7 @@ export async function checkEmailExists(email: string) {
         return { exists: !!user, hasPassword: !!user?.password };
     } catch (e) {
         console.error('Failed to check email:', e);
-        return { exists: false, error: 'Database error', hasPassword: false };
+        return { exists: false, hasPassword: false, error: 'Database error' };
     }
 }
 
@@ -369,79 +369,13 @@ export async function modalLoginAction(email: string, password: string): Promise
   return { success: true };
 }
 
-
-export async function sendVerificationCodeAction(phoneNumber: string) {
-  noStore();
-  
-  try {
-    const mongo = await clientPromise;
-    const db = mongo.db('Deegwa');
-    const usersCollection = db.collection('users');
-
-    const existingPhone = await usersCollection.findOne({ phoneNumber: phoneNumber, role: 'customer' });
-    if (existingPhone) {
-        return { success: false, error: 'An account with this phone number already exists.' };
-    }
-  } catch (e) {
-    console.error(e);
-    return { success: false, error: 'A database error occurred.' };
-  }
-  
-  // In a real app, you would integrate with an SMS provider like Twilio here.
-  // For this prototype, we just generate a code and send it back.
-  const verificationCode = randomInt(100000, 999999).toString();
-  
-  console.log(`
-    ===============================================
-    SIMULATING SMS VERIFICATION
-    -----------------------------------------------
-    Phone Number: ${phoneNumber}
-    Verification Code: ${verificationCode}
-    ===============================================
-  `);
-  
-  return { success: true, code: verificationCode };
-}
-
-export async function verifyCodeAndLoginAction(phoneNumber: string, code: string, simulatedCode: string) {
-    noStore();
-
-    if (code !== simulatedCode) {
-        return { success: false, error: 'Invalid verification code.', needsDetails: false };
-    }
-    
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        const usersCollection = db.collection('users');
-
-        let user = await usersCollection.findOne({ phoneNumber: phoneNumber, role: 'customer' });
-
-        if (!user) {
-            // User is new, they need to enter details
-            return { success: true, needsDetails: true };
-        }
-        
-        // Existing user, log them in directly
-        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
-        session.isLoggedIn = true;
-        session.username = user.name;
-        session.role = 'customer';
-        await session.save();
-
-        return { success: true, user: { name: user.name, role: user.role }, needsDetails: false };
-    } catch (e) {
-        console.error(e);
-        return { success: false, error: 'An unexpected database error occurred.', needsDetails: false };
-    }
-}
-
 // -- CUSTOMER REGISTRATION --
 const CustomerRegistrationSchema = z.object({
-  firstName: z.string().min(1, 'First name is required.'),
-  lastName: z.string().min(1, 'Last name is required.'),
-  phoneNumber: z.string().min(1, 'Phone number is required.'),
-  email: z.string().email('Please enter a valid email.').optional().or(z.literal('')),
+  firstName: z.string().min(1, 'First name is required.').optional(),
+  lastName: z.string().min(1, 'Last name is required.').optional(),
+  email: z.string().email('Please enter a valid email.'),
+  password: z.string().optional(),
+  marketingConsent: z.boolean().optional(),
 });
 
 export async function registerUserAction(data: z.infer<typeof CustomerRegistrationSchema>) {
@@ -454,38 +388,56 @@ export async function registerUserAction(data: z.infer<typeof CustomerRegistrati
         return { success: false, error: errorMessage };
     }
 
-    const { firstName, lastName, phoneNumber, email } = validatedFields.data;
+    const { firstName, lastName, email, password, marketingConsent } = validatedFields.data;
 
     try {
         const mongo = await clientPromise;
         const db = mongo.db('Deegwa');
         const usersCollection = db.collection('users');
 
-        const existingPhone = await usersCollection.findOne({ phoneNumber: phoneNumber, role: 'customer' });
-        if (existingPhone) {
-            return { success: false, error: 'An account with this phone number already exists.' };
-        }
-        if (email) {
-            const existingEmail = await usersCollection.findOne({ email });
-            if (existingEmail) {
-                return { success: false, error: 'An account with this email already exists.' };
-            }
+        const existingUser = await usersCollection.findOne({ email });
+        if (existingUser) {
+            return { success: false, error: 'An account with this email already exists.' };
         }
         
-        const fullName = `${firstName} ${lastName}`;
-        const newUser = {
-            name: fullName,
-            phoneNumber,
-            email,
+        let hashedPassword;
+        if (password) {
+            hashedPassword = await bcrypt.hash(password, 10);
+        }
+
+        const newUser: any = {
+            email: email,
             role: 'customer' as const,
             createdAt: new Date(),
+            marketingConsent: marketingConsent || false,
         };
+        
+        if (firstName && lastName) {
+            newUser.name = `${firstName} ${lastName}`;
+        }
+        if (hashedPassword) {
+            newUser.password = hashedPassword;
+        }
 
-        await usersCollection.insertOne(newUser);
+        if (!firstName) { // This is the first step: creating a placeholder user to get verification token
+            const token = randomBytes(32).toString('hex');
+            newUser.emailVerificationToken = token;
+            
+            const result = await usersCollection.insertOne(newUser);
+            const restaurantId = result.insertedId.toString(); // Not a real restaurant ID, but needed for URL
+            
+            const verifyUrl = `/verify-email?token=${token}&restaurantId=${restaurantId}`;
+            console.log(`Verification link for ${email}: ${verifyUrl}`);
+
+            return { success: true, token, restaurantId };
+        }
+        
+        // This is the second step: user has provided details
+        await usersCollection.updateOne({ email: email }, { $set: newUser }, { upsert: true });
         
         const session = await getIronSession<SessionData>(cookies(), sessionOptions);
         session.isLoggedIn = true;
-        session.username = fullName;
+        session.username = newUser.name;
         session.role = 'customer';
         await session.save();
 
@@ -517,17 +469,17 @@ export async function verifyEmailAction(token: string) {
             { _id: user._id },
             { 
                 $set: { emailVerified: true },
-                $unset: { emailVerificationToken: '' } 
+                $unset: { emailVerificationToken: "" }
             }
         );
         
         const session = await getIronSession<SessionData>(cookies(), sessionOptions);
         session.isLoggedIn = true;
-        session.username = user.name;
+        session.username = user.email; // Use email as username until they set their name
         session.role = 'customer';
         await session.save();
 
-        return { success: true, message: 'Email verified! You can now continue.' };
+        return { success: true, message: 'Email verified! Please complete your details to log in.' };
 
     } catch (error) {
         console.error('Email verification error:', error);
