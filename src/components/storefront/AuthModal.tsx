@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -53,6 +54,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
   const [verificationData, setVerificationData] = useState<{ token: string; restaurantId: number } | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
       if (isOpen) {
@@ -116,17 +118,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     });
 
     const handleSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
-      console.log('Email check - handleSubmit called!');
-      console.log('Form data:', data);
-      
       setIsPending(true);
       setError('');
       setEmail(data.email);
       
       try {
         const result = await checkUserExistsAction(data.email);
-        console.log('checkUserExistsAction result:', result);
-        
         if (result.error) {
           setError(result.error);
         } else {
@@ -137,7 +134,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           }
         }
       } catch (err) {
-        console.error('Error in email check:', err);
         setError('An error occurred. Please try again.');
       }
       setIsPending(false);
@@ -190,36 +186,24 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const LoginView = () => {
     const loginForm = useForm<z.infer<typeof LoginSchema>>({
       resolver: zodResolver(LoginSchema),
+      defaultValues: { password: '' },
     });
 
     const handleSubmit = async (data: z.infer<typeof LoginSchema>) => {
-      console.log('Login - handleSubmit called!');
-      console.log('Login form data:', data);
-      console.log('Email from state:', email);
-      
       setIsPending(true);
       setError('');
       
-      try {
-        const result = await customerLoginAction({
-          email: email,
-          password: data.password
-        });
-        
-        console.log('Login result:', result);
-        
-        if(result.success) {
-            console.log('Login successful, closing modal');
-            onOpenChange(false);
-        } else {
-            console.log('Login failed:', result.error);
-            setError(result.error || 'An unknown error occurred.');
-        }
-      } catch (err) {
-        console.error('Login error:', err);
-        setError('An error occurred. Please try again.');
-      }
+      const result = await customerLoginAction({
+        email: email,
+        password: data.password
+      });
       
+      if(result.success) {
+          onOpenChange(false);
+          router.refresh();
+      } else {
+          setError(result.error || 'An unknown error occurred.');
+      }
       setIsPending(false);
     };
 
@@ -269,40 +253,31 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const SignUpView = () => {
     const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
         resolver: zodResolver(SignUpSchema),
+        defaultValues: {
+            firstName: '',
+            lastName: '',
+            password: '',
+        }
     });
 
     const handleSubmit = async (data: z.infer<typeof SignUpSchema>) => {
-      console.log('SignUp - handleSubmit called!');
-      console.log('SignUp form data:', data);
-      console.log('Email from state:', email);
-      console.log('Restaurant ID:', restaurantId);
-      
       setIsPending(true);
       setError('');
       
-      try {
-        const result = await registerUserAction({
-          email: email,
-          password: data.password,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          restaurantId: restaurantId
-        });
+      const result = await registerUserAction({
+        email: email,
+        password: data.password,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        restaurantId: restaurantId
+      });
 
-        console.log('RegisterUser result:', result);
-
-        if (result.error) {
-          console.log('Registration failed:', result.error);
-          setError(result.error);
-        } else if(result.success) {
-          console.log('Registration successful, closing modal');
-          onOpenChange(false);
-        }
-      } catch (err) {
-        console.error('Registration error:', err);
-        setError('An error occurred. Please try again.');
+      if (result.error) {
+        setError(result.error);
+      } else if(result.success) {
+        onOpenChange(false);
+        router.refresh();
       }
-      
       setIsPending(false);
     };
 
