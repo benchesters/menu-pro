@@ -341,10 +341,10 @@ export async function checkEmailExists(email: string) {
     try {
         const usersCollection = (await clientPromise).db('Deegwa').collection('users');
         const user = await usersCollection.findOne({ email, role: 'customer' });
-        return { exists: !!user };
+        return { exists: !!user, hasPassword: !!user?.password };
     } catch (e) {
         console.error('Failed to check email:', e);
-        return { exists: false, error: 'Database error' };
+        return { exists: false, error: 'Database error', hasPassword: false };
     }
 }
 
@@ -356,7 +356,7 @@ export async function modalLoginAction(email: string, password: string): Promise
   
   const user = await usersCollection.findOne({ email: email, role: 'customer' });
 
-  if (!user || !(await bcrypt.compare(password, user.password))) {
+  if (!user || !user.password || !(await bcrypt.compare(password, user.password))) {
     return { success: false, error: "Invalid credentials" };
   }
 
@@ -444,6 +444,7 @@ const CustomerRegistrationSchema = z.object({
   password: z.string().optional(),
   restaurantId: z.number(),
   usePassword: z.boolean(),
+  marketingConsent: z.boolean().default(false),
 });
 
 export async function registerUserAction(data: z.infer<typeof CustomerRegistrationSchema>) {
@@ -456,7 +457,7 @@ export async function registerUserAction(data: z.infer<typeof CustomerRegistrati
         return { success: false, error: errorMessage };
     }
 
-    const { firstName, lastName, email, password, restaurantId, usePassword } = validatedFields.data;
+    const { firstName, lastName, email, password, restaurantId, usePassword, marketingConsent } = validatedFields.data;
 
     try {
         const mongo = await clientPromise;
@@ -477,6 +478,7 @@ export async function registerUserAction(data: z.infer<typeof CustomerRegistrati
             role: 'customer' as const,
             emailVerified: false,
             emailVerificationToken: verificationToken,
+            marketingConsent,
             createdAt: new Date(),
         };
 

@@ -21,9 +21,9 @@ export default {
         'wide': '1300px',
       },
       fontFamily: {
-        body: ['Open Sans', 'sans-serif'],
-        headline: ['Open Sans', 'sans-serif'],
-        price: ['Open Sans', 'sans-serif'],
+        body: ['Roboto', 'sans-serif'],
+        headline: ['Roboto', 'sans-serif'],
+        price: ['Montserrat', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {

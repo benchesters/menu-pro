@@ -16,8 +16,8 @@ import { sessionOptions, type SessionData } from '@/lib/session';
 import { cookies, headers } from 'next/headers';
 
 export const metadata: Metadata = {
-  title: 'Menu Management',
-  description: 'Edit your offerings by easily changing anything about your menu below',
+  title: 'MenuPro',
+  description: 'Manage your restaurant menu with ease.',
 };
 
 
@@ -31,7 +31,7 @@ export default async function RootLayout({
   const pathname = heads.get('x-pathname') || '';
 
   const isPublicMenuPath = /^\/\d+$/.test(pathname);
-  const isAuthPage = ['/login', '/signup', '/forgot-password', '/reset-password'].includes(pathname);
+  const isAuthPage = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email'].includes(pathname);
   
   // A page is considered an "app page" if it is NOT a public menu or an auth page.
   // This determines whether to show the main application layout (sidebar, header, etc.).
@@ -55,7 +55,7 @@ export default async function RootLayout({
        <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Montserrat:wght@600;700&display=swap" rel="stylesheet" />
       </head>
       <body 
         className={cn(
