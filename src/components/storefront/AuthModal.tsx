@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -44,22 +45,11 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
   useEffect(() => {
       if (isOpen) {
-          resetToWelcome();
+          setView('welcome');
+          setError('');
+          setEmail('');
       }
   }, [isOpen]);
-
-  const resetToWelcome = () => {
-    setView('welcome');
-    setError('');
-    setEmail('');
-  };
-  
-  const handleOpenChange = (open: boolean) => {
-    if (!open) {
-      resetToWelcome();
-    }
-    onOpenChange(open);
-  };
 
   const SocialButton = ({ provider, icon, children, className }: { provider: string, icon: React.ReactNode, children: React.ReactNode, className?: string }) => (
     <Button variant="outline" className={`w-full h-12 text-base justify-center gap-3 ${className}`}>
@@ -108,9 +98,51 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     </>
   );
 
+  const ViewWrapper = ({ children, onBack }: { children: React.ReactNode, onBack?: () => void }) => (
+    <>
+      <div className="flex items-center justify-between mb-4">
+        <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 -ml-2" disabled={!onBack}>
+          {onBack && <ArrowLeft className="h-5 w-5" />}
+        </Button>
+        <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
+          <X className="h-5 w-5" />
+        </Button>
+      </div>
+      {children}
+    </>
+  );
+
+  const IconHeader = ({ icon: Icon, title, description }: { icon: React.ElementType, title: string, description: string }) => (
+     <div className="text-center space-y-4">
+        <div className="inline-block bg-pink-100 p-3 rounded-full">
+            <div className="inline-block bg-pink-200 p-3 rounded-full">
+                <Icon className="h-8 w-8 text-primary" />
+            </div>
+        </div>
+        <h2 className="text-3xl font-bold">{title}</h2>
+        <p className="text-muted-foreground">{description}</p>
+     </div>
+  );
+  
+  const FloatingLabelInput = ({ formLabel, field, type = 'text' }: { formLabel: string, field: any, type?: string }) => (
+    <FormItem className="floating-label-input">
+        <div className="relative control-wrapper">
+          <FormControl>
+            <Input type={type} placeholder=" " {...field} />
+          </FormControl>
+          <Label className="label pointer-events-none">{formLabel}</Label>
+        </div>
+        <FormMessage className="pt-1 pl-3" />
+    </FormItem>
+  );
+
   const EmailCheckView = () => {
-    const form = useForm<z.infer<typeof EmailCheckSchema>>({ resolver: zodResolver(EmailCheckSchema), defaultValues: { email } });
-    const onSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
+    const form = useForm<z.infer<typeof EmailCheckSchema>>({
+      resolver: zodResolver(EmailCheckSchema),
+      defaultValues: { email: '' },
+    });
+
+    const handleSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
       setIsPending(true);
       setError('');
       try {
@@ -121,32 +153,36 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           setEmail(data.email);
           setView(result.exists ? 'login' : 'signup');
         }
-      } catch (e) {
-        setError('An unexpected error occurred.');
+      } catch (err) {
+        setError('An error occurred. Please try again.');
       }
       setIsPending(false);
     };
+
     return (
       <ViewWrapper onBack={() => setView('welcome')}>
         <IconHeader icon={Mail} title="What's your email?" description="We'll check if you have an account." />
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-8">
-            <FormField control={form.control} name="email" render={({ field }) => (
-              <FloatingLabelInput formLabel="Email" field={field} />
-            )} />
-            {error && <p className="text-sm text-destructive pl-3">{error}</p>}
-            <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
-              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Continue
-            </Button>
-          </form>
+            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 mt-8">
+                <FormField control={form.control} name="email" render={({ field }) => (
+                  <FloatingLabelInput formLabel="Email" field={field} />
+                )} />
+                {error && <p className="text-sm text-destructive pl-3">{error}</p>}
+                <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
+                    {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Continue
+                </Button>
+            </form>
         </Form>
       </ViewWrapper>
     );
   };
   
   const LoginView = () => {
-    const form = useForm<z.infer<typeof LoginSchema>>({ resolver: zodResolver(LoginSchema) });
-    const onSubmit = async (data: z.infer<typeof LoginSchema>) => {
+    const form = useForm<z.infer<typeof LoginSchema>>({
+      resolver: zodResolver(LoginSchema),
+    });
+
+    const handleSubmit = async (data: z.infer<typeof LoginSchema>) => {
       setIsPending(true);
       setError('');
       const result = await customerLoginAction({ email, password: data.password });
@@ -157,11 +193,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       }
       setIsPending(false);
     };
+
     return (
       <ViewWrapper onBack={() => setView('email_check')}>
         <IconHeader icon={Lock} title="Enter your password" description={`Welcome back! Logging in as ${email}`} />
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-8">
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 mt-8">
             <FormField control={form.control} name="password" render={({ field }) => (
               <FloatingLabelInput formLabel="Password" field={field} type="password" />
             )} />
@@ -181,8 +218,11 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   };
 
   const SignUpView = () => {
-    const form = useForm<z.infer<typeof SignUpSchema>>({ resolver: zodResolver(SignUpSchema) });
-    const onSubmit = async (data: z.infer<typeof SignUpSchema>) => {
+    const form = useForm<z.infer<typeof SignUpSchema>>({
+      resolver: zodResolver(SignUpSchema),
+    });
+
+    const handleSubmit = async (data: z.infer<typeof SignUpSchema>) => {
       setIsPending(true);
       setError('');
       // @ts-ignore
@@ -194,11 +234,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       }
       setIsPending(false);
     };
+
     return (
       <ViewWrapper onBack={() => setView('email_check')}>
         <IconHeader icon={User} title="Create an account" description={`You're creating a new account for ${email}`} />
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-8">
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 mt-8">
             <div className="flex gap-4">
               <FormField control={form.control} name="firstName" render={({ field }) => (
                 <FloatingLabelInput formLabel="First Name" field={field} />
@@ -269,44 +310,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         <Button onClick={() => setView('login')} className="mt-6 w-full">Return to Login</Button>
       </div>
     </ViewWrapper>
-  );
-
-  const ViewWrapper = ({ children, onBack }: { children: React.ReactNode, onBack?: () => void }) => (
-    <>
-      <div className="flex items-center justify-between mb-4">
-        <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 -ml-2" disabled={!onBack}>
-          {onBack && <ArrowLeft className="h-5 w-5" />}
-        </Button>
-        <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
-          <X className="h-5 w-5" />
-        </Button>
-      </div>
-      {children}
-    </>
-  );
-
-  const IconHeader = ({ icon: Icon, title, description }: { icon: React.ElementType, title: string, description: string }) => (
-     <div className="text-center space-y-4">
-        <div className="inline-block bg-pink-100 p-3 rounded-full">
-            <div className="inline-block bg-pink-200 p-3 rounded-full">
-                <Icon className="h-8 w-8 text-primary" />
-            </div>
-        </div>
-        <h2 className="text-3xl font-bold">{title}</h2>
-        <p className="text-muted-foreground">{description}</p>
-     </div>
-  );
-  
-  const FloatingLabelInput = ({ formLabel, field, type = 'text' }: { formLabel: string, field: any, type?: string }) => (
-    <FormItem className="floating-label-input">
-        <div className="relative control-wrapper">
-          <FormControl>
-            <Input type={type} placeholder=" " {...field} />
-          </FormControl>
-          <Label className="label pointer-events-none">{formLabel}</Label>
-        </div>
-        <FormMessage className="pt-1 pl-3" />
-    </FormItem>
   );
 
   return (

@@ -375,8 +375,10 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
             email,
             password: hashedPassword,
             name: fullName,
+            firstName,
+            lastName,
             role: 'customer' as const,
-            emailVerified: new Date(), // Auto-verify for now
+            emailVerified: new Date(),
             createdAt: new Date(),
         };
 
@@ -535,13 +537,14 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
     
     // Log the user in
     session.isLoggedIn = true;
-    session.username = user.email;
+    session.username = user.name || user.email;
     session.role = 'customer';
     await session.save();
 
     return { success: true, message: 'Your email has been successfully verified! You are now logged in.' };
   } catch (error) {
     console.error('Email verification error:', error);
-    return { success: false, message: 'An unexpected server error occurred during verification.' };
+    return { success: false, message: 'An unexpected error occurred.' };
   }
 }
+    
