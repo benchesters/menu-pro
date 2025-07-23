@@ -30,6 +30,8 @@ export function CustomerAccountPage({ session, restaurant }: CustomerAccountPage
 
     const totalCartItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
+    const [firstName, lastName] = session.username ? session.username.split(' ') : ['', ''];
+
     return (
         <>
             <Sheet open={isCartSheetOpen} onOpenChange={setIsCartSheetOpen}>
@@ -58,16 +60,16 @@ export function CustomerAccountPage({ session, restaurant }: CustomerAccountPage
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <Label htmlFor="first-name">First name</Label>
-                            <Input id="first-name" defaultValue="Ben" />
+                            <Input id="first-name" defaultValue={firstName} />
                         </div>
                         <div>
                             <Label htmlFor="last-name">Last name</Label>
-                            <Input id="last-name" defaultValue="Chesters" />
+                            <Input id="last-name" defaultValue={lastName} />
                         </div>
                         </div>
                         <div>
                         <Label htmlFor="mobile">Mobile number</Label>
-                        <Input id="mobile" defaultValue="+66843592250" />
+                        <Input id="mobile" placeholder="e.g. +66843592250" />
                         </div>
                         <div className="flex justify-end">
                         <Button>Save</Button>
@@ -83,14 +85,7 @@ export function CustomerAccountPage({ session, restaurant }: CustomerAccountPage
                     <CardContent className="space-y-4">
                         <div>
                         <Label htmlFor="email">Email</Label>
-                        <Input id="email" type="email" defaultValue={session.username} />
-                        </div>
-                        <div className="flex justify-between items-center">
-                            <span className="text-sm text-green-600 flex items-center gap-2">
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
-                                Verified
-                            </span>
-                            <Button disabled>Save</Button>
+                        <Input id="email" type="email" defaultValue={session.username} readOnly />
                         </div>
                     </CardContent>
                     </Card>

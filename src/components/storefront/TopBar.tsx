@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -17,15 +18,15 @@ interface TopBarProps {
   restaurant: Restaurant;
   cartItemCount: number;
   onCartClick: () => void;
+  isLoggedIn?: boolean;
+  username?: string;
 }
 
-export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) {
+export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, username }: TopBarProps) {
   const { language, setLanguage } = useLanguage();
   const [isClient, setIsClient] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const { session } = useSession();
-
-
+  
   useEffect(() => {
     setIsClient(true);
   }, []);
@@ -50,12 +51,12 @@ export function TopBar({ restaurant, cartItemCount, onCartClick }: TopBarProps) 
 
           {/* Right: Menu */}
           <div className="flex items-center gap-2">
-            {session?.isLoggedIn && session.role === 'customer' ? (
+            {isLoggedIn && username ? (
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="px-3 py-1.5 rounded-lg flex items-center space-x-1 text-sm text-gray-800 hover:bg-gray-100 hover:text-primary group">
                             <User className="h-5 w-5 mr-1" />
-                            <span className="truncate max-w-[100px]">{session.username}</span>
+                            <span className="truncate max-w-[100px]">{username}</span>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent id="userMenu" className="animate-slide-up mt-2 shadow-lg border-gray-100 text-[14px] text-popover-foreground py-4 w-56">
