@@ -527,8 +527,14 @@ export async function verifyEmailAction(token: string) {
                 $unset: { emailVerificationToken: '' } 
             }
         );
+        
+        const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+        session.isLoggedIn = true;
+        session.username = user.name;
+        session.role = 'customer';
+        await session.save();
 
-        return { success: true, message: 'Your email has been successfully verified! You can now log in.' };
+        return { success: true, message: 'Your email has been successfully verified! You are now logged in.' };
 
     } catch (error) {
         console.error('Email verification error:', error);

@@ -64,7 +64,7 @@ export default async function VerifyEmailPage({
             Email Verified!
           </CardTitle>
           <CardDescription>
-            {verificationResult.message} You can now log in.
+            {verificationResult.message}
           </CardDescription>
         </CardHeader>
         <CardContent>
