@@ -35,7 +35,10 @@ export async function loginAction(formData: FormData) {
   const db = mongo.db('Deegwa');
   const usersCollection = db.collection('users');
   
-  const user = await usersCollection.findOne({ email });
+  const user = await usersCollection.findOne({ 
+    email,
+    role: { $in: ['admin', 'client'] } // Ensure only admin or client can log in here
+  });
 
   if (!user || !(await bcrypt.compare(password, user.password))) {
     redirect('/login?error=Invalid%20credentials');
