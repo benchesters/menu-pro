@@ -292,7 +292,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
               <div className="mt-2 text-left">
                   <Link 
                       href={`/verify-email?token=${verificationData.token}&restaurantId=${verificationData.restaurantId}`}
-                      target="_blank"
                       className="font-medium text-blue-600 hover:underline break-all inline-flex items-center"
                   >
                       Click here to verify your email <ExternalLink className="ml-1.5 h-4 w-4"/>

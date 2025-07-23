@@ -242,7 +242,7 @@ export async function requestPasswordResetAction(formData: FormData) {
         { $set: { resetToken } }
       );
       
-      const resetUrl = `http://localhost:3000/reset-password?token=${token}`;
+      const resetUrl = `/reset-password?token=${token}`;
       console.log(`Password reset link for ${email}: ${resetUrl}`);
     }
   } catch (error) {
@@ -481,6 +481,8 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
   noStore();
   if (!token) return { success: false, message: 'No verification token provided.' };
 
+  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+
   try {
     const usersCollection = (await clientPromise).db('Deegwa').collection('users');
     const user = await usersCollection.findOne({ 'verificationToken.token': token });
@@ -500,7 +502,6 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
     );
     
     // Log the user in
-    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
     session.isLoggedIn = true;
     session.username = user.email;
     session.role = 'customer';
