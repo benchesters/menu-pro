@@ -534,7 +534,7 @@ export async function verifyEmailAction(token: string) {
         session.role = 'customer';
         await session.save();
 
-        return { success: true, message: 'Your email has been successfully verified! You are now logged in.' };
+        return { success: true, message: 'Email verified! You can now continue.' };
 
     } catch (error) {
         console.error('Email verification error:', error);
