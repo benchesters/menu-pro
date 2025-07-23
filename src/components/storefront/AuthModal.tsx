@@ -52,10 +52,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
   const loginForm = useForm<z.infer<typeof LoginSchema>>({
     resolver: zodResolver(LoginSchema),
+    defaultValues: { email: '', password: '' },
   });
 
   const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
       resolver: zodResolver(SignUpSchema),
+      defaultValues: { email: '', password: '' },
   });
 
   useEffect(() => {
@@ -63,6 +65,14 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           resetToWelcome();
       }
   }, [isOpen]);
+
+  // Set email in forms when email changes
+  useEffect(() => {
+    if (email) {
+      loginForm.setValue('email', email);
+      signUpForm.setValue('email', email);
+    }
+  }, [email, loginForm, signUpForm]);
 
   const handleEmailCheckSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
     setIsPending(true);
@@ -115,6 +125,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
   const resetToWelcome = () => {
     setView('welcome');
     setError('');
+    setEmail('');
     emailCheckForm.reset();
     loginForm.reset();
     signUpForm.reset();
@@ -237,7 +248,9 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         </div>
         <Form {...loginForm}>
             <form onSubmit={loginForm.handleSubmit(handleLoginSubmit)} className="space-y-4 mt-8">
-                <input type="hidden" {...loginForm.register("email")} value={email} />
+                <FormField control={loginForm.control} name="email" render={({ field }) => (
+                    <input type="hidden" {...field} />
+                )} />
                 <FormField control={loginForm.control} name="password" render={({ field }) => (
                     <FormItem className="floating-label-input">
                         <div className="relative control-wrapper">
@@ -265,7 +278,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
               <ArrowLeft className="h-5 w-5" />
           </Button>
-           <h2 className="text-xl font-bold">Sign up</h2>
           <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
               <X className="h-5 w-5" />
           </Button>
@@ -281,7 +293,9 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         </div>
          <Form {...signUpForm}>
             <form onSubmit={signUpForm.handleSubmit(handleSignUpSubmit)} className="space-y-4 mt-8">
-                <input type="hidden" {...signUpForm.register("email")} value={email} />
+                <FormField control={signUpForm.control} name="email" render={({ field }) => (
+                    <input type="hidden" {...field} />
+                )} />
                 <FormField control={signUpForm.control} name="password" render={({ field }) => (
                      <FormItem className="floating-label-input">
                         <div className="relative control-wrapper">
