@@ -6,14 +6,14 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Loader2, Mail, Lock, User, X, CheckCircle, ExternalLink } from 'lucide-react';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { checkUserExistsAction, registerUserAction, customerLoginAction } from '@/lib/actions/auth.actions';
+import { checkUserExistsAction, registerUserAction, customerLoginAction, requestPasswordResetAction } from '@/lib/actions/auth.actions';
 import { useRouter } from 'next/navigation';
 
 const EmailCheckSchema = z.object({
@@ -26,8 +26,15 @@ const LoginSchema = z.object({
 
 const passwordSchema = z.string().min(8, { message: 'Must be at least 8 characters.' });
 const SignUpSchema = z.object({
+    firstName: z.string().min(1, 'First name is required.'),
+    lastName: z.string().min(1, 'Last name is required.'),
     password: passwordSchema,
 });
+
+const ForgotPasswordSchema = z.object({
+    email: z.string().email('Please enter a valid email.'),
+});
+
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -36,10 +43,11 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
-  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup' | 'verification_sent'>('welcome');
+  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup' | 'forgot_password' | 'reset_link_sent'>('welcome');
   const [email, setEmail] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
+  const [resetToken, setResetToken] = useState<string | null>(null);
   const router = useRouter();
 
 
@@ -50,11 +58,13 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           setEmail('');
       }
   }, [isOpen]);
-  
+
   const handleSuccessfulLogin = () => {
     onOpenChange(false);
     router.refresh(); 
   }
+  
+  // --- View Components ---
 
   const SocialButton = ({ provider, icon, children, className }: { provider: string, icon: React.ReactNode, children: React.ReactNode, className?: string }) => (
     <Button variant="outline" className={`w-full h-12 text-base justify-center gap-3 ${className}`}>
@@ -77,8 +87,15 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
 
   const WelcomeView = () => (
     <>
-      <DialogTitle className="text-4xl font-bold text-center">Welcome!</DialogTitle>
-      <p className="text-muted-foreground text-center -mt-2">Sign up or log in to continue</p>
+      <div className="text-center space-y-4">
+            <div className="inline-block bg-pink-100 p-3 rounded-full">
+                <div className="inline-block bg-pink-200 p-3 rounded-full">
+                    <User className="h-8 w-8 text-primary" />
+                </div>
+            </div>
+          <h2 className="text-3xl font-bold">Welcome</h2>
+          <p className="text-muted-foreground">Sign up or log in to continue</p>
+      </div>
       <div className="flex flex-col gap-3 pt-6">
         <SocialButton provider="facebook" icon={<FacebookIcon />} className="bg-[#1877F2] text-white hover:bg-[#1877F2]/90 border-[#1877F2]">
             Continue with Facebook
@@ -86,88 +103,51 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         <SocialButton provider="google" icon={<GoogleIcon />}>
             Continue with Google
         </SocialButton>
-         <SocialButton provider="apple" icon={<AppleIcon />} className="bg-black text-white hover:bg-black/90">
-            Continue with Apple
-        </SocialButton>
       </div>
       <div className="flex items-center gap-4 my-4">
         <Separator className="flex-1" />
         <span className="text-muted-foreground text-sm">or</span>
         <Separator className="flex-1" />
       </div>
-      <div className="space-y-3">
-         <Button className="w-full h-12 text-base font-semibold" onClick={() => setView('email_check')}>Log in or sign up</Button>
-      </div>
+      <Button className="w-full h-12 text-base font-semibold" onClick={() => setView('email_check')}>Continue with email</Button>
     </>
   );
 
   const EmailCheckView = () => {
-    const emailForm = useForm<z.infer<typeof EmailCheckSchema>>({
-      resolver: zodResolver(EmailCheckSchema),
-    });
-
-    const handleSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
+    const emailForm = useForm<z.infer<typeof EmailCheckSchema>>({ resolver: zodResolver(EmailCheckSchema) });
+    const onSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
       setIsPending(true);
       setError('');
-      setEmail(data.email);
       const result = await checkUserExistsAction(data.email);
       if (result.error) {
         setError(result.error);
       } else {
+        setEmail(data.email);
         setView(result.exists ? 'login' : 'signup');
       }
       setIsPending(false);
     };
-
     return (
-      <>
-        <div className="flex items-center justify-between mb-4">
-            <Button variant="ghost" size="icon" onClick={() => setView('welcome')} className="h-8 w-8 -ml-2">
-                <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
-                <X className="h-5 w-5" />
-            </Button>
-        </div>
-         <div className="text-center space-y-4">
-            <div className="inline-block bg-pink-100 p-3 rounded-full">
-                <div className="inline-block bg-pink-200 p-3 rounded-full">
-                    <Mail className="h-8 w-8 text-primary" />
-                </div>
-            </div>
-            <h2 className="text-3xl font-bold">What's your email?</h2>
-            <p className="text-muted-foreground">We'll check if you have an account</p>
-         </div>
+      <ViewWrapper onBack={() => setView('welcome')}>
+        <IconHeader icon={Mail} title="What's your email?" description="We'll check if you have an account." />
         <Form {...emailForm}>
-            <form onSubmit={emailForm.handleSubmit(handleSubmit)} className="space-y-4 mt-8">
-                <FormField control={emailForm.control} name="email" render={({ field }) => (
-                    <FormItem className="floating-label-input">
-                        <div className="relative control-wrapper">
-                          <FormControl>
-                            <Input placeholder=" " {...field} />
-                          </FormControl>
-                          <Label className="label pointer-events-none">Email</Label>
-                        </div>
-                        <FormMessage className="pt-1 pl-3" />
-                    </FormItem>
-                )} />
-                {error && <p className="text-sm text-destructive pl-3">{error}</p>}
-                <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
-                    {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Continue
-                </Button>
-            </form>
+          <form onSubmit={emailForm.handleSubmit(onSubmit)} className="space-y-4 mt-8">
+            <FormField control={emailForm.control} name="email" render={({ field }) => (
+              <FloatingLabelInput formLabel="Email" field={field} />
+            )} />
+            {error && <p className="text-sm text-destructive pl-3">{error}</p>}
+            <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Continue
+            </Button>
+          </form>
         </Form>
-      </>
+      </ViewWrapper>
     );
   };
-
+  
   const LoginView = () => {
-    const loginForm = useForm<z.infer<typeof LoginSchema>>({
-      resolver: zodResolver(LoginSchema),
-    });
-
-    const handleSubmit = async (data: z.infer<typeof LoginSchema>) => {
+    const form = useForm<z.infer<typeof LoginSchema>>({ resolver: zodResolver(LoginSchema) });
+    const onSubmit = async (data: z.infer<typeof LoginSchema>) => {
       setIsPending(true);
       setError('');
       const result = await customerLoginAction({ email, password: data.password });
@@ -178,59 +158,35 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       }
       setIsPending(false);
     };
-
     return (
-      <>
-          <div className="flex items-center justify-between mb-4">
-              <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
-                  <ArrowLeft className="h-5 w-5" />
-              </Button>
-              <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
-                  <X className="h-5 w-5" />
-              </Button>
-          </div>
-          <div className="text-center space-y-4">
-              <div className="inline-block bg-pink-100 p-3 rounded-full">
-                  <div className="inline-block bg-pink-200 p-3 rounded-full">
-                      <Lock className="h-8 w-8 text-primary" />
-                  </div>
-              </div>
-              <h2 className="text-3xl font-bold">Enter your password</h2>
-              <p className="text-muted-foreground">Welcome back! You're logging in as <strong className="text-foreground">{email}</strong>.</p>
-          </div>
-          <Form {...loginForm}>
-              <form onSubmit={loginForm.handleSubmit(handleSubmit)} className="space-y-4 mt-8">
-                  <FormField control={loginForm.control} name="password" render={({ field }) => (
-                      <FormItem className="floating-label-input">
-                          <div className="relative control-wrapper">
-                            <FormControl>
-                               <Input type="password" placeholder=" " {...field} />
-                            </FormControl>
-                             <Label className="label pointer-events-none">Password</Label>
-                          </div>
-                          <FormMessage className="pt-1 pl-3"/>
-                      </FormItem>
-                  )} />
-                   {error && <p className="text-sm text-destructive">{error}</p>}
-                  <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
-                      {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Log in
-                  </Button>
-              </form>
-          </Form>
-      </>
+      <ViewWrapper onBack={() => setView('email_check')}>
+        <IconHeader icon={Lock} title="Enter your password" description={`Welcome back! Logging in as ${email}`} />
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-8">
+            <FormField control={form.control} name="password" render={({ field }) => (
+              <FloatingLabelInput formLabel="Password" field={field} type="password" />
+            )} />
+            {error && <p className="text-sm text-destructive pl-3">{error}</p>}
+            <div className="text-right">
+                <Button variant="link" className="p-0 h-auto" onClick={() => setView('forgot_password')}>
+                    Forgot password?
+                </Button>
+            </div>
+            <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Log in
+            </Button>
+          </form>
+        </Form>
+      </ViewWrapper>
     );
   };
 
   const SignUpView = () => {
-    const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
-        resolver: zodResolver(SignUpSchema),
-    });
-
-    const handleSubmit = async (data: z.infer<typeof SignUpSchema>) => {
+    const form = useForm<z.infer<typeof SignUpSchema>>({ resolver: zodResolver(SignUpSchema) });
+    const onSubmit = async (data: z.infer<typeof SignUpSchema>) => {
       setIsPending(true);
       setError('');
-      const result = await registerUserAction({ email, password: data.password, restaurantId });
+      const result = await registerUserAction({ email, ...data });
       if (result.success) {
         handleSuccessfulLogin();
       } else {
@@ -238,49 +194,120 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       }
       setIsPending(false);
     };
-
     return (
-      <>
-         <div className="flex items-center justify-between mb-4">
-            <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
-                <ArrowLeft className="h-5 w-5" />
+      <ViewWrapper onBack={() => setView('email_check')}>
+        <IconHeader icon={User} title="Create an account" description={`You're creating a new account for ${email}`} />
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-8">
+            <div className="flex gap-4">
+              <FormField control={form.control} name="firstName" render={({ field }) => (
+                <FloatingLabelInput formLabel="First Name" field={field} />
+              )} />
+              <FormField control={form.control} name="lastName" render={({ field }) => (
+                <FloatingLabelInput formLabel="Last Name" field={field} />
+              )} />
+            </div>
+            <FormField control={form.control} name="password" render={({ field }) => (
+              <FloatingLabelInput formLabel="Password" field={field} type="password" />
+            )} />
+            {error && <p className="text-sm text-destructive pl-3">{error}</p>}
+            <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Create account
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
-                <X className="h-5 w-5" />
-            </Button>
-        </div>
-        <div className="text-center space-y-4">
-              <div className="inline-block bg-pink-100 p-3 rounded-full">
-                  <div className="inline-block bg-pink-200 p-3 rounded-full">
-                      <User className="h-8 w-8 text-primary" />
-                  </div>
-              </div>
-              <h2 className="text-3xl font-bold">Create an account</h2>
-              <p className="text-muted-foreground">You're creating a new account for <strong className="text-foreground">{email}</strong>.</p>
-          </div>
-           <Form {...signUpForm}>
-              <form onSubmit={signUpForm.handleSubmit(handleSubmit)} className="space-y-4 mt-8">
-                  <FormField control={signUpForm.control} name="password" render={({ field }) => (
-                       <FormItem className="floating-label-input">
-                          <div className="relative control-wrapper">
-                            <FormControl>
-                               <Input type="password" placeholder=" " {...field} />
-                            </FormControl>
-                             <Label className="label pointer-events-none">Password</Label>
-                          </div>
-                          <FormMessage className="pt-1 pl-3"/>
-                      </FormItem>
-                  )} />
-                   {error && <p className="text-sm text-destructive">{error}</p>}
-                  <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
-                      {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Create account
-                  </Button>
-              </form>
-          </Form>
-      </>
+          </form>
+        </Form>
+      </ViewWrapper>
     );
   };
+  
+  const ForgotPasswordView = () => {
+    const form = useForm<z.infer<typeof ForgotPasswordSchema>>({ resolver: zodResolver(ForgotPasswordSchema), defaultValues: { email } });
+    const onSubmit = async (data: z.infer<typeof ForgotPasswordSchema>) => {
+      setIsPending(true);
+      setError('');
+      const result = await requestPasswordResetAction(data);
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setResetToken(result.token || null);
+        setView('reset_link_sent');
+      }
+      setIsPending(false);
+    };
+    return (
+      <ViewWrapper onBack={() => setView('login')}>
+        <IconHeader icon={Mail} title="Forgot Password?" description="Enter your email to receive a reset link." />
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-8">
+            <FormField control={form.control} name="email" render={({ field }) => (
+              <FloatingLabelInput formLabel="Email" field={field} />
+            )} />
+            {error && <p className="text-sm text-destructive pl-3">{error}</p>}
+            <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Send Reset Link
+            </Button>
+          </form>
+        </Form>
+      </ViewWrapper>
+    );
+  };
+  
+  const ResetLinkSentView = () => (
+    <ViewWrapper onBack={() => setView('login')}>
+      <div className="text-center">
+        <IconHeader icon={CheckCircle} title="Check Your Email" description={`If an account exists for ${email}, we've sent a link.`} />
+        {resetToken && (
+            <div className="p-4 bg-blue-500/10 rounded-md border border-blue-500/20 mt-6">
+                <p className="text-sm text-blue-800 text-left">This is a sandbox. The reset link is shown below.</p>
+                <div className="mt-2 text-left">
+                    <Link href={`/reset-password?token=${resetToken}`} className="font-medium text-blue-600 hover:underline break-all inline-flex items-center">
+                        Click here to reset your password <ExternalLink className="ml-1.5 h-4 w-4"/>
+                    </Link>
+                </div>
+            </div>
+        )}
+        <Button onClick={() => setView('login')} className="mt-6 w-full">Return to Login</Button>
+      </div>
+    </ViewWrapper>
+  );
+
+  const ViewWrapper = ({ children, onBack }: { children: React.ReactNode, onBack?: () => void }) => (
+    <>
+      <div className="flex items-center justify-between mb-4">
+        <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 -ml-2" disabled={!onBack}>
+          {onBack && <ArrowLeft className="h-5 w-5" />}
+        </Button>
+        <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
+          <X className="h-5 w-5" />
+        </Button>
+      </div>
+      {children}
+    </>
+  );
+
+  const IconHeader = ({ icon: Icon, title, description }: { icon: React.ElementType, title: string, description: string }) => (
+     <div className="text-center space-y-4">
+        <div className="inline-block bg-pink-100 p-3 rounded-full">
+            <div className="inline-block bg-pink-200 p-3 rounded-full">
+                <Icon className="h-8 w-8 text-primary" />
+            </div>
+        </div>
+        <h2 className="text-3xl font-bold">{title}</h2>
+        <p className="text-muted-foreground">{description}</p>
+     </div>
+  );
+  
+  const FloatingLabelInput = ({ formLabel, field, type = 'text' }: { formLabel: string, field: any, type?: string }) => (
+    <FormItem className="floating-label-input">
+        <div className="relative control-wrapper">
+          <FormControl>
+            <Input type={type} placeholder=" " {...field} />
+          </FormControl>
+          <Label className="label pointer-events-none">{formLabel}</Label>
+        </div>
+        <FormMessage className="pt-1 pl-3" />
+    </FormItem>
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -289,6 +316,8 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         {view === 'email_check' && <EmailCheckView />}
         {view === 'login' && <LoginView />}
         {view === 'signup' && <SignUpView />}
+        {view === 'forgot_password' && <ForgotPasswordView />}
+        {view === 'reset_link_sent' && <ResetLinkSentView />}
       </DialogContent>
     </Dialog>
   );
