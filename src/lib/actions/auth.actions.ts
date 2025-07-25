@@ -558,4 +558,3 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
     return { success: false, message: 'An unexpected error occurred during verification.' };
   }
 }
-    
