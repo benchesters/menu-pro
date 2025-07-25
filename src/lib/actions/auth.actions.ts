@@ -11,8 +11,9 @@ import bcrypt from 'bcryptjs';
 import { unstable_noStore as noStore } from 'next/cache';
 import { createRestaurantAction } from './restaurant.actions';
 import { randomBytes, randomInt } from 'crypto';
-import validator from 'validator';
 import { revalidatePath } from 'next/cache';
+
+const validator = require('validator');
 
 // --- AUTHENTICATION ACTIONS ---
 const LoginSchema = z.object({
