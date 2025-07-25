@@ -145,16 +145,15 @@ const OnboardingFormSchema = z.object({
     contactEmail: z.string().email('Please enter a valid email.'),
     isLive: z.boolean().default(false),
     subscription: z.object({
-        amount: z.string().transform(val => Number(val)).refine(val => val >= 0, { message: 'Amount must be positive.' }),
+        amount: z.coerce.number().refine(val => val >= 0, { message: 'Amount must be positive.' }),
         frequency: z.enum(['monthly', 'annual']),
-        lengthInMonths: z.string().transform(val => Number(val)).refine(val => Number.isInteger(val) && val >= 1, { message: 'Subscription must be at least 1 month.' }),
+        lengthInMonths: z.coerce.number().int().gte(1, { message: 'Subscription must be at least 1 month.' }),
     })
 });
-type OnboardingFormValues = z.infer<typeof OnboardingFormSchema>;
 
 export async function onboardClientAction(
   restaurantId: number,
-  data: OnboardingFormValues
+  data: z.infer<typeof OnboardingFormSchema>
 ) {
   const validatedFields = OnboardingFormSchema.safeParse(data);
   if (!validatedFields.success) {
@@ -685,4 +684,3 @@ export async function setDefaultRestaurantAction(restaurantId: number) {
         return { error: 'An unexpected error occurred.' };
     }
 }
-
