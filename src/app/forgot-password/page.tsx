@@ -1,4 +1,3 @@
-
 import { requestPasswordResetAction } from '@/lib/actions/auth.actions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -7,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Mail, CheckCircle, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { SubmitButton } from '@/components/auth/SubmitButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,7 +81,9 @@ export default async function ForgotPasswordPage({
               <Label htmlFor="email">Email</Label>
               <Input id="email" name="email" type="email" placeholder="admin@example.com" required />
             </div>
-            <SubmitButton>Send Reset Link</SubmitButton>
+            <Button type="submit" className="w-full">
+              Send Reset Link
+            </Button>
           </form>
            <div className="mt-4 text-center text-sm">
               Remember your password?{' '}

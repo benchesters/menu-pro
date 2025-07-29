@@ -1,4 +1,3 @@
-
 'use server';
 
 import { z } from 'zod';
@@ -55,8 +54,8 @@ export async function loginAction(formData: FormData) {
       }
   }
 
-
-  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  const cookieStore = await cookies();
+  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
   session.isLoggedIn = true;
   session.username = user.name;
   session.role = user.role;
@@ -83,7 +82,8 @@ export async function loginAction(formData: FormData) {
 }
 
 export async function logoutAction() {
-  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  const cookieStore = await cookies();
+  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
   const currentRole = session.role;
   
   session.destroy();
@@ -225,15 +225,14 @@ const RequestResetSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
 });
 
-export async function requestPasswordResetAction(formData: z.infer<typeof RequestResetSchema>) {
-  const validatedFields = RequestResetSchema.safeParse(formData);
+export async function requestPasswordResetAction(formData: FormData) {
+  const validatedFields = RequestResetSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!validatedFields.success) {
     // Silently fail to prevent email enumeration
-     return { success: true, token: null };
+    redirect('/forgot-password?status=success');
   }
 
   const { email } = validatedFields.data;
-  let tokenForRedirect = '';
 
   try {
     const usersCollection = (await clientPromise).db('Deegwa').collection('users');
@@ -241,7 +240,6 @@ export async function requestPasswordResetAction(formData: z.infer<typeof Reques
 
     if (user) {
       const token = randomBytes(32).toString('hex');
-      tokenForRedirect = token; 
 
       const resetToken = {
         token: await bcrypt.hash(token, 10),
@@ -253,15 +251,14 @@ export async function requestPasswordResetAction(formData: z.infer<typeof Reques
         { $set: { resetToken } }
       );
       
-      const resetUrl = `/reset-password?token=${token}`;
+      const resetUrl = `https://deegwa.com/reset-password?token=${token}`;
       console.log(`Password reset link for ${email}: ${resetUrl}`);
     }
   } catch (error) {
     console.error('Password reset request error:', error);
-    // Also fail silently on server error
   }
   
-  return { success: true, token: tokenForRedirect };
+  redirect('/forgot-password?status=success');
 }
 
 export async function verifyResetTokenAction(token: string) {
@@ -369,7 +366,8 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         return { success: false, error: 'Invalid data.' };
     }
     const { email, password, firstName, lastName, restaurantId } = validatedFields.data;
-    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    const cookieStore = await cookies();
+    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
     try {
         const mongo = await clientPromise;
@@ -468,7 +466,8 @@ export async function customerLoginAction(data: z.infer<typeof CustomerLoginSche
         return { success: false, error: 'Invalid credentials.' };
     }
     
-    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    const cookieStore = await cookies();
+    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
     session.isLoggedIn = true;
     session.username = user.name || user.email;
     session.role = 'customer';
@@ -484,7 +483,8 @@ const UserDetailsSchema = z.object({
 });
 
 export async function updateUserDetailsAction(data: z.infer<typeof UserDetailsSchema>) {
-    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    const cookieStore = await cookies();
+    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
     if (!session.isLoggedIn || session.role !== 'customer') {
       return { success: false, error: 'Unauthorized' };
     }
@@ -527,7 +527,8 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
   noStore();
   if (!token) return { success: false, message: 'No verification token provided.' };
 
-  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  const cookieStore = await cookies();
+  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
 
   try {
     const usersCollection = (await clientPromise).db('Deegwa').collection('users');
