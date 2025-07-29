@@ -1,17 +1,17 @@
 #!/bin/bash
-cd /var/www/deegwa-app
+echo "🚀 Deploying MenuPro updates..."
 
-echo "Killing processes on port 3000..."
-kill -9 $(netstat -tlnp | grep :3000 | awk '{print $7}' | cut -d'/' -f1) 2>/dev/null || true
+# Add all changes
+git add .
 
-echo "Resetting git..."
-git reset --hard HEAD
+# Commit with timestamp
+git commit -m "Update: $(date '+%Y-%m-%d %H:%M:%S')"
 
-echo "Pulling latest changes..."
-git pull origin master
+# Push to GitHub
+git push origin master
 
-echo "Building app..."
+# Rebuild and restart
 npm run build
+pm2 restart deegwa
 
-echo "Starting app..."
-PORT=3002 npm start
+echo "✅ Deployment complete!"

@@ -11,6 +11,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import { createRestaurantAction } from './restaurant.actions';
 import { randomBytes, randomInt } from 'crypto';
 import { revalidatePath } from 'next/cache';
+import { sendEmail } from '../email';
 
 const validator = require('validator');
 
@@ -252,7 +253,26 @@ export async function requestPasswordResetAction(formData: FormData) {
       );
       
       const resetUrl = `https://deegwa.com/reset-password?token=${token}`;
-      console.log(`Password reset link for ${email}: ${resetUrl}`);
+
+      // Send password reset email
+// Send password reset email
+await sendEmail({
+  to: email,
+  subject: 'Password Reset - Deegwa',
+  text: `Password Reset Request
+
+You requested a password reset for your Deegwa account.
+
+Click this link to reset your password:
+${resetUrl}
+
+This link expires in 1 hour.
+
+If you didn't request this reset, please ignore this email.
+
+-- 
+Deegwa Team`
+});
     }
   } catch (error) {
     console.error('Password reset request error:', error);
