@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,9 +10,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Loader2, Mail, Lock, User, X, CheckCircle, ExternalLink } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ArrowLeft, Loader2, Mail, Lock, User, X, CheckCircle, ExternalLink, Check, Shield, Smartphone } from 'lucide-react';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { checkUserExistsAction, registerUserAction, customerLoginAction } from '@/lib/actions/auth.actions';
+import { checkUserExistsAction, registerUserAction, customerLoginAction, sendVerificationEmailAction, verifyEmailAction, sendPasswordlessLoginAction } from '@/lib/actions/auth.actions';
 
 const EmailCheckSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
@@ -35,32 +36,51 @@ const RegisterUserSchema = z.object({
   restaurantId: z.number(),
 });
 
-const SignUpSchema = z.object({
-    password: passwordSchema,
-    firstName: z.string().min(1, 'First name is required.'),
-    lastName: z.string().min(1, 'Last name is required.'),
+const CompleteProfileSchema = z.object({
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
+  usePassword: z.boolean(),
+  password: passwordSchema.optional(),
+});
+
+const PasswordlessSignUpSchema = z.object({
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
+});
+
+const ProfileCompletionSchema = z.object({
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
+  password: z.string().optional(),
 });
 
 interface AuthModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   restaurantId: number;
+  initialView?: 'welcome' | 'complete_profile';
+  verifyToken?: string;
+  userEmail?: string;
 }
 
-export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps) {
-  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'signup' | 'verification_sent'>('welcome');
+export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'welcome', verifyToken = '', userEmail = '' }: AuthModalProps) {
+  const [view, setView] = useState<'welcome' | 'email_check' | 'login' | 'verify_prompt' | 'email_sent' | 'complete_profile' | 'passwordless_login'>('welcome');
   const [email, setEmail] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
   const [verificationData, setVerificationData] = useState<{ token: string; restaurantId: number } | null>(null);
+  const [verificationToken, setVerificationToken] = useState<string>('');
+  const [loginLinkSent, setLoginLinkSent] = useState(false);
 
   useEffect(() => {
       if (isOpen) {
-          setView('welcome');
+          setView(initialView);
           setError('');
-          setEmail('');
+          setEmail(userEmail || '');
+          setVerificationToken(verifyToken);
+          setLoginLinkSent(false); // Reset login link state when modal opens
       }
-  }, [isOpen]);
+  }, [isOpen, initialView, userEmail, verifyToken]);
 
   const SocialButton = ({ provider, icon, children, className }: { provider: string, icon: React.ReactNode, children: React.ReactNode, className?: string }) => (
     <Button variant="outline" className={`w-full h-12 text-base justify-center gap-3 ${className}`}>
@@ -108,7 +128,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     </>
   );
 
-  // Separate component for email input to isolate re-renders
+  // Step 1: Email Check
   const EmailCheckView = () => {
     const emailForm = useForm<z.infer<typeof EmailCheckSchema>>({
       resolver: zodResolver(EmailCheckSchema),
@@ -126,9 +146,14 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
           setError(result.error);
         } else {
           if (result.exists) {
-            setView('login');
+            // Check if user has a password or is passwordless
+            if (result.hasPassword) {
+              setView('login');
+            } else {
+              setView('passwordless_login');
+            }
           } else {
-            setView('signup');
+            setView('verify_prompt');
           }
         }
       } catch (err) {
@@ -142,9 +167,6 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
         <div className="flex items-center justify-between mb-4">
             <Button variant="ghost" size="icon" onClick={() => setView('welcome')} className="h-8 w-8 -ml-2">
                 <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
-                <X className="h-5 w-5" />
             </Button>
         </div>
          <div className="text-center space-y-4">
@@ -181,7 +203,358 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
     );
   };
 
+  // Passwordless Login View - "Good to see you again!"
+  const PasswordlessLoginView = () => {
+    const handleSendLoginLink = async () => {
+      setIsPending(true);
+      setError('');
+      
+      try {
+        const result = await sendPasswordlessLoginAction(email, restaurantId);
+        if (result.success) {
+          setLoginLinkSent(true);
+          setError('');
+        } else {
+          setError(result.error || 'Failed to send login link.');
+        }
+      } catch (err) {
+        setError('An error occurred. Please try again.');
+      }
+      
+      setIsPending(false);
+    };
+
+    return (
+      <>
+        <div className="flex items-center justify-between mb-4">
+            <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
+                <ArrowLeft className="h-5 w-5" />
+            </Button>
+        </div>
+        <div className="text-center space-y-6">
+            <div className="inline-block bg-blue-100 p-3 rounded-full">
+                <div className="inline-block bg-blue-200 p-3 rounded-full">
+                    <svg className="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-6 6c-2.22 0-4.22-.77-5.81-2.05L12 10l-3.19 3.95A6 6 0 016 9a6 6 0 016-6 2 2 0 012 2z" />
+                    </svg>
+                </div>
+            </div>
+            <div className="space-y-2">
+                <h2 className="text-3xl font-bold">Good to see you again!</h2>
+                <div className="space-y-1">
+                  <p className="text-gray-600">We'll send a login link to</p>
+                  <p className="font-semibold text-gray-900">{email}</p>
+                  <p className="text-gray-600">Check your email, click the link, and you're in.</p>
+                </div>
+            </div>
+            
+            {loginLinkSent && (
+              <p className="text-sm text-green-600 font-medium">Login link sent! Check your email.</p>
+            )}
+            
+            <Button 
+              onClick={handleSendLoginLink}
+              className={`w-full h-14 text-base font-semibold rounded-xl ${loginLinkSent ? 'bg-gray-400' : ''}`}
+              disabled={isPending || loginLinkSent}
+            >
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {loginLinkSent ? 'Login link sent!' : 'Send a login link'}
+            </Button>
+        </div>
+      </>
+    );
+  };
+
+  // Complete Profile View (Step 5 & 6)
+  const CompleteProfileView = () => {
+    const [usePasswordless, setUsePasswordless] = useState(true);
+    
+    const completeForm = useForm<z.infer<typeof ProfileCompletionSchema>>({
+      resolver: zodResolver(ProfileCompletionSchema),
+      defaultValues: { firstName: '', lastName: '', password: '' },
+    });
+
+    const handleCompleteProfile = async (data: z.infer<typeof ProfileCompletionSchema>) => {
+      setIsPending(true);
+      setError('');
+
+      try {
+        if (usePasswordless) {
+          // Complete passwordless signup with the actual names from the form
+          const result = await verifyEmailAction(verificationToken, data.firstName, data.lastName);
+          if (result.success) {
+            // Set email if we got it from verification
+            if (result.email && !email) {
+              setEmail(result.email);
+            }
+            // User is now logged in with correct name, close modal and reload
+            onOpenChange(false);
+            window.location.reload();
+          } else {
+            setError(result.message || 'Verification failed. Please try again.');
+          }
+        } else {
+          // Handle password signup (would need a different action)
+          setError('Password signup not implemented yet');
+        }
+      } catch (err) {
+        console.error('Complete profile error:', err);
+        setError('An error occurred. Please try again.');
+      }
+
+      setIsPending(false);
+    };
+
+    return (
+      <>
+        <div className="text-center space-y-6">
+          <div className="inline-block bg-pink-100 p-3 rounded-full">
+            <div className="inline-block bg-pink-200 p-3 rounded-full">
+              <Smartphone className="h-8 w-8 text-primary" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-3xl font-bold text-gray-900">Let's get you started!</h1>
+            <p className="text-gray-600">
+              First, let's create your Deegwa account with{' '}
+              <span className="font-semibold text-gray-900">{email}</span>
+            </p>
+          </div>
+        </div>
+
+        <Form {...completeForm}>
+          <form onSubmit={completeForm.handleSubmit(handleCompleteProfile)} className="space-y-6 mt-8">
+            {/* Name Fields */}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={completeForm.control}
+                name="firstName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        placeholder="First name"
+                        className="h-14 text-base border-gray-300 rounded-xl"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={completeForm.control}
+                name="lastName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        placeholder="Last name"
+                        className="h-14 text-base border-gray-300 rounded-xl"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Password Field - only show when checkbox is unchecked */}
+            {!usePasswordless && (
+              <FormField
+                control={completeForm.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        type="password"
+                        placeholder="Password"
+                        className="h-14 text-base border-gray-300 rounded-xl"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
+            {/* Checkbox - Always show, but behavior changes based on state */}
+            {usePasswordless ? (
+              // When passwordless is selected - show checked box with benefits
+              <div className="bg-gray-50 p-4 rounded-xl space-y-3">
+                <div className="flex items-center space-x-3">
+                  <div 
+                    className="w-6 h-6 bg-black rounded-md flex items-center justify-center cursor-pointer"
+                    onClick={() => setUsePasswordless(false)}
+                  >
+                    <Check className="h-4 w-4 text-white" />
+                  </div>
+                  <span 
+                    className="font-medium text-gray-900 cursor-pointer"
+                    onClick={() => setUsePasswordless(false)}
+                  >
+                    Continue without a password
+                  </span>
+                </div>
+                
+                <div className="space-y-2 ml-9">
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <Check className="h-4 w-4 text-green-600" />
+                    <span>No need to remember your password</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <Check className="h-4 w-4 text-green-600" />
+                    <span>Log in using your email</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <Check className="h-4 w-4 text-green-600" />
+                    <span>Fast, reliable & secure experience every time</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              // When password is selected - show unchecked box only
+              <div className="flex items-center space-x-3">
+                <div 
+                  className="w-6 h-6 bg-gray-300 rounded-md flex items-center justify-center cursor-pointer"
+                  onClick={() => setUsePasswordless(true)}
+                >
+                  {/* Empty checkbox */}
+                </div>
+                <span 
+                  className="font-medium text-gray-900 cursor-pointer"
+                  onClick={() => setUsePasswordless(true)}
+                >
+                  Continue without a password
+                </span>
+              </div>
+            )}
+
+            {error && <p className="text-sm text-red-600">{error}</p>}
+
+            {/* Submit Button */}
+            <Button
+              type="submit"
+              className="w-full h-14 text-base font-semibold rounded-xl"
+              disabled={isPending}
+            >
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Create account
+            </Button>
+          </form>
+        </Form>
+      </>
+    );
+  };
+
+  // Step 2: Verify Email Prompt
+  const VerifyPromptView = () => {
+    const handleSendVerification = async () => {
+      setIsPending(true);
+      setError('');
+      
+      try {
+        // Send verification email with placeholder names (will be filled later)
+        const result = await sendVerificationEmailAction({
+          email: email,
+          firstName: 'User', // Placeholder - will be updated later
+          lastName: 'User',  // Placeholder - will be updated later
+          restaurantId: restaurantId
+        });
+
+        if (result.success) {
+          setVerificationData({ token: result.token || '', restaurantId });
+          setView('email_sent');
+        } else {
+          setError(result.error || 'Failed to send verification email');
+        }
+      } catch (err) {
+        setError('An error occurred. Please try again.');
+      }
+      
+      setIsPending(false);
+    };
+
+    return (
+      <>
+        <div className="flex items-center justify-between mb-4">
+            <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
+                <ArrowLeft className="h-5 w-5" />
+            </Button>
+        </div>
+        <div className="text-center space-y-6">
+            <div className="inline-block bg-blue-100 p-3 rounded-full">
+                <div className="inline-block bg-blue-200 p-3 rounded-full">
+                    <Shield className="h-8 w-8 text-blue-600" />
+                </div>
+            </div>
+            <div className="space-y-2">
+                <h2 className="text-3xl font-bold">Verify your email address to get started</h2>
+                <p className="text-muted-foreground">This helps us mitigate fraud and keep your personal data safe</p>
+            </div>
+            
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            
+            <Button 
+                onClick={handleSendVerification} 
+                className="w-full h-12 text-base font-semibold" 
+                disabled={isPending}
+            >
+                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Send verification email
+            </Button>
+        </div>
+      </>
+    );
+  };
+
+  // Step 3: Email Sent Confirmation
+  const EmailSentView = () => (
+    <>
+        <div className="text-center space-y-6">
+            <div className="flex items-center justify-center">
+                <div className="flex items-center justify-center h-16 w-16 rounded-full bg-green-100 text-green-700">
+                    <CheckCircle className="h-8 w-8" />
+                </div>
+            </div>
+            <div className="space-y-2">
+                <h2 className="text-2xl font-bold">We've sent a verification link to</h2>
+                <p className="text-lg font-medium text-primary">{email}</p>
+                <p className="text-muted-foreground text-sm">Please click the verification link in your inbox</p>
+            </div>
+            
+            {process.env.NODE_ENV === 'development' && verificationData && (
+                <div className="p-4 bg-blue-500/10 rounded-md border border-blue-500/20">
+                    <p className="text-sm text-blue-800 text-left">
+                        Development mode: Click the link below instead of checking email
+                    </p>
+                    <div className="mt-2 text-left">
+                        <Link 
+                            href={`/verify-signup?token=${verificationData.token}`}
+                            className="font-medium text-blue-600 hover:underline break-all inline-flex items-center"
+                            onClick={() => onOpenChange(false)}
+                        >
+                            Complete your profile <ExternalLink className="ml-1.5 h-4 w-4"/>
+                        </Link>
+                    </div>
+                </div>
+            )}
+            
+            <Button onClick={() => onOpenChange(false)} className="w-full h-12 text-base font-semibold">
+                Got it
+            </Button>
+        </div>
+    </>
+  );
+
+  // Login view for existing users
   const LoginView = () => {
+    const [password, setPassword] = useState('');
+    const [showPasswordlessLogin, setShowPasswordlessLogin] = useState(false);
+    
     const loginForm = useForm<z.infer<typeof LoginSchema>>({
       resolver: zodResolver(LoginSchema),
       defaultValues: { password: '' },
@@ -201,7 +574,12 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
             onOpenChange(false);
             window.location.reload();
         } else {
-            setError(result.error || 'An unknown error occurred.');
+            // Check if error is about passwordless account
+            if (result.error?.includes('Account was created without a password')) {
+              setShowPasswordlessLogin(true);
+            } else {
+              setError(result.error || 'An unknown error occurred.');
+            }
         }
       } catch (err) {
         setError('An error occurred. Please try again.');
@@ -209,6 +587,68 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
       
       setIsPending(false);
     };
+
+    const handleSendLoginLink = async () => {
+      setIsPending(true);
+      setError('');
+      
+      try {
+        const result = await sendPasswordlessLoginAction(email, restaurantId);
+        if (result.success) {
+          setLoginLinkSent(true);
+          setError('');
+        } else {
+          setError(result.error || 'Failed to send login link.');
+        }
+      } catch (err) {
+        setError('An error occurred. Please try again.');
+      }
+      
+      setIsPending(false);
+    };
+
+    // Show passwordless login screen
+    if (showPasswordlessLogin) {
+      return (
+        <>
+          <div className="flex items-center justify-between mb-4">
+              <Button variant="ghost" size="icon" onClick={() => setShowPasswordlessLogin(false)} className="h-8 w-8 -ml-2">
+                  <ArrowLeft className="h-5 w-5" />
+              </Button>
+          </div>
+          <div className="text-center space-y-6">
+              <div className="inline-block bg-blue-100 p-3 rounded-full">
+                  <div className="inline-block bg-blue-200 p-3 rounded-full">
+                      <svg className="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-6 6c-2.22 0-4.22-.77-5.81-2.05L12 10l-3.19 3.95A6 6 0 016 9a6 6 0 016-6 2 2 0 012 2z" />
+                      </svg>
+                  </div>
+              </div>
+              <div className="space-y-2">
+                  <h2 className="text-3xl font-bold">Good to see you again!</h2>
+                  <div className="space-y-1">
+                    <p className="text-gray-600">We'll send a login link to</p>
+                    <p className="font-semibold text-gray-900">{email}</p>
+                    <p className="text-gray-600">Check your email, click the link, and you're in.</p>
+                  </div>
+              </div>
+              
+              {loginLinkSent && (
+                <p className="text-sm text-green-600 font-medium">Login link sent! Check your email.</p>
+              )}
+              
+              <Button 
+                onClick={handleSendLoginLink}
+                className={`w-full h-14 text-base font-semibold rounded-xl ${loginLinkSent ? 'bg-gray-400' : ''}`}
+                disabled={isPending || loginLinkSent}
+              >
+                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {loginLinkSent ? 'Login link sent!' : 'Send a login link'}
+              </Button>
+          </div>
+        </>
+      );
+    }
 
     return (
       <>
@@ -216,179 +656,95 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId }: AuthModalProps
               <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
                   <ArrowLeft className="h-5 w-5" />
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
-                  <X className="h-5 w-5" />
-              </Button>
           </div>
           <div className="text-center space-y-4">
-              <div className="inline-block bg-pink-100 p-3 rounded-full">
-                  <div className="inline-block bg-pink-200 p-3 rounded-full">
-                      <Lock className="h-8 w-8 text-primary" />
+              <div className="inline-block bg-blue-100 p-3 rounded-full">
+                  <div className="inline-block bg-blue-200 p-3 rounded-full">
+                      <Lock className="h-8 w-8 text-blue-600" />
                   </div>
               </div>
-              <h2 className="text-3xl font-bold">Enter your password</h2>
-              <p className="text-muted-foreground">Welcome back! You're logging in as <strong className="text-foreground">{email}</strong>.</p>
+              <h2 className="text-3xl font-bold">Welcome back!</h2>
+              <p className="text-muted-foreground">Log in by typing your password. We can also send a login link to your email.</p>
+              <p className="font-medium text-gray-900">{email}</p>
           </div>
+          
           <Form {...loginForm}>
               <form onSubmit={loginForm.handleSubmit(handleSubmit)} className="space-y-4 mt-8">
                   <FormField control={loginForm.control} name="password" render={({ field }) => (
-                      <FormItem className="floating-label-input">
-                          <div className="relative control-wrapper">
-                            <FormControl>
-                               <Input type="password" placeholder=" " {...field} />
-                            </FormControl>
-                             <Label className="label pointer-events-none">Password</Label>
-                          </div>
-                          <FormMessage className="pt-1 pl-3"/>
+                      <FormItem>
+                          <FormControl>
+                             <div className="relative">
+                               <Input 
+                                 type="password" 
+                                 placeholder="Password" 
+                                 className="h-14 text-base border-gray-300 rounded-xl pr-12"
+                                 {...field}
+                                 onChange={(e) => {
+                                   field.onChange(e);
+                                   setPassword(e.target.value);
+                                 }}
+                               />
+                               <button type="button" className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                                 <svg className="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                 </svg>
+                               </button>
+                             </div>
+                          </FormControl>
+                          <FormMessage />
                       </FormItem>
                   )} />
-                   {error && <p className="text-sm text-destructive">{error}</p>}
-                  <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
-                      {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Log in
-                  </Button>
-              </form>
-          </Form>
-      </>
-    );
-  };
-
-  const SignUpView = () => {
-    const signUpForm = useForm<z.infer<typeof SignUpSchema>>({
-        resolver: zodResolver(SignUpSchema),
-        defaultValues: { password: '', firstName: '', lastName: '' },
-    });
-
-    const handleSubmit = async (data: z.infer<typeof SignUpSchema>) => {
-      setIsPending(true);
-      setError('');
-      
-      try {
-        const result = await registerUserAction({
-          email: email,
-          password: data.password,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          restaurantId: restaurantId
-        });
-
-        if (result.error) {
-          setError(result.error);
-        } else if(result.success) {
-          onOpenChange(false);
-          window.location.reload();
-        }
-      } catch (err) {
-        setError('An error occurred. Please try again.');
-      }
-      
-      setIsPending(false);
-    };
-
-    return (
-      <>
-         <div className="flex items-center justify-between mb-4">
-            <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
-                <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} className="h-8 w-8 -mr-2">
-                <X className="h-5 w-5" />
-            </Button>
-        </div>
-        <div className="text-center space-y-4">
-              <div className="inline-block bg-pink-100 p-3 rounded-full">
-                  <div className="inline-block bg-pink-200 p-3 rounded-full">
-                      <User className="h-8 w-8 text-primary" />
+                  
+                  <div className="text-left">
+                    <Button type="button" variant="link" className="p-0 h-auto text-sm text-primary">
+                      Forgot your password?
+                    </Button>
                   </div>
-              </div>
-              <h2 className="text-3xl font-bold">Create an account</h2>
-              <p className="text-muted-foreground">You're creating a new account for <strong className="text-foreground">{email}</strong>.</p>
-          </div>
-           <Form {...signUpForm}>
-              <form onSubmit={signUpForm.handleSubmit(handleSubmit)} className="space-y-4 mt-8">
-                  <div className="grid grid-cols-2 gap-4">
-                      <FormField control={signUpForm.control} name="firstName" render={({ field }) => (
-                           <FormItem className="floating-label-input">
-                              <div className="relative control-wrapper">
-                                <FormControl>
-                                   <Input placeholder=" " {...field} />
-                                </FormControl>
-                                 <Label className="label pointer-events-none">First Name</Label>
-                              </div>
-                              <FormMessage className="pt-1 pl-3"/>
-                          </FormItem>
-                      )} />
-                      <FormField control={signUpForm.control} name="lastName" render={({ field }) => (
-                           <FormItem className="floating-label-input">
-                              <div className="relative control-wrapper">
-                                <FormControl>
-                                   <Input placeholder=" " {...field} />
-                                </FormControl>
-                                 <Label className="label pointer-events-none">Last Name</Label>
-                              </div>
-                              <FormMessage className="pt-1 pl-3"/>
-                          </FormItem>
-                      )} />
-                  </div>
-                  <FormField control={signUpForm.control} name="password" render={({ field }) => (
-                       <FormItem className="floating-label-input">
-                          <div className="relative control-wrapper">
-                            <FormControl>
-                               <Input type="password" placeholder=" " {...field} />
-                            </FormControl>
-                             <Label className="label pointer-events-none">Password</Label>
-                          </div>
-                          <FormMessage className="pt-1 pl-3"/>
-                      </FormItem>
-                  )} />
-                   {error && <p className="text-sm text-destructive">{error}</p>}
-                  <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isPending}>
-                      {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Create account
-                  </Button>
-              </form>
-          </Form>
-      </>
-    );
-  };
-
-  const VerificationSentView = () => (
-    <div className="text-center">
-      <div className="flex items-center justify-center mb-4">
-          <div className="flex items-center justify-center h-16 w-16 rounded-full bg-green-100 text-green-700">
-              <CheckCircle className="h-8 w-8" />
-          </div>
-      </div>
-      <h2 className="text-2xl font-bold">Verification Email Sent</h2>
-      <p className="text-muted-foreground mt-2">A verification link has been sent to {email}.</p>
-      
-      {process.env.NODE_ENV === 'development' && verificationData && (
-          <div className="p-4 bg-blue-500/10 rounded-md border border-blue-500/20 mt-6">
-              <p className="text-sm text-blue-800 text-left">
-                  This is a development environment. The verification link would normally be sent via email.
-              </p>
-              <div className="mt-2 text-left">
-                  <Link 
-                      href={`/verify-email?token=${verificationData.token}&restaurantId=${verificationData.restaurantId}`}
-                      className="font-medium text-blue-600 hover:underline break-all inline-flex items-center"
+                  
+                  {/* Show passwordless account error if exists */}
+                  {error?.includes('Account was created without a password') && (
+                    <p className="text-sm text-red-600">Account was created without a password. Please sign up again.</p>
+                  )}
+                  {error && !error.includes('Account was created without a password') && (
+                    <p className="text-sm text-red-600">{error}</p>
+                  )}
+                   
+                  <Button 
+                    type="submit" 
+                    className="w-full h-14 text-base font-semibold rounded-xl" 
+                    disabled={isPending || !password.trim()}
+                    variant={password.trim() ? "default" : "secondary"}
                   >
-                      Click here to verify your email <ExternalLink className="ml-1.5 h-4 w-4"/>
-                  </Link>
-              </div>
-          </div>
-      )}
-      <Button onClick={() => onOpenChange(false)} className="mt-6 w-full">Got it</Button>
-    </div>
-  );
+                      {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Log in with password
+                  </Button>
+                  
+                  <Button 
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowPasswordlessLogin(true)}
+                    className="w-full h-14 text-base font-semibold rounded-xl"
+                    disabled={isPending}
+                  >
+                    Send me a login link
+                  </Button>
+              </form>
+          </Form>
+      </>
+    );
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md p-8">
         {view === 'welcome' && <WelcomeView />}
         {view === 'email_check' && <EmailCheckView />}
+        {view === 'verify_prompt' && <VerifyPromptView />}
+        {view === 'email_sent' && <EmailSentView />}
         {view === 'login' && <LoginView />}
-        {view === 'signup' && <SignUpView />}
-        {view === 'verification_sent' && <VerificationSentView />}
+        {view === 'complete_profile' && <CompleteProfileView />}
+        {view === 'passwordless_login' && <PasswordlessLoginView />}
       </DialogContent>
     </Dialog>
   );

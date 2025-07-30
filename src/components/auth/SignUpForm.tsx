@@ -69,14 +69,18 @@ const PasswordStrengthMeter = ({ password }: { password?: string }) => {
     const score = checkPasswordStrength(password);
     const progressValue = score * 20;
 
-    const strength = {
+    const strengthLevels = {
         0: { label: '', color: '' },
         1: { label: 'Weak', color: 'bg-destructive' },
         2: { label: 'Weak', color: 'bg-destructive' },
         3: { label: 'Medium', color: 'bg-yellow-500' },
         4: { label: 'Strong', color: 'bg-green-500' },
         5: { label: 'Very Strong', color: 'bg-green-500' },
-    }[score];
+    } as const;
+
+    // Ensure score is within bounds and get strength, with fallback
+    const clampedScore = Math.max(0, Math.min(5, score)) as keyof typeof strengthLevels;
+    const strength = strengthLevels[clampedScore] || { label: '', color: '' };
 
     return (
         <div className="space-y-2">

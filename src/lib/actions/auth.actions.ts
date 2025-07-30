@@ -11,7 +11,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import { createRestaurantAction } from './restaurant.actions';
 import { randomBytes, randomInt } from 'crypto';
 import { revalidatePath } from 'next/cache';
-import { sendEmail } from '../email';
+import { sendEmail, emailTemplates } from '../email';
 
 const validator = require('validator');
 
@@ -90,7 +90,7 @@ export async function logoutAction() {
   session.destroy();
 
   if (currentRole === 'customer') {
-    // For customers, redirect to the homepage or a specific public page
+    // For customers, redirect to the homepage (stay on storefront)
     redirect('/'); 
   } else {
     // For admins/clients, redirect to the admin login page
@@ -254,25 +254,9 @@ export async function requestPasswordResetAction(formData: FormData) {
       
       const resetUrl = `https://deegwa.com/reset-password?token=${token}`;
 
-      // Send password reset email
-// Send password reset email
-await sendEmail({
-  to: email,
-  subject: 'Password Reset - Deegwa',
-  text: `Password Reset Request
-
-You requested a password reset for your Deegwa account.
-
-Click this link to reset your password:
-${resetUrl}
-
-This link expires in 1 hour.
-
-If you didn't request this reset, please ignore this email.
-
--- 
-Deegwa Team`
-});
+      // Send password reset email using professional template
+      const { subject, text } = emailTemplates.passwordReset(resetUrl);
+      await sendEmail({ to: email, subject, text });
     }
   } catch (error) {
     console.error('Password reset request error:', error);
@@ -369,14 +353,24 @@ export async function resetPasswordAction(formData: FormData) {
   redirect('/login?status=password_reset_success');
 }
 
-
 // --- CUSTOMER MOBILE LOGIN ---
 const RegisterUserSchema = z.object({
   email: z.string().email(),
   password: passwordSchema,
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
-  restaurantId: z.number(),
+  restaurantId: z.union([z.number(), z.string().transform(Number)]).refine(val => !isNaN(val), {
+    message: 'Restaurant ID must be a valid number'
+  }),
+});
+
+const SendVerificationSchema = z.object({
+  email: z.string().email(),
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
+  restaurantId: z.union([z.number(), z.string().transform(Number)]).refine(val => !isNaN(val), {
+    message: 'Restaurant ID must be a valid number'
+  }),
 });
 
 export async function registerUserAction(data: z.infer<typeof RegisterUserSchema>) {
@@ -409,6 +403,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
             firstName,
             lastName,
             role: 'customer' as const,
+            restaurantId: restaurantId, // Save restaurant ID directly on user
             createdAt: new Date(),
         };
 
@@ -432,8 +427,7 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
     }
 }
 
-
-export async function checkUserExistsAction(email: string): Promise<{ exists: boolean; error?: string }> {
+export async function checkUserExistsAction(email: string): Promise<{ exists: boolean; hasPassword?: boolean; error?: string }> {
     noStore();
     const validatedEmail = z.string().email().safeParse(email);
     if (!validatedEmail.success) {
@@ -447,7 +441,14 @@ export async function checkUserExistsAction(email: string): Promise<{ exists: bo
 
         const user = await usersCollection.findOne({ email: validatedEmail.data, role: 'customer' });
         
-        return { exists: !!user };
+        if (!user) {
+            return { exists: false };
+        }
+
+        return { 
+            exists: true, 
+            hasPassword: !!user.password // Check if user has a password
+        };
 
     } catch (e) {
         console.error(e);
@@ -542,8 +543,12 @@ export async function updateUserDetailsAction(data: z.infer<typeof UserDetailsSc
     }
 }
 
-
-export async function verifyEmailAction(token: string): Promise<{ success: boolean; message: string }> {
+// UPDATED VERIFY EMAIL ACTION - This fixes the name issue
+export async function verifyEmailAction(
+  token: string, 
+  firstName?: string, 
+  lastName?: string
+): Promise<{ success: boolean; message: string; email?: string }> {
   noStore();
   if (!token) return { success: false, message: 'No verification token provided.' };
 
@@ -552,31 +557,212 @@ export async function verifyEmailAction(token: string): Promise<{ success: boole
 
   try {
     const usersCollection = (await clientPromise).db('Deegwa').collection('users');
-    const user = await usersCollection.findOne({ 'verificationToken.token': token });
+    
+    // Get all users with verification tokens (since tokens are hashed)
+    const usersWithTokens = await usersCollection.find({ 'verificationToken.token': { $exists: true } }).toArray();
+    
+    let userToVerify = null;
+    for (const user of usersWithTokens) {
+      if (await bcrypt.compare(token, user.verificationToken.token)) {
+        userToVerify = user;
+        break;
+      }
+    }
 
-    if (!user) {
+    if (!userToVerify) {
       return { success: false, message: 'This verification link is invalid.' };
     }
 
-    if (new Date() > new Date(user.verificationToken.expires)) {
-       await usersCollection.updateOne({ _id: user._id }, { $unset: { verificationToken: '' } });
+    if (new Date() > new Date(userToVerify.verificationToken.expires)) {
+       await usersCollection.updateOne({ _id: userToVerify._id }, { $unset: { verificationToken: '' } });
        return { success: false, message: 'This verification link has expired. Please try signing up again.' };
     }
     
+    // Use provided names or fall back to stored data
+    const userData = userToVerify.verificationToken.userData;
+    const finalFirstName = firstName || userData.firstName || 'User';
+    const finalLastName = lastName || userData.lastName || 'User';
+    const fullName = `${finalFirstName} ${finalLastName}`;
+    
+    // Update user with verification and proper name, including restaurant ID
+    await usersCollection.updateOne(
+      { _id: userToVerify._id },
+      { 
+        $set: { 
+          emailVerified: new Date(),
+          name: fullName,
+          firstName: finalFirstName,
+          lastName: finalLastName,
+          role: 'customer',
+          restaurantId: userData.restaurantId // Save the restaurant ID to the user
+        },
+        $unset: { verificationToken: '' }
+      }
+    );
+    
+    // Log the user in with the correct name
+    session.isLoggedIn = true;
+    session.username = fullName;
+    session.role = 'customer';
+    await session.save();
+
+    return { 
+      success: true, 
+      message: 'Your email has been successfully verified! You are now logged in.',
+      email: userToVerify.email
+    };
+  } catch (error) {
+    console.error('Email verification error:', error);
+    return { success: false, message: 'An unexpected error occurred during verification.' };
+  }
+}
+
+export async function sendVerificationEmailAction(data: z.infer<typeof SendVerificationSchema>) {
+  noStore();
+  const validatedFields = SendVerificationSchema.safeParse(data);
+  if (!validatedFields.success) {
+    return { success: false, error: 'Invalid data.' };
+  }
+
+  const { email, firstName, lastName, restaurantId } = validatedFields.data;
+
+  try {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+
+    // Check if user already exists
+    const existingUser = await usersCollection.findOne({ email, role: 'customer' });
+    if (existingUser) {
+      return { success: false, error: 'An account with this email already exists.' };
+    }
+
+    // Generate verification token
+    const token = randomBytes(32).toString('hex');
+    const verificationToken = {
+      token: await bcrypt.hash(token, 10),
+      expires: new Date(Date.now() + 3600000), // 1 hour
+      userData: {
+        email,
+        firstName,
+        lastName,
+        restaurantId,
+        role: 'customer'
+      }
+    };
+
+    // Store verification token with restaurant ID (we'll create the user after verification)
+    await usersCollection.insertOne({
+      email,
+      role: 'customer',
+      verificationToken: {
+        ...verificationToken,
+        restaurantId // Store the restaurant ID they were on when signing up
+      },
+      verified: false,
+      createdAt: new Date(),
+    });
+
+    // Send verification email - take them back to the same restaurant page
+    const verificationUrl = `https://deegwa.com/${restaurantId}?verify=${token}`;
+    const { subject, text } = emailTemplates.verification(firstName, verificationUrl);
+    await sendEmail({ to: email, subject, text });
+
+    return { success: true, token };
+  } catch (error) {
+    console.error('Email verification sending error:', error);
+    return { success: false, error: 'Failed to send verification email.' };
+  }
+}
+
+export async function sendPasswordlessLoginAction(email: string, restaurantId: number): Promise<{ success: boolean; error?: string }> {
+  noStore();
+  
+  try {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+
+    // Find the user
+    const user = await usersCollection.findOne({ email, role: 'customer' });
+    if (!user) {
+      return { success: false, error: 'User not found.' };
+    }
+
+    // Generate login token
+    const token = randomBytes(32).toString('hex');
+    const loginToken = {
+      token: await bcrypt.hash(token, 10),
+      expires: new Date(Date.now() + 3600000), // 1 hour
+    };
+
+    // Store the login token
     await usersCollection.updateOne(
       { _id: user._id },
-      { $set: { emailVerified: new Date() }, $unset: { verificationToken: '' } }
+      { $set: { loginToken } }
+    );
+
+    // Send login email - take them back to the same restaurant page
+    const loginUrl = `https://deegwa.com/${restaurantId}?login=${token}`;
+    const { subject, text } = emailTemplates.passwordlessLogin(user.firstName || user.name || 'User', loginUrl);
+    await sendEmail({ to: email, subject, text });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Passwordless login error:', error);
+    return { success: false, error: 'Failed to send login link.' };
+  }
+}
+
+export async function verifyLoginTokenAction(token: string): Promise<{ success: boolean; message: string; email?: string }> {
+  noStore();
+  if (!token) return { success: false, message: 'No login token provided.' };
+
+  const cookieStore = await cookies();
+  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+
+  try {
+    const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+    
+    // Get all users with login tokens (since tokens are hashed)
+    const usersWithTokens = await usersCollection.find({ 'loginToken.token': { $exists: true } }).toArray();
+    
+    let userToLogin = null;
+    for (const user of usersWithTokens) {
+      if (await bcrypt.compare(token, user.loginToken.token)) {
+        userToLogin = user;
+        break;
+      }
+    }
+
+    if (!userToLogin) {
+      return { success: false, message: 'This login link is invalid or has already been used.' };
+    }
+
+    if (new Date() > new Date(userToLogin.loginToken.expires)) {
+       await usersCollection.updateOne({ _id: userToLogin._id }, { $unset: { loginToken: '' } });
+       return { success: false, message: 'This login link has expired. Please request a new one.' };
+    }
+    
+    // Remove the login token (one-time use)
+    await usersCollection.updateOne(
+      { _id: userToLogin._id },
+      { $unset: { loginToken: '' } }
     );
     
     // Log the user in
     session.isLoggedIn = true;
-    session.username = user.name || user.email;
+    session.username = userToLogin.name || userToLogin.email;
     session.role = 'customer';
     await session.save();
 
-    return { success: true, message: 'Your email has been successfully verified! You are now logged in.' };
+    return { 
+      success: true, 
+      message: 'You have been successfully logged in!',
+      email: userToLogin.email
+    };
   } catch (error) {
-    console.error('Email verification error:', error);
-    return { success: false, message: 'An unexpected error occurred during verification.' };
+    console.error('Login token verification error:', error);
+    return { success: false, message: 'An unexpected error occurred during login.' };
   }
 }

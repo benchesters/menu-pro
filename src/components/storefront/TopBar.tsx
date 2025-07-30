@@ -1,7 +1,7 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from '@/components/ui/button';
@@ -10,9 +10,7 @@ import type { Restaurant } from '@/lib/types';
 import { useLanguage } from '@/hooks/use-language';
 import Link from 'next/link';
 import { AuthModal } from './AuthModal';
-import { logoutAction } from '@/lib/actions/auth.actions';
-import { LogoutButton } from '../auth/LogoutButton';
-import { useSession } from '@/hooks/use-session';
+import { logoutAction, verifyLoginTokenAction } from '@/lib/actions/auth.actions';
 
 interface TopBarProps {
   restaurant: Restaurant;
@@ -26,10 +24,85 @@ export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, use
   const { language, setLanguage } = useLanguage();
   const [isClient, setIsClient] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalProps, setAuthModalProps] = useState<{
+    initialView: 'welcome' | 'complete_profile';
+    verifyToken: string;
+    userEmail: string;
+  }>({
+    initialView: 'welcome',
+    verifyToken: '',
+    userEmail: '',
+  });
+
+  const searchParams = useSearchParams();
   
   useEffect(() => {
     setIsClient(true);
-  }, []);
+    
+    // Check for verify parameter in URL
+    const verifyToken = searchParams.get('verify');
+    const loginToken = searchParams.get('login');
+    
+    if (verifyToken) {
+      // User clicked email verification link - we need to get the email from the token
+      // For now, we'll pass empty email and let the modal handle token verification
+      setAuthModalProps({
+        initialView: 'complete_profile',
+        verifyToken: verifyToken,
+        userEmail: '', // Will be extracted during verification
+      });
+      setIsAuthModalOpen(true);
+      
+      // Clean up URL to remove verify parameter
+      const url = new URL(window.location.href);
+      url.searchParams.delete('verify');
+      window.history.replaceState({}, '', url.toString());
+    }
+    
+    if (loginToken) {
+      // User clicked passwordless login link
+      const handleLoginToken = async () => {
+        try {
+          const result = await verifyLoginTokenAction(loginToken);
+          if (result.success) {
+            // User is now logged in, reload the page
+            const url = new URL(window.location.href);
+            url.searchParams.delete('login');
+            window.history.replaceState({}, '', url.toString());
+            window.location.reload();
+          } else {
+            console.error('Login failed:', result.message);
+            // Could show an error toast here
+          }
+        } catch (error) {
+          console.error('Login token verification failed:', error);
+        }
+      };
+      
+      handleLoginToken();
+    }
+  }, [searchParams]);
+
+  // Handle customer logout - stay on same page
+  const handleCustomerLogout = async () => {
+    try {
+      // Create a form and submit it to trigger the server action
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = '/api/logout'; // We'll need this endpoint
+      form.style.display = 'none';
+      document.body.appendChild(form);
+      
+      // For now, just reload the page to clear the session
+      // The server action will handle clearing the session
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.reload();
+    } catch (error) {
+      console.error('Logout failed:', error);
+      // Fallback: just reload the page
+      window.location.reload();
+    }
+  };
 
   const logoUrl = restaurant.restaurant_image || "https://seeklogo.com/images/F/foodpanda-logo-85F3D494D3-seeklogo.com.png";
 
@@ -66,11 +139,9 @@ export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, use
                            </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem className="py-2 px-4 font-semibold gap-2 cursor-pointer" onSelect={(e) => e.preventDefault()}>
-                            <form action={logoutAction} className="w-full">
-                                <button type="submit" className="flex items-center gap-2 w-full">
-                                    <LogOut className="w-5 h-5"/> Logout
-                                </button>
-                            </form>
+                            <button type="button" onClick={handleCustomerLogout} className="flex items-center gap-2 w-full">
+                                <LogOut className="w-5 h-5"/> Logout
+                            </button>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -106,7 +177,14 @@ export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, use
           </div>
         </div>
       </header>
-      <AuthModal isOpen={isAuthModalOpen} onOpenChange={setIsAuthModalOpen} restaurantId={restaurant.id} />
+      <AuthModal 
+        isOpen={isAuthModalOpen} 
+        onOpenChange={setIsAuthModalOpen} 
+        restaurantId={restaurant.id}
+        initialView={authModalProps.initialView}
+        verifyToken={authModalProps.verifyToken}
+        userEmail={authModalProps.userEmail}
+      />
     </>
   );
 }

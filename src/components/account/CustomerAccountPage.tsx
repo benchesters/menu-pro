@@ -1,151 +1,222 @@
-
 'use client';
 
 import { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
-import { TopBar } from '@/components/storefront/TopBar';
-import { Sheet, SheetContent } from '@/components/ui/sheet';
-import { StorefrontCart } from '../storefront/StorefrontCart';
-import type { SessionData } from '@/lib/session';
-import type { Restaurant } from '@/lib/types';
-import { useLocalStorage } from '@/hooks/use-local-storage';
-import type { CartItem } from '@/lib/types';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Loader2, CheckCircle, Info } from 'lucide-react';
+import { updateUserDetailsAction } from '@/lib/actions/auth.actions';
+import { useToast } from '@/hooks/use-toast';
+
+const ProfileSchema = z.object({
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
+  phoneNumber: z.string().optional(),
+});
 
 interface CustomerAccountPageProps {
-    session: SessionData;
-    restaurant: Restaurant;
+  user: {
+    name?: string;
+    email: string;
+    firstName?: string;
+    lastName?: string;
+    phoneNumber?: string;
+  };
 }
 
-export function CustomerAccountPage({ session, restaurant }: CustomerAccountPageProps) {
-    const [isCartSheetOpen, setIsCartSheetOpen] = useState(false);
-    const [cartItems] = useLocalStorage<CartItem[]>('menuaid-cart', []);
+export function CustomerAccountPage({ user }: CustomerAccountPageProps) {
+  const [isPending, setIsPending] = useState(false);
+  const { toast } = useToast();
 
-    // These functions are placeholders for cart functionality if it were added to this page.
-    const adjustQuantity = (uniqueId: string, change: number) => {};
-    const handleOpenModalForEdit = (cartItem: CartItem) => {};
-
-    const totalCartItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-
-    const [firstName, lastName] = session.username ? session.username.split(' ') : ['', ''];
-
+  // Add safety checks for user and user.name
+  if (!user) {
     return (
-        <>
-            <Sheet open={isCartSheetOpen} onOpenChange={setIsCartSheetOpen}>
-                <SheetContent side="bottom" className="h-screen flex flex-col p-0 lg:hidden">
-                    <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} toppingGroups={[]}/>
-                </SheetContent>
-            </Sheet>
+      <div className="min-h-screen bg-gray-50 py-8">
+        <div className="max-w-2xl mx-auto px-4">
+          <div className="text-center">
+            <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+            <p>Loading user data...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-            <div className="bg-gray-100 min-h-screen">
-                <TopBar 
-                    restaurant={restaurant} 
-                    cartItemCount={totalCartItems} 
-                    onCartClick={() => setIsCartSheetOpen(true)} 
-                    isLoggedIn={session.isLoggedIn} 
-                    username={session.username}
+  // Parse the name into first and last name if individual fields aren't available
+  // Add null checks for user.name
+  const nameParts = user.name ? user.name.split(' ') : [];
+  const defaultFirstName = user.firstName || nameParts[0] || '';
+  const defaultLastName = user.lastName || nameParts.slice(1).join(' ') || '';
+
+  const form = useForm<z.infer<typeof ProfileSchema>>({
+    resolver: zodResolver(ProfileSchema),
+    defaultValues: {
+      firstName: defaultFirstName,
+      lastName: defaultLastName,
+      phoneNumber: user.phoneNumber || '',
+    },
+  });
+
+  const handleSubmit = async (data: z.infer<typeof ProfileSchema>) => {
+    setIsPending(true);
+    
+    try {
+      const result = await updateUserDetailsAction({
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phoneNumber: data.phoneNumber || '',
+      });
+
+      if (result.success) {
+        toast({
+          title: 'Profile updated',
+          description: 'Your profile has been successfully updated.',
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Update failed',
+          description: result.error || 'Failed to update profile.',
+        });
+      }
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'An unexpected error occurred.',
+      });
+    }
+    
+    setIsPending(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 py-8">
+      <div className="max-w-2xl mx-auto px-4">
+        <h1 className="text-3xl font-bold text-gray-900 mb-8">My Profile</h1>
+        
+        {/* My Profile Card */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              My profile
+              <Info className="h-4 w-4 text-gray-400" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+                {/* First Name */}
+                <FormField
+                  control={form.control}
+                  name="firstName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>First name</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="First name"
+                          className="h-12"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
 
-                <main className="max-w-4xl mx-auto py-8 px-4 space-y-8">
-                    <h1 className="text-3xl font-bold">My Profile</h1>
-                    {/* Profile Section */}
-                    <Card>
-                    <CardHeader>
-                        <CardTitle>My profile</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <Label htmlFor="first-name">First name</Label>
-                            <Input id="first-name" defaultValue={firstName} />
-                        </div>
-                        <div>
-                            <Label htmlFor="last-name">Last name</Label>
-                            <Input id="last-name" defaultValue={lastName} />
-                        </div>
-                        </div>
-                        <div>
-                        <Label htmlFor="mobile">Mobile number</Label>
-                        <Input id="mobile" placeholder="e.g. +66843592250" />
-                        </div>
-                        <div className="flex justify-end">
-                        <Button>Save</Button>
-                        </div>
-                    </CardContent>
-                    </Card>
+                {/* Last Name */}
+                <FormField
+                  control={form.control}
+                  name="lastName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Last name</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Last name"
+                          className="h-12"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                    {/* Email Section */}
-                    <Card>
-                    <CardHeader>
-                        <CardTitle>Email</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                        <Label htmlFor="email">Email</Label>
-                        <Input id="email" type="email" defaultValue={session.username} readOnly />
-                        </div>
-                    </CardContent>
-                    </Card>
-                    
-                    {/* Password Section */}
-                    <Card>
-                    <CardHeader>
-                        <CardTitle>Password</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                        <Label htmlFor="current-password">Current password</Label>
-                        <Input id="current-password" type="password" />
-                        </div>
-                        <div>
-                        <Label htmlFor="new-password">New password</Label>
-                        <Input id="new-password" type="password" />
-                        </div>
-                        <div className="flex justify-end">
-                            <Button disabled>Save</Button>
-                        </div>
-                    </CardContent>
-                    </Card>
+                {/* Mobile Number */}
+                <FormField
+                  control={form.control}
+                  name="phoneNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Mobile Number</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Mobile Number"
+                          className="h-12"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                    {/* My Payments Section */}
-                    <Card>
-                    <CardHeader>
-                        <CardTitle>My payments</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
-                            <div className="flex items-center gap-4">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="24" viewBox="0 0 32 24" fill="none" className="h-6 w-auto"><rect width="32" height="24" rx="3" fill="#FF5F00"></rect><path d="M11.3379 12C11.3379 14.2372 13.1007 16.0353 15.3379 16.0353C17.5751 16.0353 19.3379 14.2372 19.3379 12C19.3379 9.76281 17.5751 7.96472 15.3379 7.96472C13.1007 7.96472 11.3379 9.76281 11.3379 12Z" fill="#EB001B"></path><path d="M20.6758 12C20.6758 15.025 18.2988 17.4353 15.3379 17.4353C12.377 17.4353 10 15.025 10 12C10 8.975 12.377 6.56472 15.3379 6.56472C18.2988 6.56472 20.6758 8.975 20.6758 12Z" fill="#F79E1B"></path></svg>
-                                <span>•••• •••• •••• 8456</span>
-                            </div>
-                            <Button variant="link" className="text-destructive">Delete</Button>
-                        </div>
-                        <Separator/>
-                        <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
-                            <div className="flex items-center gap-4">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="24" viewBox="0 0 32 24" fill="none" className="h-6 w-auto"><rect width="32" height="24" rx="3" fill="#142688"></rect><path d="M25.6667 6H29.3333L26.3333 18H22.6667L25.6667 6Z" fill="#E8E8E8"></path><path d="M19.1667 6L16.5 13.9231L13.8333 6H9.33333L14.3333 18H18.6667L23.6667 6H19.1667Z" fill="#E8E8E8"></path><path d="M8.13963 6.30128L5.33333 15.1154L2.52704 6.30128C2.41738 5.96581 2.60256 5.58974 2.93803 5.58974H5.33333L6.16667 6H8.33333C8.65385 6 8.87778 6.30128 8.78846 6.58974L8.13963 6.30128Z" fill="#E8E8E8"></path></svg>
-                                <span>•••• •••• •••• 1205</span>
-                            </div>
-                            <Button variant="link" className="text-destructive">Delete</Button>
-                        </div>
-                    </CardContent>
-                    </Card>
+                {/* Save Button */}
+                <Button
+                  type="submit"
+                  className="w-full h-12 font-semibold"
+                  disabled={isPending}
+                >
+                  {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save
+                </Button>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
 
-                    {/* Account Management */}
-                    <Card>
-                    <CardHeader>
-                        <CardTitle>Account Management</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-muted-foreground mb-4">You can delete your account and personal data associated with it</p>
-                        <Button variant="outline">Delete my account</Button>
-                    </CardContent>
-                    </Card>
-                </main>
+        {/* Email Card */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Email</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="email">Email</Label>
+                <div className="relative">
+                  <Input
+                    id="email"
+                    value={user.email || ''}
+                    className="h-12 bg-gray-50"
+                    disabled
+                  />
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2 text-sm text-blue-600">
+                <CheckCircle className="h-4 w-4" />
+                <span>Verified</span>
+              </div>
+              
+              <Button
+                variant="secondary"
+                className="w-full h-12 font-semibold"
+                disabled
+              >
+                Save
+              </Button>
             </div>
-        </>
-    );
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
 }
