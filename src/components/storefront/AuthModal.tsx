@@ -52,7 +52,7 @@ const PasswordlessSignUpSchema = z.object({
 const ProfileCompletionSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
-  password: z.string().optional(),
+  password: z.union([passwordSchema, z.string().length(0)]).optional(),
 });
 
 interface AuthModalProps {
@@ -333,7 +333,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
           
           const result = await registerUserAction({
             email: email,
-            password: data.password,
+            password: data.password!,  // Add ! since we know it exists when not passwordless
             firstName: data.firstName,
             lastName: data.lastName,
             restaurantId: restaurantId
