@@ -325,8 +325,27 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
             setError(result.message || 'Verification failed. Please try again.');
           }
         } else {
-          // Handle password signup (would need a different action)
-          setError('Password signup not implemented yet');
+          // Handle password signup using registerUserAction
+          if (!data.password) {
+            setError('Password is required when not using passwordless signup.');
+            return;
+          }
+          
+          const result = await registerUserAction({
+            email: email,
+            password: data.password,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            restaurantId: restaurantId
+          });
+          
+          if (result.success) {
+            // User is now registered and logged in
+            onOpenChange(false);
+            window.location.reload();
+          } else {
+            setError(result.error || 'Registration failed. Please try again.');
+          }
         }
       } catch (err) {
         console.error('Complete profile error:', err);
