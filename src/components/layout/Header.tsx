@@ -1,4 +1,3 @@
-
 'use client';
 
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -37,14 +36,20 @@ import _debounce from 'lodash/debounce';
 import { LogoutButton } from '../auth/LogoutButton';
 import { cn } from '@/lib/utils';
 
+// Define the restaurant type that Header expects
+type HeaderRestaurant = Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl' | 'choiceGroupImportUrl'> & { 
+  clientDetails?: { isLive?: boolean } 
+};
+
 interface HeaderProps {
-    restaurants: Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl' | 'choiceGroupImportUrl'> & { clientDetails?: { isLive?: boolean } }[];
+    restaurants: HeaderRestaurant[];
     isLoggedIn?: boolean;
     username?: string;
     role?: 'admin' | 'client';
     defaultRestaurantId?: number;
 }
 
+// Type for search results (can have additional fields like address)
 type RestaurantForHeader = Pick<Restaurant, 'id' | 'restaurant_name' | 'menuImportUrl' | 'choiceGroupImportUrl'> & Partial<Pick<Restaurant, 'street_address' | 'city' | 'clientDetails'>>;
 
 export function Header({ restaurants, isLoggedIn, username, role, defaultRestaurantId }: HeaderProps) {
