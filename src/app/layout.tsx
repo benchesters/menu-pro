@@ -6,14 +6,12 @@ import { AppSidebar } from '@/components/layout/AppSidebar';
 import { Header } from '@/components/layout/Header';
 import { UndoProvider } from '@/components/providers/UndoProvider';
 import { LanguageProvider } from '@/components/providers/LanguageProvider';
-import { SessionProvider } from '@/components/providers/SessionProvider';
-
+import { SessionProvider } from 'next-auth/react';
 import { UndoToast } from '@/components/ui/UndoToast';
 import { cn } from '@/lib/utils';
 import { getRestaurantList, getRestaurantHeaderData } from '@/lib/data';
-import { getIronSession, IronSession } from 'iron-session';
-import { sessionOptions, type SessionData } from '@/lib/session';
-import { cookies, headers } from 'next/headers';
+import { getServerSession } from 'next-auth';
+import { headers } from 'next/headers';
 
 export const metadata: Metadata = {
   title: 'MenuPro',
@@ -33,27 +31,27 @@ export default async function RootLayout({
   const isCustomerAccountPage = pathname.startsWith('/account');
   const isAppPage = !isPublicMenuPath && !isAuthPage && !isCustomerAccountPage;
   
-  let session: IronSession<SessionData> | null = null;
+  // Use NextAuth session instead of Iron Session
+  const session = await getServerSession();
   let restaurants: Awaited<ReturnType<typeof getRestaurantList>> = [];
 
-  if (!isPublicMenuPath) {
-    session = await getIronSession<SessionData>(await cookies(), sessionOptions);
-  }
-  
-  if (isAppPage) {
-    if (session?.isLoggedIn && session.role === 'client' && session.restaurantId) {
-        const restaurant = await getRestaurantHeaderData(session.restaurantId);
+  if (isAppPage && session?.user) {
+    const userRole = session.user.role;
+    const userRestaurantId = session.user.restaurantId;
+    
+    if (userRole === 'client' && userRestaurantId) {
+        const restaurant = await getRestaurantHeaderData(userRestaurantId);
         restaurants = restaurant ? [restaurant] : [];
-    } else if (session?.isLoggedIn && session.role === 'admin') { 
+    } else if (userRole === 'admin') { 
         restaurants = await getRestaurantList();
     }
   }
 
   // Type-safe role filtering - only pass admin/client roles to components
   const adminClientRole: 'admin' | 'client' | undefined = 
-    session?.role === 'admin' || session?.role === 'client' ? session.role : undefined;
+    session?.user?.role === 'admin' || session?.user?.role === 'client' ? session.user.role as 'admin' | 'client' : undefined;
 
-  // Transform restaurants to match Header's expected type - fixed type mapping
+  // Transform restaurants to match Header's expected type
   const headerRestaurants = restaurants.map(r => ({
     id: r.id,
     restaurant_name: r.restaurant_name,
@@ -79,19 +77,19 @@ export default async function RootLayout({
         )} 
         suppressHydrationWarning
       >
-        <UndoProvider>
-          <LanguageProvider>
-            <SessionProvider session={JSON.parse(JSON.stringify(session))}>
+        <SessionProvider session={session}>
+          <UndoProvider>
+            <LanguageProvider>
               {isAppPage ? (
                 <SidebarProvider>
                   <AppSidebar role={adminClientRole} />
                   <SidebarInset>
                     <Header 
                       restaurants={headerRestaurants} 
-                      isLoggedIn={session?.isLoggedIn ?? false} 
-                      username={session?.username ?? undefined} 
+                      isLoggedIn={!!session?.user} 
+                      username={session?.user?.name ?? undefined} 
                       role={adminClientRole} 
-                      defaultRestaurantId={session?.defaultRestaurantId ?? undefined} 
+                      defaultRestaurantId={session?.user?.defaultRestaurantId ?? undefined} 
                     />
                     {children}
                   </SidebarInset>
@@ -101,9 +99,9 @@ export default async function RootLayout({
               )}
               <Toaster />
               <UndoToast />
-            </SessionProvider>
-          </LanguageProvider>
-        </UndoProvider>
+            </LanguageProvider>
+          </UndoProvider>
+        </SessionProvider>
       </body>
     </html>
   );
