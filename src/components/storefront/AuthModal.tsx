@@ -49,10 +49,20 @@ const PasswordlessSignUpSchema = z.object({
   lastName: z.string().min(1, 'Last name is required.'),
 });
 
+// Fixed schema for password signup
 const ProfileCompletionSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
-  password: z.union([passwordSchema, z.string().length(0)]).optional(),
+  password: z.string().optional(),
+}).refine((data) => {
+  // If password is provided, it must meet the password requirements
+  if (data.password && data.password.length > 0) {
+    return passwordSchema.safeParse(data.password).success;
+  }
+  return true;
+}, {
+  message: "Password must meet requirements",
+  path: ["password"]
 });
 
 interface AuthModalProps {
@@ -195,6 +205,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
 
     return (
       <>
+        <DialogTitle className="sr-only">Enter Email</DialogTitle>
         <div className="flex items-center justify-between mb-4">
             <Button variant="ghost" size="icon" onClick={() => setView('welcome')} className="h-8 w-8 -ml-2">
                 <ArrowLeft className="h-5 w-5" />
@@ -257,6 +268,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
 
     return (
       <>
+        <DialogTitle className="sr-only">Passwordless Login</DialogTitle>
         <div className="flex items-center justify-between mb-4">
             <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
                 <ArrowLeft className="h-5 w-5" />
@@ -326,14 +338,21 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
           }
         } else {
           // Handle password signup using registerUserAction
-          if (!data.password) {
+          if (!data.password || data.password.trim() === '') {
             setError('Password is required when not using passwordless signup.');
+            return;
+          }
+          
+          // Validate password meets requirements
+          const passwordValidation = passwordSchema.safeParse(data.password);
+          if (!passwordValidation.success) {
+            setError(passwordValidation.error.errors[0].message);
             return;
           }
           
           const result = await registerUserAction({
             email: email,
-            password: data.password!,  // Add ! since we know it exists when not passwordless
+            password: data.password,
             firstName: data.firstName,
             lastName: data.lastName,
             restaurantId: restaurantId
@@ -357,6 +376,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
 
     return (
       <>
+        <DialogTitle className="sr-only">Complete Profile</DialogTitle>
         <div className="text-center space-y-6">
           <div className="inline-block bg-pink-100 p-3 rounded-full">
             <div className="inline-block bg-pink-200 p-3 rounded-full">
@@ -420,7 +440,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
                     <FormControl>
                       <Input
                         type="password"
-                        placeholder="Password"
+                        placeholder="Password (min 8 chars, 1 upper, 1 lower, 1 number)"
                         className="h-14 text-base border-gray-300 rounded-xl"
                         {...field}
                       />
@@ -530,6 +550,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
 
     return (
       <>
+        <DialogTitle className="sr-only">Verify Email</DialogTitle>
         <div className="flex items-center justify-between mb-4">
             <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
                 <ArrowLeft className="h-5 w-5" />
@@ -564,6 +585,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
   // Step 3: Email Sent Confirmation
   const EmailSentView = () => (
     <>
+        <DialogTitle className="sr-only">Email Sent</DialogTitle>
         <div className="text-center space-y-6">
             <div className="flex items-center justify-center">
                 <div className="flex items-center justify-center h-16 w-16 rounded-full bg-green-100 text-green-700">
@@ -661,6 +683,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
     if (showPasswordlessLogin) {
       return (
         <>
+          <DialogTitle className="sr-only">Passwordless Login Alternative</DialogTitle>
           <div className="flex items-center justify-between mb-4">
               <Button variant="ghost" size="icon" onClick={() => setShowPasswordlessLogin(false)} className="h-8 w-8 -ml-2">
                   <ArrowLeft className="h-5 w-5" />
@@ -702,6 +725,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
 
     return (
       <>
+          <DialogTitle className="sr-only">Password Login</DialogTitle>
           <div className="flex items-center justify-between mb-4">
               <Button variant="ghost" size="icon" onClick={() => setView('email_check')} className="h-8 w-8 -ml-2">
                   <ArrowLeft className="h-5 w-5" />
