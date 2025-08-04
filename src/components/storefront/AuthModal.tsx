@@ -14,8 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ArrowLeft, Loader2, Mail, Lock, User, X, CheckCircle, ExternalLink, Check, Shield, Smartphone } from 'lucide-react';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { signIn } from 'next-auth/react';
-import { checkUserExistsAction, registerUserAction, customerLoginAction, sendVerificationEmailAction, verifyEmailAction, sendPasswordlessLoginAction } from '@/lib/actions/auth.actions';
-
+import { checkUserExistsAction, registerUserAction, customerLoginAction, sendVerificationEmailAction, verifyEmailAction, sendPasswordlessLoginAction, getEmailFromVerificationToken } from '@/lib/actions/auth.actions';
 const EmailCheckSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
 });
@@ -354,15 +353,16 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
             return;
           }
     
-          console.log('Getting email from verification token...');
-          const emailResult = await verifyEmailAction(verificationToken, 'temp', 'temp');
-          
-          if (!emailResult.success || !emailResult.email) {
-            setError('Could not get email from verification. Please start signup again.');
-            return;
-          }
-    
-          console.log('Got email from token:', emailResult.email);
+// Get the email from the verification token WITHOUT creating/updating user
+console.log('Getting email from verification token...');
+const emailResult = await getEmailFromVerificationToken(verificationToken);
+
+if (!emailResult.success || !emailResult.email) {
+  setError('Could not get email from verification. Please start signup again.');
+  return;
+}
+
+console.log('Got email from token:', emailResult.email);
     
           const result = await registerUserAction({
             email: emailResult.email,

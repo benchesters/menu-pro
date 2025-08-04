@@ -777,3 +777,36 @@ export async function verifyLoginTokenAction(token: string): Promise<{ success: 
     return { success: false, message: 'An unexpected error occurred during login.' };
   }
 }
+
+export async function getEmailFromVerificationToken(token: string): Promise<{ success: boolean; email?: string; error?: string }> {
+  noStore();
+  if (!token) return { success: false, error: 'No verification token provided.' };
+
+  try {
+    const usersCollection = (await clientPromise).db('Deegwa').collection('users');
+    
+    // Get all users with verification tokens (since tokens are hashed)
+    const usersWithTokens = await usersCollection.find({ 'verificationToken.token': { $exists: true } }).toArray();
+    
+    for (const user of usersWithTokens) {
+      if (user.verificationToken?.token) {
+        const isValid = await bcrypt.compare(token, user.verificationToken.token);
+        
+        if (isValid) {
+          // Check if token hasn't expired
+          if (user.verificationToken.expires && new Date() > user.verificationToken.expires) {
+            return { success: false, error: 'Verification token has expired.' };
+          }
+          
+          // Return the email without modifying the user record
+          return { success: true, email: user.email };
+        }
+      }
+    }
+    
+    return { success: false, error: 'Invalid verification token.' };
+  } catch (error) {
+    console.error('Get email from token error:', error);
+    return { success: false, error: 'Server error occurred.' };
+  }
+}
