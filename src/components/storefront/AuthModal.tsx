@@ -324,76 +324,66 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
     const handleCompleteProfile = async (data: z.infer<typeof ProfileCompletionSchema>) => {
       setIsPending(true);
       setError('');
-
+    
       try {
         if (usePasswordless) {
-          // Complete passwordless signup with the actual names from the form
           const result = await verifyEmailAction(verificationToken, data.firstName, data.lastName);
           if (result.success) {
-            // Set email if we got it from verification
             if (result.email && !email) {
               setEmail(result.email);
             }
-            // User is now logged in with correct name, close modal and reload
             onOpenChange(false);
             window.location.reload();
           } else {
             setError(result.message || 'Verification failed. Please try again.');
           }
         } else {
-          // Handle password signup using registerUserAction
+          if (!verificationToken) {
+            setError('Verification token missing. Please start signup again.');
+            return;
+          }
+    
           if (!data.password || data.password.trim() === '') {
             setError('Password is required when not using passwordless signup.');
             return;
           }
           
-          // Validate password meets requirements
           const passwordValidation = passwordSchema.safeParse(data.password);
           if (!passwordValidation.success) {
             setError(passwordValidation.error.errors[0].message);
             return;
           }
-          // Add this debugging code temporarily
-console.log('=== DEBUG REGISTRATION DATA ===');
-console.log('email:', email, typeof email);
-console.log('password:', data.password, typeof data.password);
-console.log('firstName:', data.firstName, typeof data.firstName);
-console.log('lastName:', data.lastName, typeof data.lastName);
-console.log('restaurantId (original):', restaurantId, typeof restaurantId);
-console.log('restaurantId (converted):', Number(restaurantId), typeof Number(restaurantId));
-console.log('================================');
+    
+          console.log('Getting email from verification token...');
+          const emailResult = await verifyEmailAction(verificationToken, 'temp', 'temp');
           
-console.log('About to call registerUserAction with:', {
-  email: email,
-  password: data.password,
-  firstName: data.firstName,
-  lastName: data.lastName,
-  restaurantId: Number(restaurantId)
-});
-
-const result = await registerUserAction({
-  email: email,  // Add this line!
-  password: data.password,
-  firstName: data.firstName,
-  lastName: data.lastName,
-  restaurantId: Number(restaurantId)
-});
-console.log('registerUserAction result:', result);
-
-if (result.success) {
-  // User is now registered and logged in
-  onOpenChange(false);
-  window.location.reload();
-} else {
-  console.error('Registration failed with:', result);
-  setError(result.error || 'Registration failed. Please try again.');
-}
+          if (!emailResult.success || !emailResult.email) {
+            setError('Could not get email from verification. Please start signup again.');
+            return;
+          }
+    
+          console.log('Got email from token:', emailResult.email);
+    
+          const result = await registerUserAction({
+            email: emailResult.email,
+            password: data.password,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            restaurantId: Number(restaurantId)
+          });
+          
+          if (result.success) {
+            onOpenChange(false);
+            window.location.reload();
+          } else {
+            setError(result.error || 'Registration failed. Please try again.');
+          }
         }
       } catch (err) {
         console.error('Complete profile error:', err);
         setError('An error occurred. Please try again.');
       }
-
+    
       setIsPending(false);
     };
 
