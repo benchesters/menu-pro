@@ -359,21 +359,32 @@ console.log('restaurantId (original):', restaurantId, typeof restaurantId);
 console.log('restaurantId (converted):', Number(restaurantId), typeof Number(restaurantId));
 console.log('================================');
           
-          const result = await registerUserAction({
-            email: email,
-            password: data.password,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            restaurantId: Number(restaurantId)  // Force conversion to number
-          });
-          
-          if (result.success) {
-            // User is now registered and logged in
-            onOpenChange(false);
-            window.location.reload();
-          } else {
-            setError(result.error || 'Registration failed. Please try again.');
-          }
+console.log('About to call registerUserAction with:', {
+  email: email,
+  password: data.password,
+  firstName: data.firstName,
+  lastName: data.lastName,
+  restaurantId: Number(restaurantId)
+});
+
+const result = await registerUserAction({
+  email: email,
+  password: data.password,
+  firstName: data.firstName,
+  lastName: data.lastName,
+  restaurantId: Number(restaurantId)
+});
+
+console.log('registerUserAction result:', result);
+
+if (result.success) {
+  // User is now registered and logged in
+  onOpenChange(false);
+  window.location.reload();
+} else {
+  console.error('Registration failed with:', result);
+  setError(result.error || 'Registration failed. Please try again.');
+}
         }
       } catch (err) {
         console.error('Complete profile error:', err);
