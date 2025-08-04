@@ -24,10 +24,10 @@ const LoginSchema = z.object({
   password: z.string().min(1, 'Password is required.'),
 });
 
-const passwordSchema = z.string().min(8, { message: 'Must be at least 8 characters.' })
-  .regex(/[a-z]/, { message: 'Must contain at least one lowercase letter.' })
-  .regex(/[A-Z]/, { message: 'Must contain at least one uppercase letter.' })
-  .regex(/[0-9]/, { message: 'Must contain at least one number.' });
+const passwordSchema = z.string().min(8, { message: 'Password must be at least 8 characters long.' })
+  .regex(/[a-z]/, { message: 'Password must contain at least one lowercase letter.' })
+  .regex(/[A-Z]/, { message: 'Password must contain at least one uppercase letter.' })
+  .regex(/[0-9]/, { message: 'Password must contain at least one number.' });
 
 const RegisterUserSchema = z.object({
   email: z.string().email(),
