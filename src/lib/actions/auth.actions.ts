@@ -139,9 +139,18 @@ export async function signUpAndOnboardClientAction(
     const usersCollection = db.collection('users');
     const restaurantsCollection = db.collection('restaurants');
 
-    const existingUser = await usersCollection.findOne({ email });
+    const existingUser = await usersCollection.findOne({ email, role: 'customer' });
     if (existingUser) {
-      return { error: 'A user with this email already exists.' };
+        // Check if user is verified
+        const isVerified = existingUser.emailVerified && !existingUser.verificationToken;
+        
+        if (isVerified) {
+            return { success: false, error: 'An account with this email already exists.' };
+        } else {
+            // User exists but is not verified - delete the old record and create new one
+            console.log('Removing unverified user record for:', email);
+            await usersCollection.deleteOne({ _id: existingUser._id });
+        }
     }
 
     let finalRestaurantId = restaurantId;
