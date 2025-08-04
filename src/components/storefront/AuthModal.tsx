@@ -310,6 +310,10 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
 
   // Complete Profile View (Step 5 & 6)
   const CompleteProfileView = () => {
+    console.log('=== CompleteProfileView Debug ===');
+    console.log('email state:', email);
+    console.log('email length:', email?.length);
+    console.log('================================');
     const [usePasswordless, setUsePasswordless] = useState(true);
     
     const completeForm = useForm<z.infer<typeof ProfileCompletionSchema>>({
