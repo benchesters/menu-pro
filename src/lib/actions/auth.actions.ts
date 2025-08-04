@@ -431,32 +431,40 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
 }
 
 export async function checkUserExistsAction(email: string): Promise<{ exists: boolean; hasPassword?: boolean; error?: string }> {
-    noStore();
-    const validatedEmail = z.string().email().safeParse(email);
-    if (!validatedEmail.success) {
-        return { exists: false, error: 'Invalid email format.' };
-    }
+  noStore();
+  const validatedEmail = z.string().email().safeParse(email);
+  if (!validatedEmail.success) {
+      return { exists: false, error: 'Invalid email format.' };
+  }
 
-    try {
-        const mongo = await clientPromise;
-        const db = mongo.db('Deegwa');
-        const usersCollection = db.collection('users');
+  try {
+      const mongo = await clientPromise;
+      const db = mongo.db('Deegwa');
+      const usersCollection = db.collection('users');
 
-        const user = await usersCollection.findOne({ email: validatedEmail.data, role: 'customer' });
-        
-        if (!user) {
-            return { exists: false };
-        }
+      const user = await usersCollection.findOne({ email: validatedEmail.data, role: 'customer' });
+      
+      if (!user) {
+          return { exists: false };
+      }
 
-        return { 
-            exists: true, 
-            hasPassword: !!user.password // Check if user has a password
-        };
+      // Check if user is verified/activated
+      const isVerified = user.emailVerified || !user.verificationToken;
+      
+      if (!isVerified) {
+          // User exists but is not verified - treat as "doesn't exist" so they can complete signup
+          return { exists: false };
+      }
 
-    } catch (e) {
-        console.error(e);
-        return { exists: false, error: 'A database error occurred.' };
-    }
+      return { 
+          exists: true, 
+          hasPassword: !!user.password // Check if user has a password
+      };
+
+  } catch (e) {
+      console.error(e);
+      return { exists: false, error: 'A database error occurred.' };
+  }
 }
 
 const CustomerLoginSchema = z.object({
