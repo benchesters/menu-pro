@@ -141,15 +141,28 @@ export async function signUpAndOnboardClientAction(
 
     const existingUser = await usersCollection.findOne({ email, role: 'customer' });
     if (existingUser) {
-        // Check if user is verified
-        const isVerified = existingUser.emailVerified && !existingUser.verificationToken;
+        console.log('Found existing user:', {
+            email: existingUser.email,
+            emailVerified: existingUser.emailVerified,
+            hasVerificationToken: !!existingUser.verificationToken,
+            firstName: existingUser.firstName,
+            lastName: existingUser.lastName,
+            name: existingUser.name
+        });
+        
+        // Check if user is verified AND has real data (not temp data)
+        const hasRealData = existingUser.firstName !== 'temp' && existingUser.lastName !== 'temp';
+        const isVerified = existingUser.emailVerified && !existingUser.verificationToken && hasRealData;
+        
+        console.log('User verification status:', { isVerified, hasRealData });
         
         if (isVerified) {
             return { success: false, error: 'An account with this email already exists.' };
         } else {
-            // User exists but is not verified - delete the old record and create new one
-            console.log('Removing unverified user record for:', email);
+            // User exists but is not fully verified/completed - delete the old record and create new one
+            console.log('Removing incomplete user record for:', email);
             await usersCollection.deleteOne({ _id: existingUser._id });
+            console.log('Old record deleted successfully');
         }
     }
 
