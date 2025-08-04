@@ -349,6 +349,15 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
             setError(passwordValidation.error.errors[0].message);
             return;
           }
+          // Add this debugging code temporarily
+console.log('=== DEBUG REGISTRATION DATA ===');
+console.log('email:', email, typeof email);
+console.log('password:', data.password, typeof data.password);
+console.log('firstName:', data.firstName, typeof data.firstName);
+console.log('lastName:', data.lastName, typeof data.lastName);
+console.log('restaurantId (original):', restaurantId, typeof restaurantId);
+console.log('restaurantId (converted):', Number(restaurantId), typeof Number(restaurantId));
+console.log('================================');
           
           const result = await registerUserAction({
             email: email,
