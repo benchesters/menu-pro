@@ -374,11 +374,14 @@ const SendVerificationSchema = z.object({
 });
 
 export async function registerUserAction(data: z.infer<typeof RegisterUserSchema>) {
-    noStore();
-    const validatedFields = RegisterUserSchema.safeParse(data);
-    if (!validatedFields.success) {
-        return { success: false, error: 'Invalid data.' };
-    }
+  noStore();
+  console.log('registerUserAction received data:', data);
+  const validatedFields = RegisterUserSchema.safeParse(data);
+  console.log('Validation result:', validatedFields);
+  if (!validatedFields.success) {
+      console.error('Validation errors:', validatedFields.error.errors);
+      return { success: false, error: `Invalid data: ${validatedFields.error.errors.map(e => e.message).join(', ')}` };
+  }
     const { email, password, firstName, lastName, restaurantId } = validatedFields.data;
     const cookieStore = await cookies();
     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
