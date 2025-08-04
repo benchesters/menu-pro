@@ -368,13 +368,12 @@ console.log('About to call registerUserAction with:', {
 });
 
 const result = await registerUserAction({
-  email: email,
+  email: email,  // Add this line!
   password: data.password,
   firstName: data.firstName,
   lastName: data.lastName,
   restaurantId: Number(restaurantId)
 });
-
 console.log('registerUserAction result:', result);
 
 if (result.success) {
