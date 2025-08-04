@@ -355,7 +355,7 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
             password: data.password,
             firstName: data.firstName,
             lastName: data.lastName,
-            restaurantId: restaurantId
+            restaurantId: Number(restaurantId)  // Force conversion to number
           });
           
           if (result.success) {
