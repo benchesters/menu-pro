@@ -415,7 +415,85 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
 
         const existingUser = await usersCollection.findOne({ email, role: 'customer' });
         if (existingUser) {
-            return { success: false, error: 'An account with this email already exists.' };
+            console.log('Found existing user with ID:', existingUser._id.toString());
+            console.log('Existing user details:', {
+                email: existingUser.email,
+                emailVerified: existingUser.emailVerified,
+                hasVerificationToken: !!existingUser.verificationToken,
+                firstName: existingUser.firstName,
+                lastName: existingUser.lastName,
+                name: existingUser.name,
+                hasPassword: !!existingUser.password
+            });
+            
+            // Check if user has real data and is properly completed
+            const hasRealData = existingUser.firstName !== 'temp' && existingUser.lastName !== 'temp' && existingUser.name !== 'temp temp';
+            const hasPassword = !!existingUser.password;
+            const isFullyRegistered = existingUser.emailVerified && hasRealData && hasPassword;
+            
+            console.log('Registration status:', { 
+                hasRealData, 
+                hasPassword, 
+                isFullyRegistered 
+            });
+            
+            if (isFullyRegistered) {
+                console.log('User is fully registered - blocking signup');
+                return { success: false, error: 'An account with this email already exists.' };
+            } else {
+                // User exists but is incomplete - update the existing record
+                console.log('User is incomplete - updating record...');
+                
+                try {
+                    const hashedPassword = await bcrypt.hash(password, 10);
+                    const fullName = `${firstName} ${lastName}`;
+                    
+                    const updateResult = await usersCollection.updateOne(
+                        { _id: existingUser._id },
+                        {
+                            $set: {
+                                password: hashedPassword,
+                                name: fullName,
+                                firstName,
+                                lastName,
+                                restaurantId: restaurantId,
+                                emailVerified: new Date(),
+                                verified: true,
+                                updatedAt: new Date()
+                            },
+                            $unset: {
+                                verificationToken: ""
+                            }
+                        }
+                    );
+                    
+                    console.log('Update result:', {
+                        acknowledged: updateResult.acknowledged,
+                        modifiedCount: updateResult.modifiedCount
+                    });
+                    
+                    if (updateResult.modifiedCount === 0) {
+                        console.error('Failed to update existing user record');
+                        return { success: false, error: 'Failed to complete registration. Please try again.' };
+                    }
+                    
+                    console.log('Successfully updated user registration');
+                    
+                    // Log the user in immediately
+                    const cookieStore = await cookies();
+                    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+                    session.isLoggedIn = true;
+                    session.username = fullName;
+                    session.role = 'customer';
+                    await session.save();
+                    
+                    return { success: true };
+                    
+                } catch (updateError) {
+                    console.error('Error updating user:', updateError);
+                    return { success: false, error: 'Database error occurred. Please try again.' };
+                }
+            }
         }
         
         const hashedPassword = await bcrypt.hash(password, 10);
