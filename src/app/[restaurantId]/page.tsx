@@ -1,4 +1,3 @@
-
 import { getRestaurantData } from '@/lib/data';
 import { Storefront } from '@/components/storefront/Storefront';
 import type { Metadata } from 'next';
@@ -18,10 +17,9 @@ export async function generateMetadata({ params }: { params: { restaurantId: str
   };
 }
 
-
 export default async function PublicMenuPage({ params }: { params: { restaurantId: string } }) {
   const restaurantId = parseInt(params.restaurantId);
-  const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+  const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
 
   if (isNaN(restaurantId)) {
     return (
@@ -64,7 +62,8 @@ export default async function PublicMenuPage({ params }: { params: { restaurantI
   return (
     <Storefront 
       restaurant={JSON.parse(JSON.stringify(restaurant))} 
-      session={JSON.parse(JSON.stringify(session))} 
+      session={JSON.parse(JSON.stringify(session))}
+      restaurantId={restaurantId}
     />
   );
 }

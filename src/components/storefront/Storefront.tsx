@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -19,12 +18,16 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useLanguage } from '@/hooks/use-language';
 import { SessionData } from '@/lib/session';
 
+import { useSession } from 'next-auth/react';
+import { useSearchParams } from 'next/navigation';
+
 interface StorefrontProps {
   restaurant: Restaurant;
   session: SessionData | null;
+  restaurantId: number;
 }
 
-export function Storefront({ restaurant, session }: StorefrontProps) {
+export function Storefront({ restaurant, session, restaurantId }: StorefrontProps) {
   const [cartItems, setCartItems] = useLocalStorage<CartItem[]>('menuaid-cart', []);
   const [modalItem, setModalItem] = useState<MenuItem | null>(null);
   const [isCartSheetOpen, setIsCartSheetOpen] = useState(false);
@@ -41,9 +44,41 @@ export function Storefront({ restaurant, session }: StorefrontProps) {
   
   const { language } = useLanguage();
 
+  // Social login sync
+  const { data: nextAuthSession } = useSession();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const handleSocialLogin = async () => {
+      if (searchParams?.get('social_login') === 'success' && nextAuthSession?.user?.email && !session?.isLoggedIn) {
+        try {
+          console.log('Syncing social login session...');
+          const response = await fetch('/api/sync-social-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              email: nextAuthSession.user.email,
+              restaurantId: restaurantId 
+            })
+          });
+
+          if (response.ok) {
+            // Remove social_login parameter and reload
+            const newUrl = window.location.pathname;
+            window.history.replaceState({}, '', newUrl);
+            window.location.reload();
+          }
+        } catch (error) {
+          console.error('Social login sync error:', error);
+        }
+      }
+    };
+
+    handleSocialLogin();
+  }, [nextAuthSession, searchParams, session, restaurantId]);
+
   const categorizedFoods = useMemo(() => categorizeFoods(restaurant.menu.menu_categories || []), [restaurant.menu.menu_categories]);
   const allItems = useMemo(() => restaurant.menu.menu_categories.flatMap(cat => cat.products), [restaurant.menu.menu_categories]);
-
 
   useEffect(() => {
     if (categorizedFoods.length > 0 && !searchQuery) {
@@ -220,7 +255,6 @@ export function Storefront({ restaurant, session }: StorefrontProps) {
     }
   };
 
-
   const adjustQuantity = (uniqueId: string, change: number) => {
     setCartItems(currentCart => {
       const itemIndex = currentCart.findIndex(item => item.uniqueId === uniqueId);
@@ -265,9 +299,7 @@ export function Storefront({ restaurant, session }: StorefrontProps) {
     return { itemQuantities: quantities, simpleItemUniqueIds: uniqueIds };
   }, [cartItems, allItems]);
 
-
   const totalCartItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-
 
   return (
     <>
@@ -391,7 +423,7 @@ export function Storefront({ restaurant, session }: StorefrontProps) {
                 )}
             </main>
             <aside className="w-full lg:w-96 lg:sticky self-start top-0 max-h-[calc(100vh-56px-4rem)] hidden lg:flex flex-col">
-                <div className="bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] h-full flex flex-col">
+                <div className="bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] h-full flex-col">
                     <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} toppingGroups={restaurant.menu.toppings || []} />
                 </div>
             </aside>
