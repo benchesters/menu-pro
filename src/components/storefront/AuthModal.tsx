@@ -122,8 +122,9 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
   );
 
   const handleSocialLogin = (provider: string) => {
+    const callbackUrl = `/${restaurantId}?social_login=success`;
     signIn(provider, { 
-      callbackUrl: `/${restaurantId}`,
+      callbackUrl,
       redirect: true 
     });
   };
