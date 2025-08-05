@@ -1,0 +1,3 @@
+default._domainkey	IN	TXT	( "v=DKIM1; h=sha256; k=rsa; t=y; "
+	  "p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnkSNFeNgfKhW2K8Ukr/lwbzSCt0tcsUMOyOC4Be3J8AgEDjK9AhIi5nDeWs9rcwf0j6Kwzmlv4Eu+if3d/N0jjKr7KdkQBFG5gN9Cjj6c8yWfjBCpfyNcb9A6cOYTq4oC//FylaEwTEYYzsmUx1MUwg+PMF2XqxFo53n2BqH+NBMib/HPvqCZuqoe+O7cB344MLzfnGuvrDHGh"
+	  "uGM0JOfFXwxQqzOtcmZmNTuNP2UbtPQytfnT29pl0s+WcFoYx5hOSLmr+1Rwml13jZNvY1HNNYGyJ93xZfVb6N/kX4pVSicxPeAK0UEL3Au24faowBuMJylwHaWZEzWbYUPguXiwIDAQAB" )  ; ----- DKIM key default for deegwa.com

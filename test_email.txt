@@ -1,0 +1,5 @@
+To: benchesters@gmail.com
+From: noreply@deegwa.com
+Subject: Test DKIM Email
+
+This is a test email to verify DKIM is working.
