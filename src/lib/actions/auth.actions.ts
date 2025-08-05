@@ -90,8 +90,8 @@ export async function logoutAction() {
   session.destroy();
 
   if (currentRole === 'customer') {
-    // For customers, redirect to the homepage (stay on storefront)
-    redirect('/'); 
+    // For customers, stay on the current page (don't redirect)
+    return;
   } else {
     // For admins/clients, redirect to the admin login page
     redirect('/login');
