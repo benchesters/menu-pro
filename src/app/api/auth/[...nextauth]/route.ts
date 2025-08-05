@@ -141,9 +141,6 @@ const handler = NextAuth({
       return baseUrl
     },
   },
-  pages: {
-    signIn: undefined,
-  },
 })
 
 export { handler as GET, handler as POST }
