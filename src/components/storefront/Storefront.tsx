@@ -45,7 +45,7 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
   const { language } = useLanguage();
 
   // Social login sync
-  const { data: nextAuthSession } = useSession();
+  const { data: nextAuthSession } = useSession() || {};
   const searchParams = useSearchParams();
 
   useEffect(() => {
