@@ -50,32 +50,41 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
 
   useEffect(() => {
     const handleSocialLogin = async () => {
-      if (searchParams?.get('social_login') === 'success' && nextAuthSession?.user?.email && !session?.isLoggedIn) {
+      if (searchParams?.get('social_login') === 'success' && !session?.isLoggedIn) {
         try {
-          console.log('Syncing social login session...');
-          const response = await fetch('/api/sync-social-session', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-              email: nextAuthSession.user.email,
-              restaurantId: restaurantId 
-            })
+          console.log('Social login detected, finding user...');
+          
+          // Get the most recent social user from database
+          const response = await fetch('/api/get-latest-social-user', {
+            method: 'GET',
           });
-
-          if (response.ok) {
-            // Remove social_login parameter and reload
-            const newUrl = window.location.pathname;
-            window.history.replaceState({}, '', newUrl);
-            window.location.reload();
+          
+          const userData = await response.json();
+          
+          if (userData.email) {
+            const syncResponse = await fetch('/api/sync-social-session', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ 
+                email: userData.email,
+                restaurantId: restaurantId 
+              })
+            });
+  
+            if (syncResponse.ok) {
+              const newUrl = window.location.pathname;
+              window.history.replaceState({}, '', newUrl);
+              window.location.reload();
+            }
           }
         } catch (error) {
           console.error('Social login sync error:', error);
         }
       }
     };
-
+  
     handleSocialLogin();
-  }, [nextAuthSession, searchParams, session, restaurantId]);
+  }, [searchParams, session, restaurantId]);
 
   const categorizedFoods = useMemo(() => categorizeFoods(restaurant.menu.menu_categories || []), [restaurant.menu.menu_categories]);
   const allItems = useMemo(() => restaurant.menu.menu_categories.flatMap(cat => cat.products), [restaurant.menu.menu_categories]);
