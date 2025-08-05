@@ -1,15 +1,10 @@
-// Create this file: src/app/api/auth/[...nextauth]/route.ts
-
 import NextAuth from "next-auth"
 import GoogleProvider from "next-auth/providers/google"
 import FacebookProvider from "next-auth/providers/facebook"
-import CredentialsProvider from "next-auth/providers/credentials"
-import { MongoDBAdapter } from "@auth/mongodb-adapter"
 import clientPromise from "@/lib/mongodb"
-import bcrypt from "bcryptjs"
 
 const handler = NextAuth({
-  adapter: MongoDBAdapter(clientPromise),
+  // Remove MongoDB adapter - handle manually
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -19,126 +14,135 @@ const handler = NextAuth({
       clientId: process.env.FACEBOOK_APP_ID!,
       clientSecret: process.env.FACEBOOK_APP_SECRET!,
     }),
-    CredentialsProvider({
-      name: "credentials",
-      credentials: {
-        email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" },
-        restaurantId: { label: "Restaurant ID", type: "text" }
-      },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
-          return null
-        }
-
-        try {
-          const db = (await clientPromise).db('Deegwa')
-          const usersCollection = db.collection('users')
-          
-          const user = await usersCollection.findOne({ 
-            email: credentials.email,
-            role: { $in: ['customer', 'admin', 'client'] }
-          })
-
-          if (!user || !user.password) {
-            return null
-          }
-
-          const isPasswordValid = await bcrypt.compare(credentials.password, user.password)
-          if (!isPasswordValid) {
-            return null
-          }
-
-          if (user.role === 'client') {
-            const restaurantsCollection = db.collection('restaurants')
-            const restaurant = await restaurantsCollection.findOne({ id: user.restaurantId })
-            if (!restaurant?.clientDetails?.isApproved) {
-              return null
-            }
-          }
-
-          return {
-            id: user._id.toString(),
-            email: user.email,
-            name: user.name,
-            role: user.role,
-            restaurantId: user.restaurantId,
-            defaultRestaurantId: user.defaultRestaurantId,
-          }
-        } catch (error) {
-          console.error('Auth error:', error)
-          return null
-        }
-      },
-    }),
   ],
   session: {
     strategy: "jwt",
   },
   callbacks: {
     async signIn({ user, account, profile }) {
-      // Handle social login restaurant association
+      console.log('Social sign-in attempt:', { 
+        provider: account?.provider, 
+        email: user.email,
+        name: user.name 
+      });
+
       if (account?.provider === 'google' || account?.provider === 'facebook') {
-        // Get restaurant ID from the URL state parameter
-        // This will be handled differently - we'll pass it through the signIn call
-        const restaurantId = 1 // Default for now, will be updated via signIn params
-        
         try {
-          const db = (await clientPromise).db('Deegwa')
-          const usersCollection = db.collection('users')
-          
-          await usersCollection.updateOne(
-            { email: user.email },
-            {
-              $set: {
-                restaurantId: restaurantId,
-                role: 'customer',
-                emailVerified: new Date(),
-              },
-              $setOnInsert: {
-                createdAt: new Date(),
+          const mongo = await clientPromise;
+          const db = mongo.db('Deegwa');
+          const usersCollection = db.collection('users');
+
+          // Check if user already exists
+          let existingUser = await usersCollection.findOne({ 
+            email: user.email, 
+            role: 'customer' 
+          });
+
+          if (!existingUser) {
+            // Create new user from social data
+            const nameParts = user.name?.split(' ') || ['User'];
+            const firstName = nameParts[0] || 'User';
+            const lastName = nameParts.slice(1).join(' ') || '';
+            const fullName = user.name || user.email;
+
+            const newUser = {
+              email: user.email,
+              name: fullName,
+              firstName: firstName,
+              lastName: lastName,
+              role: 'customer',
+              socialProvider: account.provider,
+              socialId: account.providerAccountId,
+              image: user.image,
+              emailVerified: new Date(),
+              verified: true,
+              restaurantId: 1, // Default - will be updated based on callback URL
+              createdAt: new Date(),
+            };
+
+            const result = await usersCollection.insertOne(newUser);
+            console.log('Created new social user:', result.insertedId);
+          } else {
+            // Update existing user with social data
+            await usersCollection.updateOne(
+              { _id: existingUser._id },
+              {
+                $set: {
+                  socialProvider: account.provider,
+                  socialId: account.providerAccountId,
+                  image: user.image,
+                  emailVerified: new Date(),
+                  verified: true,
+                  updatedAt: new Date()
+                }
               }
-            },
-            { upsert: true }
-          )
+            );
+            console.log('Updated existing user with social data');
+          }
+
+          return true;
         } catch (error) {
-          console.error('Sign-in error:', error)
-          return false
+          console.error('Social sign-in database error:', error);
+          return false;
         }
       }
-      return true
-    },
-    async jwt({ token, user }) {
-      // Add role and restaurant info to JWT
-      if (user) {
-        token.role = user.role
-        token.restaurantId = user.restaurantId
-        token.defaultRestaurantId = user.defaultRestaurantId
-      }
       
-      return token
+      return false;
     },
+
     async session({ session, token }) {
-      // Add role and restaurant info to session
-      if (token) {
-        session.user.role = token.role as string
-        session.user.restaurantId = token.restaurantId as number
-        session.user.defaultRestaurantId = token.defaultRestaurantId as number
+      // Add custom session data from database
+      if (session.user?.email) {
+        try {
+          const mongo = await clientPromise;
+          const db = mongo.db('Deegwa');
+          const usersCollection = db.collection('users');
+          
+          const userData = await usersCollection.findOne({ 
+            email: session.user.email, 
+            role: 'customer' 
+          });
+
+          if (userData) {
+            session.user.role = userData.role;
+            session.user.restaurantId = userData.restaurantId;
+            session.user.name = userData.name;
+          }
+        } catch (error) {
+          console.error('Session callback error:', error);
+        }
       }
-      return session
+      return session;
     },
+
+    async jwt({ token, user, account }) {
+      // Store user data in JWT
+      if (user) {
+        token.email = user.email;
+        token.name = user.name;
+      }
+      return token;
+    },
+
     async redirect({ url, baseUrl }) {
-      // Handle post-login redirects
-      const urlObj = new URL(url, baseUrl)
-      const restaurantId = urlObj.searchParams.get('restaurantId')
+      console.log('Redirect callback:', { url, baseUrl });
       
-      if (restaurantId) {
-        return `${baseUrl}/${restaurantId}`
+      // Extract restaurant ID from callback URL
+      const urlParams = new URLSearchParams(url.split('?')[1] || '');
+      const callbackUrl = urlParams.get('callbackUrl') || url;
+      
+      // Check if callback URL contains restaurant ID
+      const restaurantMatch = callbackUrl.match(/\/(\d+)/);
+      if (restaurantMatch) {
+        const restaurantId = restaurantMatch[1];
+        console.log('Redirecting to restaurant:', restaurantId);
+        return `${baseUrl}/${restaurantId}?social_login=success`;
       }
       
-      if (url.startsWith("/")) return `${baseUrl}${url}`
-      else if (new URL(url).origin === baseUrl) return url
-      return baseUrl
+      // Default redirect
+      if (url.startsWith("/")) return `${baseUrl}${url}`;
+      if (url.startsWith(baseUrl)) return url;
+      return baseUrl;
     },
   },
 })
