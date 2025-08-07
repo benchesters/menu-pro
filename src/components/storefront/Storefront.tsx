@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -17,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useLanguage } from '@/hooks/use-language';
+import { useToast } from '@/hooks/use-toast';
 import { SessionData } from '@/lib/session';
 import {
   AlertDialog,
@@ -55,10 +55,23 @@ export function Storefront({ restaurant: initialRestaurant, session }: Storefron
   const [activeSection, setActiveSection] = useState('');
   
   const { language } = useLanguage();
+  const { toast } = useToast();
+
+  // Session validation helper
+  const validateSession = () => {
+    if (!session?.isLoggedIn) {
+      toast({
+        title: "Login Required",
+        description: "Please log in to add items to your cart.",
+        variant: "destructive"
+      });
+      return false;
+    }
+    return true;
+  };
 
   const categorizedFoods = useMemo(() => categorizeFoods(restaurant.menu.menu_categories || []), [restaurant.menu.menu_categories]);
   const allItems = useMemo(() => restaurant.menu.menu_categories.flatMap(cat => cat.products), [restaurant.menu.menu_categories]);
-
 
   useEffect(() => {
     if (categorizedFoods.length > 0 && !searchQuery) {
@@ -79,6 +92,30 @@ export function Storefront({ restaurant: initialRestaurant, session }: Storefron
         fetchRestaurant();
     }
   }, [cartRestaurantId, restaurant.id]);
+
+  // Clear cart on logout
+  useEffect(() => {
+    if (!session?.isLoggedIn && cartItems.length > 0) {
+      setCartItems([]);
+      setCartRestaurantId(null);
+      toast({
+        title: "Cart Cleared",
+        description: "Your cart has been cleared after logout.",
+      });
+    }
+  }, [session?.isLoggedIn, cartItems.length, setCartItems, setCartRestaurantId, toast]);
+
+  // Validate cart on page load
+  useEffect(() => {
+    if (cartItems.length > 0 && cartRestaurantId && cartRestaurantId !== restaurant.id) {
+      setCartItems([]);
+      setCartRestaurantId(null);
+      toast({
+        title: "Cart Cleared",
+        description: "Cart cleared due to restaurant change.",
+      });
+    }
+  }, [restaurant.id, cartRestaurantId, cartItems.length, setCartItems, setCartRestaurantId, toast]);
   
   // Scroll tracking for active section
   useEffect(() => {
@@ -116,6 +153,9 @@ export function Storefront({ restaurant: initialRestaurant, session }: Storefron
   }, [searchQuery, allItems]);
   
   const handleOpenModal = (item: MenuItem) => {
+     // Add session validation FIRST
+     if (!validateSession()) return;
+
      const action = () => {
         setModalItem(item);
         setModalMode('add');
@@ -175,6 +215,9 @@ export function Storefront({ restaurant: initialRestaurant, session }: Storefron
   }
 
   const upsertCartItemFromModal = () => {
+    // Add session validation FIRST
+    if (!validateSession()) return;
+
     if (!modalItem || !modalVariation) return;
 
     let updatedCart = [...cartItems];
@@ -235,6 +278,9 @@ export function Storefront({ restaurant: initialRestaurant, session }: Storefron
   };
   
   const handleAddItemDirectly = (item: MenuItem) => {
+    // Add session validation FIRST
+    if (!validateSession()) return;
+
     const action = () => {
         if (!item.variations || item.variations.length === 0 || foodHasOptions(item)) return;
         const variation = item.variations[0];
@@ -272,7 +318,6 @@ export function Storefront({ restaurant: initialRestaurant, session }: Storefron
         action();
     }
   };
-
 
   const adjustQuantity = (uniqueId: string, change: number) => {
     const updatedCart = cartItems.map(item => {
@@ -328,9 +373,7 @@ export function Storefront({ restaurant: initialRestaurant, session }: Storefron
     return { itemQuantities: quantities, simpleItemUniqueIds: uniqueIds };
   }, [cartItems, allItems, cartRestaurantId, restaurant.id]);
 
-
   const totalCartItems = (cartRestaurantId === restaurant.id) ? cartItems.reduce((sum, item) => sum + item.quantity, 0) : 0;
-
 
   return (
     <>
