@@ -30,7 +30,8 @@ export default async function RootLayout({
   const isPublicMenuPath = /^\/\d+$/.test(pathname);
   const isAuthPage = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email'].includes(pathname);
   const isCustomerAccountPage = pathname.startsWith('/account');
-  const isAppPage = !isPublicMenuPath && !isAuthPage && !isCustomerAccountPage;
+  const isCheckoutPage = pathname.startsWith('/checkout');
+  const isAppPage = !isPublicMenuPath && !isAuthPage && !isCustomerAccountPage && !isCheckoutPage;
   
   let session: IronSession<SessionData> | null = null;
   let restaurants: Awaited<ReturnType<typeof getRestaurantList>> = [];

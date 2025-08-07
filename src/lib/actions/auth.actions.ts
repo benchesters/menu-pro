@@ -601,8 +601,15 @@ export async function customerLoginAction(data: z.infer<typeof CustomerLoginSche
     const cookieStore = await cookies();
     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
     session.isLoggedIn = true;
-    session.username = user.name || user.email;
+    session.username = user.email; // Use email for consistency with address lookup
     session.role = 'customer';
+    session.displayName = user.name;
+    session.firstName = user.firstName;
+    session.lastName = user.lastName;
+    session.phoneNumber = user.phoneNumber;
+    if (user.address) {
+        session.address = user.address;
+    }
     await session.save();
 
     return { success: true };

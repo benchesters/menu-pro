@@ -1,5 +1,4 @@
-
-import { IronSessionData } from 'iron-session';
+// Session configuration for iron-session
 
 export interface SessionData {
   isLoggedIn: boolean;
@@ -8,6 +7,17 @@ export interface SessionData {
   restaurantId?: number;
   defaultRestaurantId?: number;
   defaultRestaurantName?: string;
+  // Add these fields for customer checkout:
+  displayName?: string;
+  firstName?: string;
+  lastName?: string;
+  phoneNumber?: string;
+  address?: {
+    address: string;
+    unit?: string;
+    roomNumber?: string;
+    postcode: string;
+  };
 }
 
 export const sessionOptions = {
@@ -19,5 +29,5 @@ export const sessionOptions = {
     secure: true,
     sameSite: 'none' as const,
   },
-  ttl: 60 * 60 * 24 * 30, // 30 days
+  ttl: 60 * 60 * 24 * 30, // 30 days,
 };
