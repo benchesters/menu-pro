@@ -90,8 +90,9 @@ export async function logoutAction() {
   session.destroy();
 
   if (currentRole === 'customer') {
-    // For customers, stay on the current page (don't redirect)
-    return; 
+    // For customers, stay on the current page but clear their cart
+    // We'll handle cart clearing on the client side
+    return { clearCart: true }; 
   } else {
     // For admins/clients, redirect to the admin login page
     redirect('/login');

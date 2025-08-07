@@ -45,6 +45,25 @@ export default async function PublicMenuPage({ params }: { params: { restaurantI
     );
   }
 
+// Customer restaurant validation - ensure customers can only view their assigned restaurant
+if (session?.isLoggedIn && session.role === 'customer') {
+  const { default: clientPromise } = await import('@/lib/mongodb');
+  const mongo = await clientPromise;
+  const db = mongo.db('Deegwa');
+  const usersCollection = db.collection('users');
+  
+  const user = await usersCollection.findOne({ 
+    email: session.username, 
+    role: 'customer' 
+  });
+  
+  if (user && user.restaurantId && user.restaurantId !== restaurantId) {
+    // Redirect to their assigned restaurant
+    const { redirect } = await import('next/navigation');
+    redirect(`/${user.restaurantId}`);
+  }
+}
+
   const isPubliclyVisible = !!restaurant.clientDetails?.isLive && !!restaurant.clientDetails?.isApproved;
   
   if (!isPubliclyVisible) {
