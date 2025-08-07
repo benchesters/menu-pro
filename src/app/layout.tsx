@@ -39,14 +39,14 @@ export default async function RootLayout({
   if (!isPublicMenuPath) {
     session = await getIronSession<SessionData>(await cookies(), sessionOptions);
   }
+
   console.log('=== LAYOUT DEBUG ===');
-console.log('pathname:', pathname);
-console.log('session role:', session?.role);
-console.log('session isLoggedIn:', session?.isLoggedIn);
-console.log('isPublicMenuPath:', isPublicMenuPath);
-console.log('isHomePage:', isHomePage);
-console.log('isAppPage calculation will be:', !isPublicMenuPath && !isAuthPage && !isCustomerAccountPage && !isCheckoutPage && !isHomePage && session?.role !== 'customer');
-console.log('==================');
+  console.log('pathname:', pathname);
+  console.log('session role:', session?.role);
+  console.log('session isLoggedIn:', session?.isLoggedIn);
+  console.log('isPublicMenuPath:', isPublicMenuPath);
+  console.log('isHomePage:', isHomePage);
+  console.log('isAppPage calculation will be:', !isPublicMenuPath && !isAuthPage && !isCustomerAccountPage && !isCheckoutPage && !isHomePage && session?.role !== 'customer');
 
   // Calculate isAppPage AFTER we have the session - customers should never see admin interface
   const isAppPage = !isPublicMenuPath && 
@@ -55,14 +55,21 @@ console.log('==================');
                      !isCheckoutPage && 
                      !isHomePage && 
                      session?.role !== 'customer';
+
+  console.log('FINAL isAppPage value:', isAppPage);
+  console.log('Will show admin interface?', isAppPage);
+  console.log('==================');
   
   if (isAppPage) {
+    console.log('ENTERING ADMIN INTERFACE LOGIC');
     if (session?.isLoggedIn && session.role === 'client' && session.restaurantId) {
         const restaurant = await getRestaurantHeaderData(session.restaurantId);
         restaurants = restaurant ? [restaurant] : [];
     } else if (session?.isLoggedIn && session.role === 'admin') { 
         restaurants = await getRestaurantList();
     }
+  } else {
+    console.log('NOT SHOWING ADMIN INTERFACE - GOOD!');
   }
 
   // Type-safe role filtering - only pass admin/client roles to components
@@ -79,6 +86,11 @@ console.log('==================');
       isLive: r.clientDetails.isLive
     } : undefined
   }));
+
+  // MORE AGGRESSIVE DEBUG
+  console.log('RENDERING DECISION:');
+  console.log('isAppPage:', isAppPage);
+  console.log('Will render admin sidebar?', isAppPage);
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -98,22 +110,66 @@ console.log('==================');
         <UndoProvider>
           <LanguageProvider>
             <SessionProvider session={JSON.parse(JSON.stringify(session))}>
+              {/* ADD VISIBLE DEBUG ON PAGE */}
+              {session?.role === 'customer' && (
+                <div style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  backgroundColor: 'red',
+                  color: 'white',
+                  padding: '10px',
+                  zIndex: 9999,
+                  fontSize: '12px'
+                }}>
+                  DEBUG: Customer logged in. isAppPage: {isAppPage.toString()}. Should NOT see admin interface!
+                </div>
+              )}
+              
               {isAppPage ? (
-                <SidebarProvider>
-                  <AppSidebar role={adminClientRole} />
-                  <SidebarInset>
-                    <Header 
-                      restaurants={headerRestaurants} 
-                      isLoggedIn={session?.isLoggedIn ?? false} 
-                      username={session?.username ?? undefined} 
-                      role={adminClientRole} 
-                      defaultRestaurantId={session?.defaultRestaurantId ?? undefined} 
-                    />
-                    {children}
-                  </SidebarInset>
-                </SidebarProvider>
+                <div>
+                  <div style={{
+                    position: 'fixed',
+                    top: '40px',
+                    left: 0,
+                    backgroundColor: 'orange',
+                    color: 'black',
+                    padding: '10px',
+                    zIndex: 9999,
+                    fontSize: '12px'
+                  }}>
+                    ERROR: Showing admin interface when isAppPage = {isAppPage.toString()}
+                  </div>
+                  <SidebarProvider>
+                    <AppSidebar role={adminClientRole} />
+                    <SidebarInset>
+                      <Header 
+                        restaurants={headerRestaurants} 
+                        isLoggedIn={session?.isLoggedIn ?? false} 
+                        username={session?.username ?? undefined} 
+                        role={adminClientRole} 
+                        defaultRestaurantId={session?.defaultRestaurantId ?? undefined} 
+                      />
+                      {children}
+                    </SidebarInset>
+                  </SidebarProvider>
+                </div>
               ) : (
-                children
+                <div>
+                  <div style={{
+                    position: 'fixed',
+                    top: '40px',
+                    left: 0,
+                    backgroundColor: 'green',
+                    color: 'white',
+                    padding: '10px',
+                    zIndex: 9999,
+                    fontSize: '12px'
+                  }}>
+                    CORRECT: NOT showing admin interface. isAppPage = {isAppPage.toString()}
+                  </div>
+                  {children}
+                </div>
               )}
               <Toaster />
               <UndoToast />
