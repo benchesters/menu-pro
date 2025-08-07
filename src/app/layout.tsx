@@ -39,6 +39,14 @@ export default async function RootLayout({
   if (!isPublicMenuPath) {
     session = await getIronSession<SessionData>(await cookies(), sessionOptions);
   }
+  console.log('=== LAYOUT DEBUG ===');
+console.log('pathname:', pathname);
+console.log('session role:', session?.role);
+console.log('session isLoggedIn:', session?.isLoggedIn);
+console.log('isPublicMenuPath:', isPublicMenuPath);
+console.log('isHomePage:', isHomePage);
+console.log('isAppPage calculation will be:', !isPublicMenuPath && !isAuthPage && !isCustomerAccountPage && !isCheckoutPage && !isHomePage && session?.role !== 'customer');
+console.log('==================');
 
   // Calculate isAppPage AFTER we have the session - customers should never see admin interface
   const isAppPage = !isPublicMenuPath && 
