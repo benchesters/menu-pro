@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { useState, useMemo, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/hooks/use-language';
+import Link from 'next/link';
 
 interface StorefrontCartProps {
   cartItems: CartItem[];
@@ -139,7 +140,9 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem, toppingG
                         <span>Total</span>
                         <span>฿{totalPrice.toFixed(2)}</span>
                     </div>
-                    <Button className="w-full" size="lg">Review Payment & Address</Button>
+                    <Button asChild className="w-full" size="lg">
+    <Link href="/checkout">Review Payment & Address</Link>
+</Button>
                 </div>
             )}
         </div>
