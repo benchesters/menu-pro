@@ -34,13 +34,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create iron-session to match your existing system
+    // Create iron-session using the CORRECT format for customers
     const cookieStore = await cookies();
     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
     
     session.isLoggedIn = true;
-    session.username = user.name || user.email;
+    session.username = user.email; // ✅ FIXED: Use email for database consistency
     session.role = 'customer';
+    session.displayName = user.name;
+    session.firstName = user.firstName;
+    session.lastName = user.lastName;
+    session.phoneNumber = user.phoneNumber;
+    if (user.address) {
+        session.address = user.address;
+    }
     await session.save();
 
     console.log('Iron-session created for social login user:', email);

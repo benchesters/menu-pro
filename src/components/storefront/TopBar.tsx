@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from '@/components/ui/button';
@@ -22,8 +22,10 @@ interface TopBarProps {
 
 export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, username }: TopBarProps) {
   const { language, setLanguage } = useLanguage();
+  const router = useRouter();
   const [isClient, setIsClient] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [authModalProps, setAuthModalProps] = useState<{
     initialView: 'welcome' | 'complete_profile';
     verifyToken: string;
@@ -35,6 +37,28 @@ export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, use
   });
 
   const searchParams = useSearchParams();
+
+  // Handle logout
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    
+    try {
+      const result = await logoutAction();
+      
+      if (result?.clearCart) {
+        // Customer logout - clear cart and refresh current page
+        localStorage.removeItem('menuaid-cart');
+        localStorage.removeItem('menuaid-restaurant-id');
+        window.location.reload(); // Stay on same page, just refresh to show logged-out state
+      }
+      // Admin/client logout with server-side redirect is handled automatically
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
   
   useEffect(() => {
     setIsClient(true);
@@ -122,11 +146,15 @@ export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, use
                            </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem className="py-2 px-4 font-semibold gap-2 cursor-pointer" onSelect={(e) => e.preventDefault()}>
-                            <form action={logoutAction} className="w-full">
-                                <button type="submit" className="flex items-center gap-2 w-full">
-                                    <LogOut className="w-5 h-5"/> Logout
-                                </button>
-                            </form>
+                            <button 
+                                type="button" 
+                                className="flex items-center gap-2 w-full" 
+                                onClick={handleLogout}
+                                disabled={isLoggingOut}
+                            >
+                                <LogOut className="w-5 h-5"/> 
+                                {isLoggingOut ? 'Logging out...' : 'Logout'}
+                            </button>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
