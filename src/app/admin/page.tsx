@@ -4,6 +4,7 @@ import { AddClientDialog } from '@/components/admin/AddClientDialog';
 import { ExportClientsDialog } from '@/components/admin/ExportClientsDialog';
 import { ImportClientsDialog } from '@/components/admin/ImportClientsDialog';
 import { AdminTable } from '@/components/admin/AdminTable';
+import { requireAdminAccess } from '@/lib/auth-guard';
 
 // Define a type for the client data for this page
 export type Client = {
@@ -23,6 +24,7 @@ export type Client = {
 }
 
 export default async function AdminPage() {
+  await requireAdminAccess(); // SECURITY: Block customers from admin access
   const clients: Client[] = await getOnboardedClients();
 
   return (
