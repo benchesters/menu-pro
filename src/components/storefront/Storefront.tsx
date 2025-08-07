@@ -93,6 +93,49 @@ export function Storefront({ restaurant: initialRestaurant, session }: Storefron
     }
   }, [cartRestaurantId, restaurant.id]);
 
+  // Social login handler - add this effect
+useEffect(() => {
+  const handleSocialLogin = async () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const socialLogin = urlParams.get('social_login');
+    
+    if (socialLogin === 'success' && !session?.isLoggedIn) {
+      try {
+        console.log('Social login detected, syncing session...');
+        
+        // Get the latest social user
+        const response = await fetch('/api/get-latest-social-user');
+        const userData = await response.json();
+        
+        if (userData.email) {
+          // Sync the session
+          const syncResponse = await fetch('/api/sync-social-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              email: userData.email, 
+              restaurantId: restaurant.id 
+            }),
+          });
+          
+          if (syncResponse.ok) {
+            console.log('Session synced successfully');
+            // Remove the social_login parameter and reload
+            const url = new URL(window.location.href);
+            url.searchParams.delete('social_login');
+            window.history.replaceState({}, '', url.toString());
+            window.location.reload();
+          }
+        }
+      } catch (error) {
+        console.error('Social login sync failed:', error);
+      }
+    }
+  };
+
+  handleSocialLogin();
+}, [session?.isLoggedIn, restaurant.id]);
+
   // Clear cart on logout
   useEffect(() => {
     if (!session?.isLoggedIn && cartItems.length > 0) {
