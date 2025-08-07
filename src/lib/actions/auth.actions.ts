@@ -483,7 +483,10 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
                     const cookieStore = await cookies();
                     const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
                     session.isLoggedIn = true;
-                    session.username = fullName;
+                    session.username = email; // FIXED: Use email instead of fullName
+                    session.displayName = fullName;
+                    session.firstName = firstName;
+                    session.lastName = lastName;
                     session.role = 'customer';
                     await session.save();
                     
@@ -518,7 +521,10 @@ export async function registerUserAction(data: z.infer<typeof RegisterUserSchema
         
         // Log the user in immediately
         session.isLoggedIn = true;
-        session.username = fullName;
+        session.username = email; // FIXED: Use email instead of fullName
+        session.displayName = fullName;
+        session.firstName = firstName;
+        session.lastName = lastName;
         session.role = 'customer';
         await session.save();
 
@@ -650,7 +656,10 @@ export async function updateUserDetailsAction(data: z.infer<typeof UserDetailsSc
             return { success: false, error: 'User not found.' };
         }
 
-        session.username = fullName;
+        session.displayName = fullName; // FIXED: Update displayName instead of username
+        session.firstName = firstName;
+        session.lastName = lastName;
+        session.phoneNumber = phoneNumber;
         await session.save();
 
         revalidatePath('/account');
@@ -718,9 +727,12 @@ export async function verifyEmailAction(
       }
     );
     
-    // Log the user in with the correct name
+    // Log the user in with the correct session setup
     session.isLoggedIn = true;
-    session.username = fullName;
+    session.username = userToVerify.email; // FIXED: Use email instead of fullName
+    session.displayName = fullName;
+    session.firstName = finalFirstName;
+    session.lastName = finalLastName;
     session.role = 'customer';
     await session.save();
 
@@ -870,8 +882,15 @@ export async function verifyLoginTokenAction(token: string): Promise<{ success: 
     
     // Log the user in
     session.isLoggedIn = true;
-    session.username = userToLogin.name || userToLogin.email;
+    session.username = userToLogin.email; // FIXED: Use email instead of name
+    session.displayName = userToLogin.name;
+    session.firstName = userToLogin.firstName;
+    session.lastName = userToLogin.lastName;
+    session.phoneNumber = userToLogin.phoneNumber;
     session.role = 'customer';
+    if (userToLogin.address) {
+        session.address = userToLogin.address;
+    }
     await session.save();
 
     return { 
@@ -917,6 +936,7 @@ export async function getEmailFromVerificationToken(token: string): Promise<{ su
     return { success: false, error: 'Server error occurred.' };
   }
 }
+
 const AddressSchema = z.object({
   address: z.string().min(1, 'Address is required.'),
   unit: z.string().optional(),
@@ -945,29 +965,32 @@ export async function updateUserAddressAction(data: z.infer<typeof AddressSchema
       const db = mongo.db('Deegwa');
       const usersCollection = db.collection('users');
       
-      // Using the same pattern as updateUserDetailsAction
-// Debug: Let's see what's in the session
-console.log('Session data:', {
-  username: session.username,
-  isLoggedIn: session.isLoggedIn,
-  role: session.role
-});
+      // Debug: Let's see what's in the session
+      console.log('Session data:', {
+        username: session.username,
+        isLoggedIn: session.isLoggedIn,
+        role: session.role
+      });
 
-// Debug: Let's see if we can find the user
-const user = await usersCollection.findOne({ email: session.username, role: 'customer' });
-console.log('Found user:', user ? 'YES' : 'NO');
-if (user) {
-  console.log('User details:', { email: user.email, role: user.role });
-}
+      // Debug: Let's see if we can find the user
+      const user = await usersCollection.findOne({ email: session.username, role: 'customer' });
+      console.log('Found user:', user ? 'YES' : 'NO');
+      if (user) {
+        console.log('User details:', { email: user.email, role: user.role });
+      }
 
-const result = await usersCollection.updateOne(
-  { email: session.username, role: 'customer' },
-  { $set: { address } }
-);
+      const result = await usersCollection.updateOne(
+        { email: session.username, role: 'customer' },
+        { $set: { address } }
+      );
 
       if (result.matchedCount === 0) {
           return { success: false, error: 'User not found.' };
       }
+
+      // Update session with the new address
+      session.address = address;
+      await session.save();
 
       return { success: true };
   } catch (e: any) {
