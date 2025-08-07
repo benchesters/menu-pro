@@ -910,3 +910,47 @@ export async function getEmailFromVerificationToken(token: string): Promise<{ su
     return { success: false, error: 'Server error occurred.' };
   }
 }
+const AddressSchema = z.object({
+  address: z.string().min(1, 'Address is required.'),
+  unit: z.string().optional(),
+  roomNumber: z.string().optional(),
+  postcode: z.string().min(1, 'Postcode is required.'),
+});
+
+export async function updateUserAddressAction(data: z.infer<typeof AddressSchema>) {
+  const cookieStore = await cookies();
+  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+  if (!session.isLoggedIn || session.role !== 'customer') {
+      return { success: false, error: 'Unauthorized' };
+  }
+
+  const validatedFields = AddressSchema.safeParse(data);
+  if (!validatedFields.success) {
+      const errors = validatedFields.error.flatten().fieldErrors;
+      const firstError = Object.values(errors)[0]?.[0] || 'Invalid address data.';
+      return { success: false, error: firstError };
+  }
+
+  try {
+      const address = validatedFields.data;
+      
+      const mongo = await clientPromise;
+      const db = mongo.db('Deegwa');
+      const usersCollection = db.collection('users');
+      
+      // Using the same pattern as updateUserDetailsAction
+      const result = await usersCollection.updateOne(
+          { email: session.username, role: 'customer' },
+          { $set: { address } }
+      );
+
+      if (result.matchedCount === 0) {
+          return { success: false, error: 'User not found.' };
+      }
+
+      return { success: true };
+  } catch (e: any) {
+      console.error('Error saving address:', e);
+      return { success: false, error: 'Failed to save address.' };
+  }
+}
