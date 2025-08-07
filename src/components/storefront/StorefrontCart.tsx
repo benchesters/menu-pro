@@ -111,11 +111,11 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem, toppingG
     };
 
     return (
-        <div className="flex flex-col h-full bg-card text-card-foreground">
-            <div className="p-4 border-b text-center">
+        <div className="flex flex-col h-full bg-card text-card-foreground min-h-0">
+            <div className="p-4 border-b text-center flex-shrink-0">
                 <h2 className="text-xl font-bold">Your Cart ({isClient ? totalItems : 0})</h2>
             </div>
-            <div className="p-4 border-b">
+            <div className="p-4 border-b flex-shrink-0">
                 <div className="flex items-center gap-2">
                     <Button
                         onClick={() => setDeliveryOption('delivery')}
@@ -131,18 +131,18 @@ export function StorefrontCart({ cartItems, adjustQuantity, onEditItem, toppingG
                     </Button>
                 </div>
             </div>
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="flex-1 overflow-y-auto p-6 min-h-0">
                 {renderCartContent()}
             </div>
             {isClient && cartItems.length > 0 && (
-                <div className="p-6 border-t mt-auto">
+                <div className="p-6 border-t flex-shrink-0">
                     <div className="flex justify-between w-full font-bold text-lg mb-4">
                         <span>Total</span>
                         <span>฿{totalPrice.toFixed(2)}</span>
                     </div>
-                    <Button asChild className="w-full" size="lg">
-    <Link href="/checkout">Review Payment & Address</Link>
-</Button>
+                     <Button asChild className="w-full" size="lg">
+                        <Link href="/checkout">Review Payment & Address</Link>
+                    </Button>
                 </div>
             )}
         </div>
