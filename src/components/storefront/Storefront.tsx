@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -10,25 +11,33 @@ import { StorefrontViewCartButton } from './StorefrontViewCartButton';
 import { categorizeFoods, foodHasOptions, hasMissingMandatoryOptions } from '@/lib/storefront-utils';
 import { Input } from '@/components/ui/input';
 import { Search, X, Phone, Clock } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { TopBar } from './TopBar';
 import { cn } from '@/lib/utils';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useLanguage } from '@/hooks/use-language';
 import { SessionData } from '@/lib/session';
-
-import { useSession } from 'next-auth/react';
-import { useSearchParams } from 'next/navigation';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { getRestaurantHeaderDataAction } from '@/lib/actions/restaurant.actions';
 
 interface StorefrontProps {
   restaurant: Restaurant;
   session: SessionData | null;
-  restaurantId: number;
 }
 
-export function Storefront({ restaurant, session, restaurantId }: StorefrontProps) {
+export function Storefront({ restaurant: initialRestaurant, session }: StorefrontProps) {
   const [cartItems, setCartItems] = useLocalStorage<CartItem[]>('menuaid-cart', []);
+  const [cartRestaurantId, setCartRestaurantId] = useLocalStorage<number | null>('menuaid-restaurant-id', null);
   const [modalItem, setModalItem] = useState<MenuItem | null>(null);
   const [isCartSheetOpen, setIsCartSheetOpen] = useState(false);
   const [modalQuantity, setModalQuantity] = useState(1);
@@ -37,6 +46,9 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
   const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
   const [editingCartItemUniqueId, setEditingCartItemUniqueId] = useState<string | null>(null);
   const [modalSpecialInstructions, setModalSpecialInstructions] = useState('');
+  const [isConfirmingNewCart, setIsConfirmingNewCart] = useState(false);
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+  const [restaurant, setRestaurant] = useState(initialRestaurant);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
@@ -44,56 +56,29 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
   
   const { language } = useLanguage();
 
-  // Social login sync
-  const { data: nextAuthSession } = useSession() || {};
-  const searchParams = useSearchParams();
-
-  useEffect(() => {
-    const handleSocialLogin = async () => {
-      if (searchParams?.get('social_login') === 'success' && !session?.isLoggedIn) {
-        try {
-          console.log('Social login detected, finding user...');
-          
-          // Get the most recent social user from database
-          const response = await fetch('/api/get-latest-social-user', {
-            method: 'GET',
-          });
-          
-          const userData = await response.json();
-          
-          if (userData.email) {
-            const syncResponse = await fetch('/api/sync-social-session', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ 
-                email: userData.email,
-                restaurantId: restaurantId 
-              })
-            });
-  
-            if (syncResponse.ok) {
-              const newUrl = window.location.pathname;
-              window.history.replaceState({}, '', newUrl);
-              window.location.reload();
-            }
-          }
-        } catch (error) {
-          console.error('Social login sync error:', error);
-        }
-      }
-    };
-  
-    handleSocialLogin();
-  }, [searchParams, session, restaurantId]);
-
   const categorizedFoods = useMemo(() => categorizeFoods(restaurant.menu.menu_categories || []), [restaurant.menu.menu_categories]);
   const allItems = useMemo(() => restaurant.menu.menu_categories.flatMap(cat => cat.products), [restaurant.menu.menu_categories]);
+
 
   useEffect(() => {
     if (categorizedFoods.length > 0 && !searchQuery) {
       setActiveSection(categorizedFoods[0].id);
     }
   }, [categorizedFoods, searchQuery]);
+
+  useEffect(() => {
+    const fetchRestaurant = async () => {
+        if(cartRestaurantId && cartRestaurantId !== restaurant.id) {
+            const newRestaurant = await getRestaurantHeaderDataAction(cartRestaurantId);
+            if(newRestaurant) {
+                setRestaurant(newRestaurant)
+            }
+        }
+    }
+    if (cartRestaurantId) {
+        fetchRestaurant();
+    }
+  }, [cartRestaurantId, restaurant.id]);
   
   // Scroll tracking for active section
   useEffect(() => {
@@ -131,14 +116,23 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
   }, [searchQuery, allItems]);
   
   const handleOpenModal = (item: MenuItem) => {
-    setModalItem(item);
-    setModalMode('add');
-    setModalQuantity(1);
-    setModalSelections({});
-    setModalSpecialInstructions('');
-    if (item.variations.length > 0) {
-      setModalVariation(item.variations[0]);
-    }
+     const action = () => {
+        setModalItem(item);
+        setModalMode('add');
+        setModalQuantity(1);
+        setModalSelections({});
+        setModalSpecialInstructions('');
+        if (item.variations.length > 0) {
+          setModalVariation(item.variations[0]);
+        }
+     }
+     
+     if (cartRestaurantId && cartRestaurantId !== restaurant.id) {
+         setPendingAction(() => action);
+         setIsConfirmingNewCart(true);
+     } else {
+         action();
+     }
   };
 
   const handleOpenModalForEdit = (cartItem: CartItem) => {
@@ -175,6 +169,10 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
     setModalMode('add');
     setEditingCartItemUniqueId(null);
   };
+  
+  const handleCartUpdate = (updatedCart: CartItem[]) => {
+    setCartItems(updatedCart);
+  }
 
   const upsertCartItemFromModal = () => {
     if (!modalItem || !modalVariation) return;
@@ -215,7 +213,7 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
         ? modalQuantity
         : updatedCart[existingItemIndex].quantity + modalQuantity;
       updatedCart[existingItemIndex].quantity = newQuantity;
-      setCartItems(updatedCart);
+      handleCartUpdate(updatedCart);
     } else {
       const newCartItem: CartItem = {
         uniqueId,
@@ -230,55 +228,74 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
         imageUrl: modalItem.imageUrl,
         specialInstructions: modalSpecialInstructions,
       };
-      setCartItems([...updatedCart, newCartItem]);
+      handleCartUpdate([...updatedCart, newCartItem]);
     }
+    setCartRestaurantId(restaurant.id);
     handleCloseModal();
   };
   
   const handleAddItemDirectly = (item: MenuItem) => {
-    if (!item.variations || item.variations.length === 0 || foodHasOptions(item)) return;
-    const variation = item.variations[0];
+    const action = () => {
+        if (!item.variations || item.variations.length === 0 || foodHasOptions(item)) return;
+        const variation = item.variations[0];
 
-    const uniqueId = `${item.id}-${variation.id}-{}-`; 
+        const uniqueId = `${item.id}-${variation.id}-{}-`; 
+        
+        const existingItemIndex = cartItems.findIndex(cartItem => cartItem.uniqueId === uniqueId);
+
+        if (existingItemIndex > -1) {
+          const newCart = [...cartItems];
+          newCart[existingItemIndex].quantity += 1;
+          handleCartUpdate(newCart);
+        } else {
+          const newCartItem: CartItem = {
+            uniqueId,
+            id: item.id,
+            name: item.name,
+            name_th: item.name_th,
+            quantity: 1,
+            totalPrice: variation.price,
+            variationId: variation.id,
+            variationName: variation.name,
+            selectedChoices: {},
+            imageUrl: item.imageUrl,
+          };
+          handleCartUpdate([...cartItems, newCartItem]);
+        }
+        setCartRestaurantId(restaurant.id);
+    };
     
-    const existingItemIndex = cartItems.findIndex(cartItem => cartItem.uniqueId === uniqueId);
-
-    if (existingItemIndex > -1) {
-      const newCart = [...cartItems];
-      newCart[existingItemIndex].quantity += 1;
-      setCartItems(newCart);
+    if (cartRestaurantId && cartRestaurantId !== restaurant.id) {
+        setPendingAction(() => action);
+        setIsConfirmingNewCart(true);
     } else {
-      const newCartItem: CartItem = {
-        uniqueId,
-        id: item.id,
-        name: item.name,
-        name_th: item.name_th,
-        quantity: 1,
-        totalPrice: variation.price,
-        variationId: variation.id,
-        variationName: variation.name,
-        selectedChoices: {},
-        imageUrl: item.imageUrl,
-      };
-      setCartItems([...cartItems, newCartItem]);
+        action();
     }
   };
 
+
   const adjustQuantity = (uniqueId: string, change: number) => {
-    setCartItems(currentCart => {
-      const itemIndex = currentCart.findIndex(item => item.uniqueId === uniqueId);
-      if (itemIndex === -1) return currentCart;
-  
-      const newQuantity = currentCart[itemIndex].quantity + change;
-  
-      if (newQuantity <= 0) {
-        return currentCart.filter((_, i) => i !== itemIndex);
-      }
-  
-      return currentCart.map((item, i) =>
-        i === itemIndex ? { ...item, quantity: newQuantity } : item
-      );
-    });
+    const updatedCart = cartItems.map(item => {
+        if (item.uniqueId === uniqueId) {
+            return { ...item, quantity: item.quantity + change };
+        }
+        return item;
+    }).filter(item => item.quantity > 0);
+
+    if (updatedCart.length === 0) {
+        setCartRestaurantId(null);
+    }
+    handleCartUpdate(updatedCart);
+  };
+
+  const handleConfirmNewCart = () => {
+    setCartItems([]);
+    setCartRestaurantId(restaurant.id);
+    if (pendingAction) {
+        pendingAction();
+    }
+    setIsConfirmingNewCart(false);
+    setPendingAction(null);
   };
 
   const isAddToCartDisabled = useMemo(() => {
@@ -291,6 +308,9 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
   }, [modalItem, modalVariation, modalSelections, restaurant.menu.toppings]);
   
   const { itemQuantities, simpleItemUniqueIds } = useMemo(() => {
+    if (cartRestaurantId !== restaurant.id) {
+        return { itemQuantities: new Map(), simpleItemUniqueIds: new Map() };
+    }
     const quantities = new Map<string, number>();
     const uniqueIds = new Map<string, string>();
     const itemObjects = new Map<string, MenuItem>();
@@ -306,15 +326,34 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
     });
 
     return { itemQuantities: quantities, simpleItemUniqueIds: uniqueIds };
-  }, [cartItems, allItems]);
+  }, [cartItems, allItems, cartRestaurantId, restaurant.id]);
 
-  const totalCartItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+
+  const totalCartItems = (cartRestaurantId === restaurant.id) ? cartItems.reduce((sum, item) => sum + item.quantity, 0) : 0;
+
 
   return (
     <>
+      <AlertDialog open={isConfirmingNewCart} onOpenChange={setIsConfirmingNewCart}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Start a new cart?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    You have items in your cart from a different restaurant. Would you like to clear your current cart and start a new one here?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setPendingAction(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmNewCart} className={buttonVariants({ variant: "destructive" })}>
+                    New Cart
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Sheet open={isCartSheetOpen} onOpenChange={setIsCartSheetOpen}>
         <SheetContent side="bottom" className="h-screen flex flex-col p-0 lg:hidden">
-            <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} toppingGroups={restaurant.menu.toppings || []}/>
+            <StorefrontCart cartItems={cartRestaurantId === restaurant.id ? cartItems : []} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} toppingGroups={restaurant.menu.toppings || []}/>
         </SheetContent>
       </Sheet>
 
@@ -431,9 +470,9 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
                     </div>
                 )}
             </main>
-            <aside className="w-full lg:w-96 lg:sticky self-start top-0 max-h-[calc(100vh-56px-4rem)] hidden lg:flex flex-col">
-                <div className="bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] h-full flex-col">
-                    <StorefrontCart cartItems={cartItems} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} toppingGroups={restaurant.menu.toppings || []} />
+            <aside className="w-full lg:w-96 lg:sticky self-start top-24 max-h-[calc(100vh-8rem)] hidden lg:flex flex-col">
+                <div className="bg-card rounded-lg border border-[#dcdcdc] shadow-[0_2px_5px_rgba(0,0,0,0.1)] flex-1 flex flex-col min-h-0">
+                    <StorefrontCart cartItems={cartRestaurantId === restaurant.id ? cartItems : []} adjustQuantity={adjustQuantity} onEditItem={handleOpenModalForEdit} toppingGroups={restaurant.menu.toppings || []} />
                 </div>
             </aside>
         </div>
@@ -457,7 +496,7 @@ export function Storefront({ restaurant, session, restaurantId }: StorefrontProp
             setSpecialInstructions={setModalSpecialInstructions}
         />
       )}
-      <StorefrontViewCartButton cartItems={cartItems} onCartClick={() => setIsCartSheetOpen(true)} />
+      <StorefrontViewCartButton cartItems={cartRestaurantId === restaurant.id ? cartItems : []} onCartClick={() => setIsCartSheetOpen(true)} />
     </>
   );
 }
