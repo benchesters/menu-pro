@@ -939,10 +939,24 @@ export async function updateUserAddressAction(data: z.infer<typeof AddressSchema
       const usersCollection = db.collection('users');
       
       // Using the same pattern as updateUserDetailsAction
-      const result = await usersCollection.updateOne(
-          { email: session.username, role: 'customer' },
-          { $set: { address } }
-      );
+// Debug: Let's see what's in the session
+console.log('Session data:', {
+  username: session.username,
+  isLoggedIn: session.isLoggedIn,
+  role: session.role
+});
+
+// Debug: Let's see if we can find the user
+const user = await usersCollection.findOne({ email: session.username, role: 'customer' });
+console.log('Found user:', user ? 'YES' : 'NO');
+if (user) {
+  console.log('User details:', { email: user.email, role: user.role });
+}
+
+const result = await usersCollection.updateOne(
+  { email: session.username, role: 'customer' },
+  { $set: { address } }
+);
 
       if (result.matchedCount === 0) {
           return { success: false, error: 'User not found.' };
