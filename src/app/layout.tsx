@@ -31,7 +31,7 @@ export default async function RootLayout({
   const isAuthPage = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email'].includes(pathname);
   const isCustomerAccountPage = pathname.startsWith('/account');
   const isCheckoutPage = pathname.startsWith('/checkout');
-  const isAppPage = !isPublicMenuPath && !isAuthPage && !isCustomerAccountPage && !isCheckoutPage;
+  const isHomePage = pathname === '/';
   
   let session: IronSession<SessionData> | null = null;
   let restaurants: Awaited<ReturnType<typeof getRestaurantList>> = [];
@@ -39,6 +39,14 @@ export default async function RootLayout({
   if (!isPublicMenuPath) {
     session = await getIronSession<SessionData>(await cookies(), sessionOptions);
   }
+
+  // Calculate isAppPage AFTER we have the session - customers should never see admin interface
+  const isAppPage = !isPublicMenuPath && 
+                     !isAuthPage && 
+                     !isCustomerAccountPage && 
+                     !isCheckoutPage && 
+                     !isHomePage && 
+                     session?.role !== 'customer';
   
   if (isAppPage) {
     if (session?.isLoggedIn && session.role === 'client' && session.restaurantId) {
