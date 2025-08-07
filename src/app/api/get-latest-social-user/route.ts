@@ -7,17 +7,20 @@ export async function GET() {
     const db = mongo.db('Deegwa');
     const usersCollection = db.collection('users');
     
-    // Find the most recently created social user (last 5 minutes)
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+    // Find the most recently created social user (last 10 minutes instead of 5)
+    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
     
     const user = await usersCollection.findOne(
       { 
         role: 'customer',
         socialProvider: { $exists: true },
-        createdAt: { $gte: fiveMinutesAgo }
+        $or: [
+          { createdAt: { $gte: tenMinutesAgo } },
+          { updatedAt: { $gte: tenMinutesAgo } }  // Also check updatedAt for existing users
+        ]
       },
       { 
-        sort: { createdAt: -1 },
+        sort: { updatedAt: -1, createdAt: -1 },
         projection: { email: 1, name: 1 }
       }
     );
@@ -30,6 +33,19 @@ export async function GET() {
       });
     } else {
       console.log('No recent social user found');
+      
+      // Debug: Show what users we do have
+      const recentUsers = await usersCollection.find(
+        { role: 'customer', socialProvider: { $exists: true } },
+        { 
+          sort: { updatedAt: -1, createdAt: -1 }, 
+          limit: 3,
+          projection: { email: 1, createdAt: 1, updatedAt: 1 }
+        }
+      ).toArray();
+      
+      console.log('Recent social users:', recentUsers);
+      
       return NextResponse.json({ error: 'No recent social user found' }, { status: 404 });
     }
   } catch (error) {
