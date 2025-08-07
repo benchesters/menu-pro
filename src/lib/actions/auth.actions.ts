@@ -91,7 +91,7 @@ export async function logoutAction() {
 
   if (currentRole === 'customer') {
     // For customers, stay on the current page (don't redirect)
-    return;
+    return; 
   } else {
     // For admins/clients, redirect to the admin login page
     redirect('/login');
@@ -908,5 +908,50 @@ export async function getEmailFromVerificationToken(token: string): Promise<{ su
   } catch (error) {
     console.error('Get email from token error:', error);
     return { success: false, error: 'Server error occurred.' };
+  }
+}
+const AddressSchema = z.object({
+  address: z.string().min(1, 'Address is required.'),
+  unit: z.string().optional(),
+  roomNumber: z.string().optional(),
+  postcode: z.string().min(1, 'Postcode is required.'),
+});
+
+export async function updateUserAddressAction(data: z.infer<typeof AddressSchema>) {
+  const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
+  if (!session.isLoggedIn || session.role !== 'customer') {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const validatedFields = AddressSchema.safeParse(data);
+  if (!validatedFields.success) {
+      const errors = validatedFields.error.flatten().fieldErrors;
+      const firstError = Object.values(errors)[0]?.[0] || 'Invalid address data.';
+      return { success: false, error: firstError };
+  }
+
+  try {
+      const address = validatedFields.data;
+      
+      const mongo = await clientPromise;
+      const db = mongo.db('Deegwa');
+      const usersCollection = db.collection('users');
+      
+      const result = await usersCollection.updateOne(
+          { _id: new ObjectId(session.userId!) },
+          { $set: { address } }
+      );
+
+      if (result.matchedCount === 0) {
+          return { success: false, error: 'User not found.' };
+      }
+
+      session.address = address;
+      await session.save();
+
+      return { success: true };
+  } catch (e: any) {
+      console.error(e);
+      return { success: false, error: 'Failed to save address.' };
   }
 }

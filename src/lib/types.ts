@@ -31,6 +31,13 @@ export interface ProductVariation {
     dietary_attributes: object;
 }
 
+export interface UserAddress {
+  address: string;
+  unit?: string;
+  roomNumber?: string;
+  postcode: string;
+}
+
 // Raw product structure from the database based on user-provided schema
 export interface Product {
     id: number;

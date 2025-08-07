@@ -8,6 +8,16 @@ export interface SessionData {
   restaurantId?: number;
   defaultRestaurantId?: number;
   defaultRestaurantName?: string;
+  userId?: string;
+  displayName?: string;
+  firstName?: string;
+  lastName?: string;
+  phoneNumber?: string;
+  address?: {
+    address: string;
+    unit?: string;
+    roomNumber?: string;
+    postcode: string;
 }
 
 export const sessionOptions = {
