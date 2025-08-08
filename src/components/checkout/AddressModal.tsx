@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -44,10 +44,23 @@ interface AddressModalProps {
   address?: UserAddress;
   onSave: (data: AddressFormValues, addressId?: string) => Promise<void>;
   isLoading?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function AddressModal({ trigger, address, onSave, isLoading }: AddressModalProps) {
-  const [open, setOpen] = useState(false);
+export function AddressModal({ 
+  trigger, 
+  address, 
+  onSave, 
+  isLoading, 
+  open: externalOpen, 
+  onOpenChange: externalOnOpenChange 
+}: AddressModalProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  
+  // Use external control if provided, otherwise use internal state
+  const open = externalOpen !== undefined ? externalOpen : internalOpen;
+  const setOpen = externalOnOpenChange || setInternalOpen;
   
   const form = useForm<AddressFormValues>({
     resolver: zodResolver(AddressFormSchema),
@@ -61,6 +74,31 @@ export function AddressModal({ trigger, address, onSave, isLoading }: AddressMod
       isDefault: address?.isDefault || false,
     },
   });
+
+  // Reset form when address changes or modal opens
+  useEffect(() => {
+    if (open && address) {
+      form.reset({
+        address: address.address || '',
+        unit: address.unit || '',
+        roomNumber: address.roomNumber || '',
+        postcode: address.postcode || '',
+        type: address.type || 'home',
+        label: address.label || '',
+        isDefault: address.isDefault || false,
+      });
+    } else if (open && !address) {
+      form.reset({
+        address: '',
+        unit: '',
+        roomNumber: '',
+        postcode: '',
+        type: 'home',
+        label: '',
+        isDefault: false,
+      });
+    }
+  }, [open, address, form]);
 
   const onSubmit = async (data: AddressFormValues) => {
     await onSave(data, address?.id);

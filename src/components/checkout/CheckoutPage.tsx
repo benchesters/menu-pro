@@ -103,6 +103,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     const [selectedAddressId, setSelectedAddressId] = useState<string>('');
     const [isAddressLoading, setIsAddressLoading] = useState(false);
     const [editingAddress, setEditingAddress] = useState<UserAddress | undefined>();
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     
     const initialUserDetails = {
         firstName: session.firstName || (session.displayName?.split(' ')[0] || ''),
@@ -188,6 +189,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
 
     const handleEditAddress = (address: UserAddress) => {
         setEditingAddress(address);
+        setIsEditModalOpen(true);
     };
 
     const handleUpdateAddress = async (data: any, addressId?: string) => {
@@ -202,6 +204,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
             if (result.success) {
                 toast({ title: 'Address updated successfully!' });
                 setEditingAddress(undefined);
+                setIsEditModalOpen(false);
                 window.location.reload();
             } else {
                 toast({
@@ -529,8 +532,16 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                         {/* Edit Address Modal - conditionally rendered */}
                         {editingAddress && (
                             <AddressModal
-                                trigger={<div />} // Empty trigger since we control open state
+                                key={editingAddress.id} // Force re-render when editing different addresses
+                                trigger={<div style={{ display: 'none' }}>Hidden Trigger</div>}
                                 address={editingAddress}
+                                open={isEditModalOpen}
+                                onOpenChange={(open) => {
+                                    setIsEditModalOpen(open);
+                                    if (!open) {
+                                        setEditingAddress(undefined);
+                                    }
+                                }}
                                 onSave={handleUpdateAddress}
                                 isLoading={isAddressLoading}
                             />
