@@ -137,20 +137,43 @@ export function AddressModal({
     });
     mapInstance.current = map;
 
-    // Initialize autocomplete
-    const autocomplete = new google.maps.places.Autocomplete(autocompleteRef.current, {
-      fields: ['place_id', 'formatted_address', 'address_components', 'geometry'],
-      componentRestrictions: { country: 'th' }, // Restrict to Thailand
-    });
-    autocompleteInstance.current = autocomplete;
-
-    // Handle place selection
-    autocomplete.addListener('place_changed', () => {
-      const place = autocomplete.getPlace();
-      if (place.geometry && place.geometry.location) {
-        handlePlaceSelect(place);
+    // Use the new PlaceAutocompleteElement (recommended by Google)
+    try {
+      // Try new API first
+      const autocompleteElement = new google.maps.places.PlaceAutocompleteElement({
+        componentRestrictions: { country: 'th' },
+      });
+      
+      if (autocompleteRef.current.parentNode) {
+        autocompleteRef.current.style.display = 'none';
+        autocompleteRef.current.parentNode.insertBefore(autocompleteElement, autocompleteRef.current);
       }
-    });
+
+      autocompleteElement.addEventListener('gmp-placeselect', (event: any) => {
+        const place = event.place;
+        if (place.geometry && place.geometry.location) {
+          handlePlaceSelect(place);
+        }
+      });
+
+      autocompleteInstance.current = autocompleteElement;
+    } catch (error) {
+      // Fallback to old API if new one isn't available
+      console.warn('New PlaceAutocompleteElement not available, using legacy Autocomplete');
+      const autocomplete = new google.maps.places.Autocomplete(autocompleteRef.current, {
+        fields: ['place_id', 'formatted_address', 'address_components', 'geometry'],
+        componentRestrictions: { country: 'th' },
+      });
+      
+      autocomplete.addListener('place_changed', () => {
+        const place = autocomplete.getPlace();
+        if (place.geometry && place.geometry.location) {
+          handlePlaceSelect(place);
+        }
+      });
+
+      autocompleteInstance.current = autocomplete;
+    }
   };
 
   const handlePlaceSelect = (place: google.maps.places.PlaceResult) => {
@@ -251,11 +274,17 @@ export function AddressModal({
       <DialogTrigger asChild>
         {trigger}
       </DialogTrigger>
-      <DialogContent className={`${showMapSearch ? 'sm:max-w-4xl' : 'sm:max-w-md'}`}>
+      <DialogContent 
+        className={`${showMapSearch ? 'sm:max-w-4xl' : 'sm:max-w-md'}`}
+        aria-describedby="address-modal-description"
+      >
         <DialogHeader>
           <DialogTitle>
             {address ? 'Edit Address' : 'Add New Address'}
           </DialogTitle>
+          <p id="address-modal-description" className="text-sm text-muted-foreground">
+            {address ? 'Update your delivery address details' : 'Add a new delivery address to your account'}
+          </p>
         </DialogHeader>
         
         <Form {...form}>
