@@ -444,11 +444,12 @@ useEffect(() => {
       </Sheet>
 
       <TopBar 
-        restaurant={restaurant} 
-        cartItemCount={totalCartItems} 
-        onCartClick={() => setIsCartSheetOpen(true)} 
-        isLoggedIn={session?.isLoggedIn}
-        username={session?.username}
+  restaurant={restaurant} 
+  cartItemCount={totalCartItems} 
+  onCartClick={() => setIsCartSheetOpen(true)} 
+  isLoggedIn={session?.isLoggedIn}
+  username={session?.username}
+  session={session}
       />
       
       {isMobileSearchOpen && (

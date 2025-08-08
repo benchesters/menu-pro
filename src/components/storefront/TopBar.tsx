@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from '@/components/ui/button';
 import { Check, User, LogOut } from 'lucide-react';
 import type { Restaurant } from '@/lib/types';
+import { SessionData } from '@/lib/session';
 import { useLanguage } from '@/hooks/use-language';
 import Link from 'next/link';
 import { AuthModal } from './AuthModal';
@@ -18,9 +19,10 @@ interface TopBarProps {
   onCartClick: () => void;
   isLoggedIn?: boolean;
   username?: string;
+  session?: SessionData | null;
 }
 
-export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, username }: TopBarProps) {
+export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, username, session }: TopBarProps) {
   const { language, setLanguage } = useLanguage();
   const router = useRouter();
   const [isClient, setIsClient] = useState(false);
@@ -109,6 +111,13 @@ export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, use
 
   const logoUrl = restaurant.restaurant_image || "https://seeklogo.com/images/F/foodpanda-logo-85F3D494D3-seeklogo.com.png";
 
+  // Get display name - prioritize firstName, then displayName first word, then username
+  const getDisplayName = () => {
+    if (session?.firstName) return session.firstName;
+    if (session?.displayName) return session.displayName.split(' ')[0];
+    return username;
+  };
+
   return (
     <>
       <header className="bg-white shadow-sm py-3 px-4 z-30">
@@ -136,7 +145,9 @@ export function TopBar({ restaurant, cartItemCount, onCartClick, isLoggedIn, use
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="px-3 py-1.5 rounded-lg flex items-center space-x-1 text-sm text-gray-800 hover:bg-gray-100 hover:text-primary group">
                             <User className="h-5 w-5 mr-1" />
-                            <span className="truncate max-w-[100px]">{username}</span>
+                            <span className="truncate max-w-[100px]">
+                              {getDisplayName()}
+                            </span>
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent id="userMenu" className="animate-slide-up mt-2 shadow-lg border-gray-100 text-[14px] text-popover-foreground py-4 w-56">
