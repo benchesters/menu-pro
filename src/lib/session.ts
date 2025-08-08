@@ -1,4 +1,5 @@
 // Session configuration for iron-session
+import type { UserAddress } from './types';
 
 export interface SessionData {
   isLoggedIn: boolean;
@@ -7,6 +8,7 @@ export interface SessionData {
   restaurantId?: number;
   defaultRestaurantId?: number;
   defaultRestaurantName?: string;
+  addresses?: UserAddress[]; // Add this line
   // Add these fields for customer checkout:
   displayName?: string;
   firstName?: string;

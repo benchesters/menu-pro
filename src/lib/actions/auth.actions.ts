@@ -944,6 +944,15 @@ const AddressSchema = z.object({
   roomNumber: z.string().optional(),
   postcode: z.string().min(1, 'Postcode is required.'),
 });
+const MultipleAddressSchema = z.object({
+  address: z.string().min(1, 'Address is required.'),
+  unit: z.string().optional(),
+  roomNumber: z.string().optional(),
+  postcode: z.string().min(1, 'Postcode is required.'),
+  type: z.enum(['home', 'work', 'other']).default('home'),
+  label: z.string().optional(),
+  isDefault: z.boolean().default(false),
+});
 
 export async function updateUserAddressAction(data: z.infer<typeof AddressSchema>) {
   const cookieStore = await cookies();
@@ -997,5 +1006,234 @@ export async function updateUserAddressAction(data: z.infer<typeof AddressSchema
   } catch (e: any) {
       console.error('Error saving address:', e);
       return { success: false, error: 'Failed to save address.' };
+  }
+}
+// REPLACE the stub functions at the end of your auth.actions.ts with these complete implementations:
+
+export async function addUserAddressAction(data: z.infer<typeof MultipleAddressSchema>) {
+  const cookieStore = await cookies();
+  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+  
+  if (!session.isLoggedIn || session.role !== 'customer') {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const validatedFields = MultipleAddressSchema.safeParse(data);
+  if (!validatedFields.success) {
+    const errors = validatedFields.error.flatten().fieldErrors;
+    const firstError = Object.values(errors)[0]?.[0] || 'Invalid address data.';
+    return { success: false, error: firstError };
+  }
+
+  try {
+    const addressData = validatedFields.data;
+    const newAddress = {
+      id: randomBytes(16).toString('hex'), // Generate unique ID
+      ...addressData,
+    };
+
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+
+    // Get current user to check existing addresses
+    const user = await usersCollection.findOne({ email: session.username, role: 'customer' });
+    if (!user) {
+      return { success: false, error: 'User not found.' };
+    }
+
+    let addresses = user.addresses || [];
+
+    // If this is set as default, unset other defaults
+    if (addressData.isDefault) {
+      addresses = addresses.map((addr: any) => ({ ...addr, isDefault: false }));
+    }
+
+    // If this is the first address, make it default
+    if (addresses.length === 0) {
+      newAddress.isDefault = true;
+    }
+
+    addresses.push(newAddress);
+
+    const result = await usersCollection.updateOne(
+      { email: session.username, role: 'customer' },
+      { $set: { addresses } }
+    );
+
+    if (result.matchedCount === 0) {
+      return { success: false, error: 'Failed to add address.' };
+    }
+
+    // Update session
+    session.addresses = addresses;
+    await session.save();
+
+    return { success: true, address: newAddress };
+  } catch (error) {
+    console.error('Error adding address:', error);
+    return { success: false, error: 'Failed to add address. Please try again.' };
+  }
+}
+
+export async function updateUserAddressAction_Multiple(addressId: string, data: z.infer<typeof MultipleAddressSchema>) {
+  const cookieStore = await cookies();
+  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+  
+  if (!session.isLoggedIn || session.role !== 'customer') {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const validatedFields = MultipleAddressSchema.safeParse(data);
+  if (!validatedFields.success) {
+    const errors = validatedFields.error.flatten().fieldErrors;
+    const firstError = Object.values(errors)[0]?.[0] || 'Invalid address data.';
+    return { success: false, error: firstError };
+  }
+
+  try {
+    const addressData = validatedFields.data;
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+
+    const user = await usersCollection.findOne({ email: session.username, role: 'customer' });
+    if (!user) {
+      return { success: false, error: 'User not found.' };
+    }
+
+    let addresses = user.addresses || [];
+    const addressIndex = addresses.findIndex((addr: any) => addr.id === addressId);
+    
+    if (addressIndex === -1) {
+      return { success: false, error: 'Address not found.' };
+    }
+
+    // If this is set as default, unset other defaults
+    if (addressData.isDefault) {
+      addresses = addresses.map((addr: any, index: number) => 
+        index === addressIndex ? addr : { ...addr, isDefault: false }
+      );
+    }
+
+    // Update the specific address
+    addresses[addressIndex] = { ...addresses[addressIndex], ...addressData };
+
+    const result = await usersCollection.updateOne(
+      { email: session.username, role: 'customer' },
+      { $set: { addresses } }
+    );
+
+    if (result.matchedCount === 0) {
+      return { success: false, error: 'Failed to update address.' };
+    }
+
+    // Update session
+    session.addresses = addresses;
+    await session.save();
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error updating address:', error);
+    return { success: false, error: 'Failed to update address. Please try again.' };
+  }
+}
+
+export async function deleteUserAddressAction(addressId: string) {
+  const cookieStore = await cookies();
+  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+  
+  if (!session.isLoggedIn || session.role !== 'customer') {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  try {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+
+    const user = await usersCollection.findOne({ email: session.username, role: 'customer' });
+    if (!user) {
+      return { success: false, error: 'User not found.' };
+    }
+
+    let addresses = user.addresses || [];
+    const addressToDelete = addresses.find((addr: any) => addr.id === addressId);
+    
+    if (!addressToDelete) {
+      return { success: false, error: 'Address not found.' };
+    }
+
+    // Remove the address
+    addresses = addresses.filter((addr: any) => addr.id !== addressId);
+
+    // If we deleted the default address and there are other addresses, make the first one default
+    if (addressToDelete.isDefault && addresses.length > 0) {
+      addresses[0].isDefault = true;
+    }
+
+    const result = await usersCollection.updateOne(
+      { email: session.username, role: 'customer' },
+      { $set: { addresses } }
+    );
+
+    if (result.matchedCount === 0) {
+      return { success: false, error: 'Failed to delete address.' };
+    }
+
+    // Update session
+    session.addresses = addresses;
+    await session.save();
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error deleting address:', error);
+    return { success: false, error: 'Failed to delete address. Please try again.' };
+  }
+}
+
+export async function setDefaultAddressAction(addressId: string) {
+  const cookieStore = await cookies();
+  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+  
+  if (!session.isLoggedIn || session.role !== 'customer') {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  try {
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+
+    const user = await usersCollection.findOne({ email: session.username, role: 'customer' });
+    if (!user) {
+      return { success: false, error: 'User not found.' };
+    }
+
+    let addresses = user.addresses || [];
+    
+    // Set all addresses to non-default, then set the specified one as default
+    addresses = addresses.map((addr: any) => ({
+      ...addr,
+      isDefault: addr.id === addressId
+    }));
+
+    const result = await usersCollection.updateOne(
+      { email: session.username, role: 'customer' },
+      { $set: { addresses } }
+    );
+
+    if (result.matchedCount === 0) {
+      return { success: false, error: 'Failed to set default address.' };
+    }
+
+    // Update session
+    session.addresses = addresses;
+    await session.save();
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error setting default address:', error);
+    return { success: false, error: 'Failed to set default address. Please try again.' };
   }
 }

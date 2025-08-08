@@ -32,10 +32,14 @@ export interface ProductVariation {
 }
 
 export interface UserAddress {
+  id: string;
   address: string;
   unit?: string;
   roomNumber?: string;
   postcode: string;
+  type: 'home' | 'work' | 'other';
+  isDefault?: boolean;
+  label?: string;
 }
 
 // Raw product structure from the database based on user-provided schema

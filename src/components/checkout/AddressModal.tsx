@@ -1,0 +1,231 @@
+'use client';
+
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import { Home, Briefcase, MapPin, Loader2 } from 'lucide-react';
+import type { UserAddress } from '@/lib/types';
+
+const AddressFormSchema = z.object({
+  address: z.string().min(1, 'Address is required.'),
+  unit: z.string().optional(),
+  roomNumber: z.string().optional(),
+  postcode: z.string().min(1, 'Postcode is required.'),
+  type: z.enum(['home', 'work', 'other']).default('home'),
+  label: z.string().optional(),
+  isDefault: z.boolean().default(false),
+});
+
+type AddressFormValues = z.infer<typeof AddressFormSchema>;
+
+interface AddressModalProps {
+  trigger: React.ReactNode;
+  address?: UserAddress;
+  onSave: (data: AddressFormValues, addressId?: string) => Promise<void>;
+  isLoading?: boolean;
+}
+
+export function AddressModal({ trigger, address, onSave, isLoading }: AddressModalProps) {
+  const [open, setOpen] = useState(false);
+  
+  const form = useForm<AddressFormValues>({
+    resolver: zodResolver(AddressFormSchema),
+    defaultValues: {
+      address: address?.address || '',
+      unit: address?.unit || '',
+      roomNumber: address?.roomNumber || '',
+      postcode: address?.postcode || '',
+      type: address?.type || 'home',
+      label: address?.label || '',
+      isDefault: address?.isDefault || false,
+    },
+  });
+
+  const onSubmit = async (data: AddressFormValues) => {
+    await onSave(data, address?.id);
+    setOpen(false);
+    form.reset();
+  };
+
+  const addressTypes = [
+    { value: 'home', label: 'Home', icon: Home },
+    { value: 'work', label: 'Work', icon: Briefcase },
+    { value: 'other', label: 'Other', icon: MapPin },
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {trigger}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {address ? 'Edit Address' : 'Add New Address'}
+          </DialogTitle>
+        </DialogHeader>
+        
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="address"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Address</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter your address" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="unit"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Unit (Optional)</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Unit" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="roomNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Room (Optional)</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Room" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            
+            <FormField
+              control={form.control}
+              name="postcode"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Postcode</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Postcode" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={form.control}
+              name="type"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Address Type</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      className="flex gap-4"
+                    >
+                      {addressTypes.map((type) => (
+                        <div key={type.value} className="flex items-center space-x-2">
+                          <RadioGroupItem value={type.value} id={type.value} />
+                          <Label htmlFor={type.value} className="flex items-center gap-1">
+                            <type.icon className="h-4 w-4" />
+                            {type.label}
+                          </Label>
+                        </div>
+                      ))}
+                    </RadioGroup>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={form.control}
+              name="label"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Custom Label (Optional)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., Mom's House, Office" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={form.control}
+              name="isDefault"
+              render={({ field }) => (
+                <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                  <div className="space-y-0.5">
+                    <FormLabel>Set as Default Address</FormLabel>
+                    <div className="text-sm text-muted-foreground">
+                      Use this address for future orders
+                    </div>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            
+            <div className="flex gap-2 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isLoading} className="flex-1">
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {address ? 'Update' : 'Add'} Address
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
