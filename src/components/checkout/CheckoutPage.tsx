@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -15,7 +14,7 @@ import type { SessionData } from '@/lib/session';
 import type { Restaurant, UserAddress } from '@/lib/types';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import type { CartItem } from '@/lib/types';
-import { Home, Briefcase, Plus, Loader2, Edit } from 'lucide-react';
+import { Home, Briefcase, Plus, Loader2, Edit, MapPin } from 'lucide-react';
 import Image from 'next/image';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -27,6 +26,16 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { Skeleton } from '../ui/skeleton';
 
+// ADD THESE NEW IMPORTS
+import { AddressCard } from './AddressCard';
+import { AddressModal } from './AddressModal';
+import { 
+  addUserAddressAction, 
+  updateUserAddressAction_Multiple, 
+  deleteUserAddressAction,
+  setDefaultAddressAction 
+} from '@/lib/actions/auth.actions';
+
 const UserDetailsSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
@@ -34,17 +43,28 @@ const UserDetailsSchema = z.object({
 });
 type UserDetailsValues = z.infer<typeof UserDetailsSchema>;
 
-const AddressSchema = z.object({
+// Keep old schema for backward compatibility
+const LegacyAddressSchema = z.object({
     address: z.string().min(1, 'Address is required.'),
     unit: z.string().optional(),
     roomNumber: z.string().optional(),
     postcode: z.string().min(1, 'Postcode is required.'),
 });
 
+// New schema for multiple addresses
+const AddressSchema = z.object({
+    address: z.string().min(1, 'Address is required.'),
+    unit: z.string().optional(),
+    roomNumber: z.string().optional(),
+    postcode: z.string().min(1, 'Postcode is required.'),
+    type: z.enum(['home', 'work', 'other']).default('home'),
+    isDefault: z.boolean().default(true),
+});
+
 interface CheckoutPageProps {
     session: SessionData;
     placeholderRestaurant: Restaurant;
-    address?: UserAddress;
+    address?: UserAddress | null; // Allow null for backward compatibility
 }
 
 export function CheckoutPage({ session, placeholderRestaurant, address }: CheckoutPageProps) {
@@ -56,8 +76,33 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     const [restaurant, setRestaurant] = useState<Restaurant>(placeholderRestaurant);
     const [isFetchingRestaurant, setIsFetchingRestaurant] = useState(true);
 
+    // Convert legacy address prop to UserAddress format if needed
+    const convertLegacyAddress = (addr: any): UserAddress | undefined => {
+        if (!addr) return undefined;
+        
+        // If it's already in the new format, return as is
+        if (addr.id && addr.type) return addr;
+        
+        // Convert legacy format to new format
+        return {
+            id: 'legacy-prop',
+            address: addr.address,
+            unit: addr.unit,
+            roomNumber: addr.roomNumber, 
+            postcode: addr.postcode,
+            type: 'home',
+            isDefault: true
+        };
+    };
+
+    // OLD ADDRESS SYSTEM (keep for backward compatibility)
     const [isEditingAddress, setIsEditingAddress] = useState(!address);
-    const [savedAddress, setSavedAddress] = useState(address);
+    const [savedAddress, setSavedAddress] = useState<UserAddress | undefined>(convertLegacyAddress(address));
+    
+    // ADD NEW MULTIPLE ADDRESS STATE VARIABLES
+    const [selectedAddressId, setSelectedAddressId] = useState<string>('');
+    const [isAddressLoading, setIsAddressLoading] = useState(false);
+    const [editingAddress, setEditingAddress] = useState<UserAddress | undefined>();
     
     const initialUserDetails = {
         firstName: session.firstName || (session.displayName?.split(' ')[0] || ''),
@@ -69,6 +114,14 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     
     const [isClient, setIsClient] = useState(false);
     const [noteToRider, setNoteToRider] = useState('');
+
+    // ADD useEffect to set default selected address
+    useEffect(() => {
+        if (session.addresses && session.addresses.length > 0) {
+            const defaultAddress = session.addresses.find(addr => addr.isDefault);
+            setSelectedAddressId(defaultAddress?.id || session.addresses[0].id);
+        }
+    }, [session.addresses]);
 
     useEffect(() => {
       setIsClient(true);
@@ -92,8 +145,8 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         defaultValues: initialUserDetails,
     });
 
-    const addressForm = useForm<z.infer<typeof AddressSchema>>({
-        resolver: zodResolver(AddressSchema),
+    const addressForm = useForm<z.infer<typeof LegacyAddressSchema>>({
+        resolver: zodResolver(LegacyAddressSchema),
         defaultValues: {
             address: savedAddress?.address || '',
             unit: savedAddress?.unit || '',
@@ -109,7 +162,82 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     const { isSubmitting: isSubmittingAddress } = addressForm.formState;
     const [isPlacingOrder, setIsPlacingOrder] = useState(false);
     
-    const canPlaceOrder = !!savedAddress && !!savedUserDetails.firstName;
+    // UPDATE canPlaceOrder to use multiple addresses or fallback to single address
+    const canPlaceOrder = (selectedAddressId || !!savedAddress) && !!savedUserDetails.firstName;
+
+    // ADD NEW HANDLER FUNCTIONS FOR MULTIPLE ADDRESSES
+    const handleAddAddress = async (data: any) => {
+        setIsAddressLoading(true);
+        try {
+            const result = await addUserAddressAction(data);
+            if (result.success) {
+                toast({ title: 'Address added successfully!' });
+                // Refresh the page to update session
+                window.location.reload();
+            } else {
+                toast({
+                    title: 'Error',
+                    description: result.error,
+                    variant: 'destructive',
+                });
+            }
+        } finally {
+            setIsAddressLoading(false);
+        }
+    };
+
+    const handleEditAddress = (address: UserAddress) => {
+        setEditingAddress(address);
+    };
+
+    const handleUpdateAddress = async (data: any, addressId?: string) => {
+        if (!addressId) {
+            // This is a new address
+            return handleAddAddress(data);
+        }
+        
+        setIsAddressLoading(true);
+        try {
+            const result = await updateUserAddressAction_Multiple(addressId, data);
+            if (result.success) {
+                toast({ title: 'Address updated successfully!' });
+                setEditingAddress(undefined);
+                window.location.reload();
+            } else {
+                toast({
+                    title: 'Error',
+                    description: result.error,
+                    variant: 'destructive',
+                });
+            }
+        } finally {
+            setIsAddressLoading(false);
+        }
+    };
+
+    const handleDeleteAddress = async (addressId: string) => {
+        if (confirm('Are you sure you want to delete this address?')) {
+            try {
+                const result = await deleteUserAddressAction(addressId);
+                if (result.success) {
+                    toast({ title: 'Address deleted successfully!' });
+                    window.location.reload();
+                } else {
+                    toast({
+                        title: 'Error',
+                        description: result.error,
+                        variant: 'destructive',
+                    });
+                }
+            } catch (error) {
+                toast({
+                    title: 'Error',
+                    description: 'Failed to delete address',
+                    variant: 'destructive',
+                });
+            }
+        }
+    };
 
     async function onDetailsSubmit(values: UserDetailsValues) {
         const result = await updateUserDetailsAction(values);
@@ -122,11 +250,23 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         }
     }
 
-    async function onAddressSubmit(values: z.infer<typeof AddressSchema>) {
+    async function onAddressSubmit(values: z.infer<typeof LegacyAddressSchema>) {
         const result = await updateUserAddressAction(values);
         if (result.success) {
             toast({ title: 'Address Saved', description: 'Your delivery address has been saved.' });
-            setSavedAddress(values);
+            
+            // Convert old address format to new UserAddress format for state
+            const convertedAddress: UserAddress = {
+                id: 'legacy-' + Date.now(), // Generate unique ID for legacy addresses
+                address: values.address,
+                unit: values.unit,
+                roomNumber: values.roomNumber,
+                postcode: values.postcode,
+                type: 'home', // Default to home for legacy addresses
+                isDefault: true // Legacy single addresses are always default
+            };
+            
+            setSavedAddress(convertedAddress);
             setIsEditingAddress(false);
             addressForm.reset(values);
         } else {
@@ -134,11 +274,17 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         }
     }
     
+    // UPDATE handlePlaceOrder to use selected address
     async function handlePlaceOrder(e: React.FormEvent) {
         e.preventDefault();
         setIsPlacingOrder(true);
-        if (!canPlaceOrder) {
-            toast({ variant: 'destructive', title: 'Cannot place order', description: 'Please save your details and address first.' });
+        
+        // Find the selected address or use the old single address
+        const selectedAddress = session.addresses?.find(addr => addr.id === selectedAddressId);
+        const deliveryAddress = selectedAddress || savedAddress;
+        
+        if (!deliveryAddress || !savedUserDetails.firstName) {
+            toast({ variant: 'destructive', title: 'Cannot place order', description: 'Please save your details and select an address first.' });
             setIsPlacingOrder(false);
             return;
         }
@@ -155,7 +301,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
             })),
             total,
             noteToRider,
-            deliveryAddress: savedAddress!,
+            deliveryAddress, // Use selected address or fallback to saved address
         };
 
         const result = await placeOrderAction(orderData);
@@ -263,19 +409,140 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                     <div className="lg:col-span-2 space-y-6">
                         <h1 className="text-3xl font-bold">Review and place your order</h1>
                         
-                        {/* Delivery Address Card */}
-                        <Card>
-                            <CardHeader className="flex flex-row items-center justify-between">
-                                <CardTitle>Delivery address</CardTitle>
-                                {!isEditingAddress && (
-                                    <Button variant="link" onClick={() => setIsEditingAddress(true)}>Change</Button>
-                                )}
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="relative h-48 rounded-md overflow-hidden">
-                                     <Image src="https://placehold.co/800x400.png" fill style={{objectFit: 'cover'}} alt="Map" data-ai-hint="map location"/>
-                                </div>
-                                {isEditingAddress ? (
+                        {/* REPLACE THE OLD DELIVERY ADDRESS CARD WITH THIS NEW MULTIPLE ADDRESS SYSTEM */}
+                        {session.addresses && session.addresses.length > 0 ? (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center justify-between">
+                                        Delivery Address
+                                        <AddressModal
+                                            trigger={
+                                                <Button variant="outline" size="sm">
+                                                    <Plus className="h-4 w-4 mr-2" />
+                                                    Add Address
+                                                </Button>
+                                            }
+                                            onSave={handleAddAddress}
+                                            isLoading={isAddressLoading}
+                                        />
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3">
+                                    <div className="relative h-48 rounded-md overflow-hidden mb-4">
+                                        <Image src="https://placehold.co/800x400.png" fill style={{objectFit: 'cover'}} alt="Map" data-ai-hint="map location"/>
+                                    </div>
+                                    <RadioGroup
+                                        value={selectedAddressId}
+                                        onValueChange={setSelectedAddressId}
+                                    >
+                                        {session.addresses.map((addr) => (
+                                            <AddressCard
+                                                key={addr.id}
+                                                address={addr}
+                                                isSelected={selectedAddressId === addr.id}
+                                                onEdit={handleEditAddress}
+                                                onDelete={handleDeleteAddress}
+                                            />
+                                        ))}
+                                    </RadioGroup>
+                                    
+                                    {/* Note to rider section */}
+                                    <div className="pt-4 space-y-4">
+                                        <div>
+                                            <Label htmlFor="noteToRider">Note to rider (optional)</Label>
+                                            <Input 
+                                                id="noteToRider"
+                                                placeholder="e.g. call me when you arrived" 
+                                                value={noteToRider} 
+                                                onChange={(e) => setNoteToRider(e.target.value)} 
+                                            />
+                                        </div>
+                                        <div className="flex items-center justify-between">
+                                            <Label htmlFor="contactless-delivery">Contactless delivery</Label>
+                                            <Switch id="contactless-delivery" />
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        ) : (
+                            // No addresses - show add address prompt OR fallback to old system
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Delivery Address</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="relative h-48 rounded-md overflow-hidden mb-4">
+                                        <Image src="https://placehold.co/800x400.png" fill style={{objectFit: 'cover'}} alt="Map" data-ai-hint="map location"/>
+                                    </div>
+                                    {savedAddress ? (
+                                        // Show existing single address with option to migrate to multiple
+                                        <div className="space-y-4">
+                                            <div className="border rounded-lg p-4 bg-blue-50">
+                                                <p className="font-semibold">{savedAddress.address}</p>
+                                                {savedAddress.unit && <p>Unit: {savedAddress.unit}</p>}
+                                                {savedAddress.roomNumber && <p>Room: {savedAddress.roomNumber}</p>}
+                                                <p>Postcode: {savedAddress.postcode}</p>
+                                            </div>
+                                            <div className="flex gap-2">
+                                                <Button 
+                                                    variant="outline" 
+                                                    onClick={() => setIsEditingAddress(true)}
+                                                    className="flex-1"
+                                                >
+                                                    <Edit className="h-4 w-4 mr-2" />
+                                                    Edit Address
+                                                </Button>
+                                                <AddressModal
+                                                    trigger={
+                                                        <Button variant="default" className="flex-1">
+                                                            <Plus className="h-4 w-4 mr-2" />
+                                                            Add More Addresses
+                                                        </Button>
+                                                    }
+                                                    onSave={handleAddAddress}
+                                                    isLoading={isAddressLoading}
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        // No addresses at all - show add address prompt
+                                        <AddressModal
+                                            trigger={
+                                                <div className="text-center py-8">
+                                                    <MapPin className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                                                    <h3 className="font-medium mb-2">No saved addresses</h3>
+                                                    <p className="text-gray-600 mb-4">Add your first delivery address</p>
+                                                    <Button>
+                                                        <Plus className="h-4 w-4 mr-2" />
+                                                        Add Address
+                                                    </Button>
+                                                </div>
+                                            }
+                                            onSave={handleAddAddress}
+                                            isLoading={isAddressLoading}
+                                        />
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        {/* Edit Address Modal - conditionally rendered */}
+                        {editingAddress && (
+                            <AddressModal
+                                trigger={<div />} // Empty trigger since we control open state
+                                address={editingAddress}
+                                onSave={handleUpdateAddress}
+                                isLoading={isAddressLoading}
+                            />
+                        )}
+
+                        {/* Keep the old address editing form for backward compatibility */}
+                        {isEditingAddress && savedAddress && !session.addresses?.length && (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Edit Address</CardTitle>
+                                </CardHeader>
+                                <CardContent>
                                     <Form {...addressForm}>
                                         <form onSubmit={addressForm.handleSubmit(onAddressSubmit)} className="space-y-4">
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -294,26 +561,25 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                                     <FormItem><FormLabel>Postcode</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                                                 )}/>
                                             </div>
-                                             <FormItem><FormLabel>Note to rider (optional)</FormLabel><FormControl><Input placeholder="e.g. call me when you arrived" value={noteToRider} onChange={(e) => setNoteToRider(e.target.value)} /></FormControl></FormItem>
-                                            <div className="flex items-center justify-between">
-                                                <Label htmlFor="contactless-delivery">Contactless delivery</Label>
-                                                <Switch id="contactless-delivery" />
+                                            <div className="flex gap-2">
+                                                <Button 
+                                                    type="button" 
+                                                    variant="outline" 
+                                                    onClick={() => setIsEditingAddress(false)}
+                                                    className="flex-1"
+                                                >
+                                                    Cancel
+                                                </Button>
+                                                <Button type="submit" className="flex-1" disabled={isSubmittingAddress || !addressForm.formState.isDirty}>
+                                                    {isSubmittingAddress && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                                    Save Address
+                                                </Button>
                                             </div>
-                                            <Button type="submit" className="w-full" disabled={isSubmittingAddress || !addressForm.formState.isDirty}>
-                                                {isSubmittingAddress && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                                Save Address
-                                            </Button>
                                         </form>
                                     </Form>
-                                ) : (
-                                    <div>
-                                        <p className="font-semibold">{savedAddress?.address}, {savedAddress?.unit}</p>
-                                        <p>Room: {savedAddress?.roomNumber}</p>
-                                        <p>Postcode: {savedAddress?.postcode}</p>
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
+                                </CardContent>
+                            </Card>
+                        )}
                         
                         {/* Delivery Options Card */}
                         <Card>
