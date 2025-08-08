@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Loader } from '@googlemaps/js-api-loader';
 import {
   Dialog,
   DialogContent,
@@ -24,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { Home, Briefcase, MapPin, Loader2 } from 'lucide-react';
+import { Home, Briefcase, MapPin, Loader2, Search } from 'lucide-react';
 import type { UserAddress } from '@/lib/types';
 
 const AddressFormSchema = z.object({
@@ -57,7 +58,16 @@ export function AddressModal({
   onOpenChange: externalOnOpenChange 
 }: AddressModalProps) {
   const [internalOpen, setInternalOpen] = useState(false);
+  const [isGoogleMapsLoaded, setIsGoogleMapsLoaded] = useState(false);
+  const [showMapSearch, setShowMapSearch] = useState(false);
+  const [searchValue, setSearchValue] = useState('');
   
+  const autocompleteRef = useRef<HTMLInputElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const autocompleteInstance = useRef<google.maps.places.Autocomplete | null>(null);
+  const mapInstance = useRef<google.maps.Map | null>(null);
+  const markerInstance = useRef<google.maps.Marker | null>(null);
+
   // Use external control if provided, otherwise use internal state
   const open = externalOpen !== undefined ? externalOpen : internalOpen;
   const setOpen = externalOnOpenChange || setInternalOpen;
@@ -74,6 +84,123 @@ export function AddressModal({
       isDefault: address?.isDefault || false,
     },
   });
+
+  // Load Google Maps API
+  useEffect(() => {
+    const loadGoogleMaps = async () => {
+      if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
+        console.warn('Google Maps API key not found');
+        return;
+      }
+
+      try {
+        const loader = new Loader({
+          apiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
+          version: 'weekly',
+          libraries: ['places', 'maps'],
+        });
+
+        await loader.load();
+        setIsGoogleMapsLoaded(true);
+      } catch (error) {
+        console.error('Error loading Google Maps:', error);
+      }
+    };
+
+    loadGoogleMaps();
+  }, []);
+
+  // Initialize Google Maps components when modal opens
+  useEffect(() => {
+    if (open && isGoogleMapsLoaded && showMapSearch) {
+      initializeGoogleMaps();
+    }
+
+    return () => {
+      // Cleanup
+      if (autocompleteInstance.current) {
+        google.maps.event.clearInstanceListeners(autocompleteInstance.current);
+      }
+    };
+  }, [open, isGoogleMapsLoaded, showMapSearch]);
+
+  const initializeGoogleMaps = () => {
+    if (!autocompleteRef.current || !mapRef.current) return;
+
+    // Initialize map
+    const map = new google.maps.Map(mapRef.current, {
+      center: { lat: 13.7563, lng: 100.5018 }, // Bangkok, Thailand default
+      zoom: 15,
+      mapTypeControl: false,
+      streetViewControl: false,
+      fullscreenControl: false,
+    });
+    mapInstance.current = map;
+
+    // Initialize autocomplete
+    const autocomplete = new google.maps.places.Autocomplete(autocompleteRef.current, {
+      fields: ['place_id', 'formatted_address', 'address_components', 'geometry'],
+      componentRestrictions: { country: 'th' }, // Restrict to Thailand
+    });
+    autocompleteInstance.current = autocomplete;
+
+    // Handle place selection
+    autocomplete.addListener('place_changed', () => {
+      const place = autocomplete.getPlace();
+      if (place.geometry && place.geometry.location) {
+        handlePlaceSelect(place);
+      }
+    });
+  };
+
+  const handlePlaceSelect = (place: google.maps.places.PlaceResult) => {
+    if (!place.geometry?.location) return;
+    
+    const location = place.geometry.location;
+    const lat = location.lat();
+    const lng = location.lng();
+
+    // Update map
+    if (mapInstance.current) {
+      mapInstance.current.setCenter({ lat, lng });
+      mapInstance.current.setZoom(17);
+
+      // Remove existing marker
+      if (markerInstance.current) {
+        markerInstance.current.setMap(null);
+      }
+
+      // Add new marker
+      const marker = new google.maps.Marker({
+        position: { lat, lng },
+        map: mapInstance.current,
+        title: place.formatted_address,
+      });
+      markerInstance.current = marker;
+    }
+
+    // Extract address components
+    const addressComponents = place.address_components || [];
+    const getComponent = (type: string) => {
+      const component = addressComponents.find(comp => comp.types.includes(type));
+      return component?.long_name || '';
+    };
+
+    const streetNumber = getComponent('street_number');
+    const route = getComponent('route');
+    const subpremise = getComponent('subpremise');
+    const postalCode = getComponent('postal_code');
+
+    // Format the address
+    const formattedAddress = [streetNumber, route].filter(Boolean).join(' ') || place.formatted_address || '';
+
+    // Auto-fill form
+    form.setValue('address', formattedAddress);
+    form.setValue('unit', subpremise);
+    form.setValue('postcode', postalCode);
+    
+    setSearchValue(place.formatted_address || '');
+  };
 
   // Reset form when address changes or modal opens
   useEffect(() => {
@@ -103,6 +230,7 @@ export function AddressModal({
   const onSubmit = async (data: AddressFormValues) => {
     await onSave(data, address?.id);
     setOpen(false);
+    setShowMapSearch(false);
     form.reset();
   };
 
@@ -113,11 +241,17 @@ export function AddressModal({
   ];
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(newOpen) => {
+      setOpen(newOpen);
+      if (!newOpen) {
+        setShowMapSearch(false);
+        setSearchValue('');
+      }
+    }}>
       <DialogTrigger asChild>
         {trigger}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className={`${showMapSearch ? 'sm:max-w-4xl' : 'sm:max-w-md'}`}>
         <DialogHeader>
           <DialogTitle>
             {address ? 'Edit Address' : 'Add New Address'}
@@ -126,6 +260,40 @@ export function AddressModal({
         
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            {/* Address Search Toggle */}
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant={showMapSearch ? "secondary" : "outline"}
+                onClick={() => setShowMapSearch(!showMapSearch)}
+                className="flex-1"
+                disabled={!isGoogleMapsLoaded}
+              >
+                <Search className="h-4 w-4 mr-2" />
+                {showMapSearch ? 'Hide Map' : 'Search on Map'}
+              </Button>
+            </div>
+
+            {/* Google Maps Search */}
+            {showMapSearch && isGoogleMapsLoaded && (
+              <div className="space-y-4">
+                <div>
+                  <Label>Search Address</Label>
+                  <Input
+                    ref={autocompleteRef}
+                    placeholder="Search for an address..."
+                    value={searchValue}
+                    onChange={(e) => setSearchValue(e.target.value)}
+                  />
+                </div>
+                <div 
+                  ref={mapRef} 
+                  className="w-full h-64 rounded-lg border"
+                />
+              </div>
+            )}
+
+            {/* Manual Address Input */}
             <FormField
               control={form.control}
               name="address"
