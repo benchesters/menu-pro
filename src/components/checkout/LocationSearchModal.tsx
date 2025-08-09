@@ -14,10 +14,18 @@ interface LocationSearchModalProps {
   }) => void;
 }
 
+interface SelectedPlace {
+  address: string;
+  postcode: string;
+  placeId: string;
+  coordinates: { lat: number; lng: number };
+}
+
 export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: LocationSearchModalProps) {
   const [searchValue, setSearchValue] = useState('');
   const [searchResults, setSearchResults] = useState<google.maps.places.AutocompletePrediction[]>([]);
   const [isGoogleMapsLoaded, setIsGoogleMapsLoaded] = useState(false);
+  const [selectedPlace, setSelectedPlace] = useState<SelectedPlace | null>(null);
   
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<google.maps.Map | null>(null);
@@ -57,6 +65,15 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
     }
   }, [isOpen, isGoogleMapsLoaded]);
 
+  // Reset state when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setSearchValue('');
+      setSearchResults([]);
+      setSelectedPlace(null);
+    }
+  }, [isOpen]);
+
   const initializeMap = () => {
     if (!mapRef.current) return;
 
@@ -84,30 +101,25 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
     placesService.current = new google.maps.places.PlacesService(map);
   };
 
-// Handle search input - IMPROVED VERSION
-const handleSearchInput = (value: string) => {
+  // Handle search input
+  const handleSearchInput = (value: string) => {
     setSearchValue(value);
+    setSelectedPlace(null); // Clear selection when typing
     
     if (value.length > 2 && autocompleteService.current) {
       autocompleteService.current.getPlacePredictions(
         {
           input: value,
           componentRestrictions: { country: 'th' },
-          // REMOVED types restriction to get all place types
-          // types: ['address'] <- This was limiting results!
-          
-          // Optional: Add location bias for Bangkok area
+          // Removed types restriction for better results
           locationBias: {
-            radius: 50000, // 50km radius
-            center: { lat: 13.7563, lng: 100.5018 } // Bangkok center
-          },
-          
-          // Add session token for better pricing
-          sessionToken: new google.maps.places.AutocompleteSessionToken()
+            radius: 50000,
+            center: { lat: 13.7563, lng: 100.5018 }
+          }
         },
         (predictions, status) => {
           if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
-            setSearchResults(predictions.slice(0, 6)); // Show more results
+            setSearchResults(predictions.slice(0, 6));
           } else {
             setSearchResults([]);
           }
@@ -146,37 +158,57 @@ const handleSearchInput = (value: string) => {
           const marker = new google.maps.Marker({
             position: { lat, lng },
             map: mapInstance.current!,
-            title: place.formatted_address,
+            title: place.name || place.formatted_address,
           });
           markerInstance.current = marker;
 
-          // Extract address components
+          // Extract postal code
           const addressComponents = place.address_components || [];
           const getComponent = (type: string) => {
             const component = addressComponents.find(comp => comp.types.includes(type));
             return component?.long_name || '';
           };
 
-          const streetNumber = getComponent('street_number');
-          const route = getComponent('route');
-          const subpremise = getComponent('subpremise');
           const postalCode = getComponent('postal_code') || '10110';
 
-          const formattedAddress = [streetNumber, route].filter(Boolean).join(' ') || place.formatted_address || '';
+          // Use place name if available (like "Regent Home 19")
+          let displayAddress = place.name || place.formatted_address || '';
+          
+          // If both name and formatted_address exist and are different, combine them
+          if (place.name && place.formatted_address && 
+              place.name !== place.formatted_address &&
+              !place.formatted_address.includes(place.name)) {
+            displayAddress = `${place.name}, ${place.formatted_address}`;
+          }
 
-          setSearchValue(place.formatted_address || '');
+          setSearchValue(displayAddress);
           setSearchResults([]);
+          
+          // Store selected place for submission
+          setSelectedPlace({
+            address: displayAddress,
+            postcode: postalCode,
+            placeId: prediction.place_id,
+            coordinates: { lat, lng }
+          });
         }
       }
     );
   };
 
   const handleSubmit = () => {
-    if (searchValue) {
-      // Extract basic address info for now
+    if (selectedPlace) {
+      // Call the callback with proper data structure
+      onLocationSelect({
+        address: selectedPlace.address,
+        postcode: selectedPlace.postcode
+      });
+      onClose();
+    } else if (searchValue) {
+      // Fallback for manual entry
       onLocationSelect({
         address: searchValue,
-        postcode: '10110' // Default Bangkok postcode, should be extracted from place details
+        postcode: '10110'
       });
       onClose();
     }
