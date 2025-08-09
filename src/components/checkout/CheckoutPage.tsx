@@ -168,24 +168,30 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
 
     // ADD NEW HANDLER FUNCTIONS FOR MULTIPLE ADDRESSES
     const handleAddAddress = async (data: any) => {
+        console.log('🟠 CheckoutPage handleAddAddress called');
+        console.log('🟠 Address data:', data);
+        
         setIsAddressLoading(true);
         try {
-            const result = await addUserAddressAction(data);
-            if (result.success) {
-                toast({ title: 'Address added successfully!' });
-                // Refresh the page to update session
-                window.location.reload();
-            } else {
-                toast({
-                    title: 'Error',
-                    description: result.error,
-                    variant: 'destructive',
-                });
-            }
+          const result = await addUserAddressAction(data);
+          console.log('🟠 addUserAddressAction result:', result);
+          
+          if (result.success) {
+            toast({ title: 'Address added successfully!' });
+            console.log('🟠 About to reload page');
+            window.location.reload();
+          } else {
+            console.log('🔴 Failed to add address:', result.error);
+            toast({
+              title: 'Error',
+              description: result.error,
+              variant: 'destructive',
+            });
+          }
         } finally {
-            setIsAddressLoading(false);
+          setIsAddressLoading(false);
         }
-    };
+      };
 
     const handleEditAddress = (address: UserAddress) => {
         setEditingAddress(address);

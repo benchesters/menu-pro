@@ -108,26 +108,37 @@ export function AddressModal({
       setShowAddressForm(false);
     }
   }, [open, address, form]);
-
   const handleLocationSelect = (location: { address: string; unit?: string; postcode: string }) => {
-    // Set the form values from location search
+    console.log('🟡 AddressModal handleLocationSelect called');
+    console.log('🟡 Location data:', location);
+    
     form.setValue('address', location.address);
     if (location.unit) {
       form.setValue('unit', location.unit);
     }
     form.setValue('postcode', location.postcode);
     
-    // Close location search and show address form
+    console.log('🟡 Form values after setting:', form.getValues());
+    
     setShowLocationSearch(false);
     setShowAddressForm(true);
+    console.log('🟡 Should now show address form');
   };
 
   const onSubmit = async (data: AddressFormValues) => {
-    await onSave(data, address?.id);
-    setOpen(false);
-    setShowLocationSearch(false);
-    setShowAddressForm(false);
-    form.reset();
+    console.log('🟢 AddressModal onSubmit called');
+    console.log('🟢 Form data:', data);
+    
+    try {
+      await onSave(data, address?.id);
+      console.log('🟢 onSave completed successfully');
+      setOpen(false);
+      setShowLocationSearch(false);
+      setShowAddressForm(false);
+      form.reset();
+    } catch (error) {
+      console.log('🔴 onSave failed:', error);
+    }
   };
 
   const handleModalClose = () => {

@@ -197,15 +197,19 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
   };
 
   const handleSubmit = () => {
+    console.log('🔵 LocationSearchModal handleSubmit called');
+    console.log('🔵 selectedPlace:', selectedPlace);
+    console.log('🔵 searchValue:', searchValue);
+    
     if (selectedPlace) {
-      // Call the callback with proper data structure
+      console.log('🔵 Calling onLocationSelect with selectedPlace data');
       onLocationSelect({
         address: selectedPlace.address,
         postcode: selectedPlace.postcode
       });
       onClose();
     } else if (searchValue) {
-      // Fallback for manual entry
+      console.log('🔵 Calling onLocationSelect with searchValue fallback');
       onLocationSelect({
         address: searchValue,
         postcode: '10110'
