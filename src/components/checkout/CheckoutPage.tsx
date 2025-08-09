@@ -412,63 +412,127 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                     <div className="lg:col-span-2 space-y-6">
                         <h1 className="text-3xl font-bold">Review and place your order</h1>
                         
-                        {/* REPLACE THE OLD DELIVERY ADDRESS CARD WITH THIS NEW MULTIPLE ADDRESS SYSTEM */}
+                        {/* Delivery Address Card - Updated to match Image 2 when address exists */}
                         {session.addresses && session.addresses.length > 0 ? (
                             <Card>
                                 <CardHeader>
                                     <CardTitle className="flex items-center justify-between">
                                         Delivery Address
-                                        <AddressModal
-                                            trigger={
-                                                <Button variant="outline" size="sm">
-                                                    <Plus className="h-4 w-4 mr-2" />
-                                                    Add Address
-                                                </Button>
-                                            }
-                                            onSave={handleAddAddress}
-                                            isLoading={isAddressLoading}
-                                        />
+                                        <div className="flex gap-2">
+                                            <Button variant="outline" size="sm" onClick={() => setIsEditingAddress(true)}>
+                                                Cancel
+                                            </Button>
+                                            <AddressModal
+                                                trigger={
+                                                    <Button variant="outline" size="sm">
+                                                        <Plus className="h-4 w-4 mr-2" />
+                                                        Add Address
+                                                    </Button>
+                                                }
+                                                onSave={handleAddAddress}
+                                                isLoading={isAddressLoading}
+                                            />
+                                        </div>
                                     </CardTitle>
                                 </CardHeader>
-                                <CardContent className="space-y-3">
-                                    <div className="relative h-48 rounded-md overflow-hidden mb-4">
+                                <CardContent className="space-y-4">
+                                    {/* Map View */}
+                                    <div className="relative h-64 rounded-lg overflow-hidden border">
                                         <Image src="https://placehold.co/800x400.png" fill style={{objectFit: 'cover'}} alt="Map" data-ai-hint="map location"/>
+                                        {/* Map Attribution */}
+                                        <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
+                                            Map data ©2025 Google
+                                        </div>
                                     </div>
-                                    <RadioGroup
-                                        value={selectedAddressId}
-                                        onValueChange={setSelectedAddressId}
-                                    >
-                                        {session.addresses.map((addr) => (
-                                            <AddressCard
-                                                key={addr.id}
-                                                address={addr}
-                                                isSelected={selectedAddressId === addr.id}
-                                                onEdit={handleEditAddress}
-                                                onDelete={handleDeleteAddress}
+                                    
+                                    {/* Selected Address Display */}
+                                    <div className="flex items-center justify-between p-4 border rounded-lg bg-gray-50">
+                                        <div className="flex items-center">
+                                            <MapPin className="h-5 w-5 text-gray-600 mr-3" />
+                                            <div>
+                                                <div className="font-medium text-gray-900">
+                                                    {session.addresses.find(addr => addr.id === selectedAddressId)?.address || session.addresses[0]?.address}
+                                                </div>
+                                                <div className="text-sm text-gray-500">
+                                                    {session.addresses.find(addr => addr.id === selectedAddressId)?.postcode || session.addresses[0]?.postcode}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <Button variant="outline" size="sm">
+                                            Edit
+                                        </Button>
+                                    </div>
+
+                                    {/* Address Selection if multiple addresses */}
+                                    {session.addresses.length > 1 && (
+                                        <div className="space-y-2">
+                                            <Label className="text-sm font-medium">Select address:</Label>
+                                            <RadioGroup
+                                                value={selectedAddressId}
+                                                onValueChange={setSelectedAddressId}
+                                                className="space-y-2"
+                                            >
+                                                {session.addresses.map((addr) => (
+                                                    <AddressCard
+                                                        key={addr.id}
+                                                        address={addr}
+                                                        isSelected={selectedAddressId === addr.id}
+                                                        onEdit={handleEditAddress}
+                                                        onDelete={handleDeleteAddress}
+                                                        showSelection={false}
+                                                    />
+                                                ))}
+                                            </RadioGroup>
+                                        </div>
+                                    )}
+
+                                    {/* Additional Address Fields like Image 2 */}
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <Label className="text-sm text-gray-600">Phase (optional)</Label>
+                                            <Input 
+                                                placeholder="Phase" 
+                                                className="mt-1"
+                                                value={session.addresses.find(addr => addr.id === selectedAddressId)?.unit || ''}
+                                                readOnly
                                             />
-                                        ))}
-                                    </RadioGroup>
+                                        </div>
+                                        <div>
+                                            <Label className="text-sm text-gray-600">Floor</Label>
+                                            <Input 
+                                                placeholder="Floor" 
+                                                className="mt-1"
+                                                value={session.addresses.find(addr => addr.id === selectedAddressId)?.roomNumber || ''}
+                                                readOnly
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <Label className="text-sm text-gray-600">Company</Label>
+                                        <Input 
+                                            placeholder="Company" 
+                                            className="mt-1"
+                                            value={session.addresses.find(addr => addr.id === selectedAddressId)?.label || ''}
+                                            readOnly
+                                        />
+                                    </div>
                                     
                                     {/* Note to rider section */}
-                                    <div className="pt-4 space-y-4">
-                                        <div>
-                                            <Label htmlFor="noteToRider">Note to rider (optional)</Label>
-                                            <Input 
-                                                id="noteToRider"
-                                                placeholder="e.g. call me when you arrived" 
-                                                value={noteToRider} 
-                                                onChange={(e) => setNoteToRider(e.target.value)} 
-                                            />
-                                        </div>
-                                        <div className="flex items-center justify-between">
-                                            <Label htmlFor="contactless-delivery">Contactless delivery</Label>
-                                            <Switch id="contactless-delivery" />
-                                        </div>
+                                    <div>
+                                        <Label htmlFor="noteToRider" className="text-sm text-gray-600">Note to rider - e.g. call me when you arrived</Label>
+                                        <Input 
+                                            id="noteToRider"
+                                            placeholder="Note to rider" 
+                                            value={noteToRider} 
+                                            onChange={(e) => setNoteToRider(e.target.value)}
+                                            className="mt-1"
+                                        />
                                     </div>
                                 </CardContent>
                             </Card>
                         ) : (
-                            // No addresses - show add address prompt OR fallback to old system
+                            // No addresses - show add address prompt with location search
                             <Card>
                                 <CardHeader>
                                     <CardTitle>Delivery Address</CardTitle>
