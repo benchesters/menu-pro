@@ -108,37 +108,26 @@ export function AddressModal({
       setShowAddressForm(false);
     }
   }, [open, address, form]);
+
   const handleLocationSelect = (location: { address: string; unit?: string; postcode: string }) => {
-    console.log('🟡 AddressModal handleLocationSelect called');
-    console.log('🟡 Location data:', location);
-    
+    // Set the form values from location search
     form.setValue('address', location.address);
     if (location.unit) {
       form.setValue('unit', location.unit);
     }
     form.setValue('postcode', location.postcode);
     
-    console.log('🟡 Form values after setting:', form.getValues());
-    
+    // Close location search and show address form
     setShowLocationSearch(false);
     setShowAddressForm(true);
-    console.log('🟡 Should now show address form');
   };
 
   const onSubmit = async (data: AddressFormValues) => {
-    console.log('🟢 AddressModal onSubmit called');
-    console.log('🟢 Form data:', data);
-    
-    try {
-      await onSave(data, address?.id);
-      console.log('🟢 onSave completed successfully');
-      setOpen(false);
-      setShowLocationSearch(false);
-      setShowAddressForm(false);
-      form.reset();
-    } catch (error) {
-      console.log('🔴 onSave failed:', error);
-    }
+    await onSave(data, address?.id);
+    setOpen(false);
+    setShowLocationSearch(false);
+    setShowAddressForm(false);
+    form.reset();
   };
 
   const handleModalClose = () => {
@@ -166,7 +155,7 @@ export function AddressModal({
   return (
     <>
       {/* Address Form Modal */}
-      <Dialog open={open && showAddressForm} onOpenChange={(newOpen) => {
+      <Dialog open={showAddressForm} onOpenChange={(newOpen) => {
         if (!newOpen) {
           handleModalClose();
         }
