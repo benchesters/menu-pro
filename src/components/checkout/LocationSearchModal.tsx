@@ -150,7 +150,7 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
           const streetNumber = getComponent('street_number');
           const route = getComponent('route');
           const subpremise = getComponent('subpremise');
-          const postalCode = getComponent('postal_code');
+          const postalCode = getComponent('postal_code') || '10110';
 
           const formattedAddress = [streetNumber, route].filter(Boolean).join(' ') || place.formatted_address || '';
 
@@ -176,7 +176,7 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b">
           <div>
@@ -196,29 +196,29 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
           </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 flex flex-col min-h-0">
-          {/* Search Input */}
-          <div className="p-6 border-b">
+        {/* Content - Two Column Layout */}
+        <div className="flex-1 flex min-h-0">
+          {/* Left Side - Search */}
+          <div className="w-96 p-6 border-r">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Enter your address
             </label>
-            <div className="relative">
+            <div className="relative mb-4">
               <input
                 type="text"
                 value={searchValue}
                 onChange={(e) => handleSearchInput(e.target.value)}
                 placeholder="Search for an address..."
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none pr-10"
               />
               <MapPin className="absolute right-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             </div>
 
             {/* Search Results */}
             {searchResults.length > 0 && (
-              <div className="mt-4">
+              <div>
                 <p className="text-sm font-medium text-gray-700 mb-2">Did you mean:</p>
-                <div className="space-y-2">
+                <div className="space-y-2 max-h-64 overflow-y-auto">
                   {searchResults.map((prediction) => (
                     <div
                       key={prediction.place_id}
@@ -241,24 +241,32 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
             )}
           </div>
 
-          {/* Map */}
+          {/* Right Side - Map */}
           <div className="flex-1 p-6">
             <div 
               ref={mapRef} 
-              className="w-full h-full min-h-[300px] rounded-lg border border-gray-200"
+              className="w-full h-full min-h-[400px] rounded-lg border border-gray-200"
             />
           </div>
         </div>
 
         {/* Footer */}
         <div className="p-6 border-t bg-gray-50 rounded-b-lg">
-          <button
-            onClick={handleSubmit}
-            disabled={!searchValue}
-            className="w-full bg-pink-600 hover:bg-pink-700 disabled:bg-gray-300 text-white font-medium py-3 px-4 rounded-lg transition-colors"
-          >
-            SUBMIT
-          </button>
+          <div className="flex gap-3 justify-end">
+            <button
+              onClick={onClose}
+              className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSubmit}
+              disabled={!searchValue}
+              className="px-8 py-2 bg-pink-600 hover:bg-pink-700 disabled:bg-gray-300 text-white font-medium rounded-lg transition-colors"
+            >
+              SUBMIT
+            </button>
+          </div>
         </div>
       </div>
     </div>
