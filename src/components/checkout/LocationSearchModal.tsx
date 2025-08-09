@@ -84,8 +84,8 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
     placesService.current = new google.maps.places.PlacesService(map);
   };
 
-  // Handle search input
-  const handleSearchInput = (value: string) => {
+// Handle search input - IMPROVED VERSION
+const handleSearchInput = (value: string) => {
     setSearchValue(value);
     
     if (value.length > 2 && autocompleteService.current) {
@@ -93,11 +93,21 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
         {
           input: value,
           componentRestrictions: { country: 'th' },
-          types: ['address']
+          // REMOVED types restriction to get all place types
+          // types: ['address'] <- This was limiting results!
+          
+          // Optional: Add location bias for Bangkok area
+          locationBias: {
+            radius: 50000, // 50km radius
+            center: { lat: 13.7563, lng: 100.5018 } // Bangkok center
+          },
+          
+          // Add session token for better pricing
+          sessionToken: new google.maps.places.AutocompleteSessionToken()
         },
         (predictions, status) => {
           if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
-            setSearchResults(predictions.slice(0, 4));
+            setSearchResults(predictions.slice(0, 6)); // Show more results
           } else {
             setSearchResults([]);
           }
