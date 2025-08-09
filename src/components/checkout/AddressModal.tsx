@@ -36,6 +36,8 @@ const AddressFormSchema = z.object({
   type: z.enum(['home', 'work', 'other']).default('home'),
   label: z.string().optional(),
   isDefault: z.boolean().default(false),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
 });
 
 type AddressFormValues = z.infer<typeof AddressFormSchema>;
@@ -109,18 +111,32 @@ export function AddressModal({
     }
   }, [open, address, form]);
 
-  const handleLocationSelect = (location: { address: string; unit?: string; postcode: string }) => {
-    // Set the form values from location search
-    form.setValue('address', location.address);
-    if (location.unit) {
-      form.setValue('unit', location.unit);
-    }
-    form.setValue('postcode', location.postcode);
-    
-    // Close location search and show address form
-    setShowLocationSearch(false);
-    setShowAddressForm(true);
-  };
+// In AddressModal.tsx, update the handleLocationSelect function:
+const handleLocationSelect = (location: { 
+  address: string; 
+  unit?: string; 
+  postcode: string;
+  latitude?: number;
+  longitude?: number;
+}) => {
+  console.log('🟡 AddressModal handleLocationSelect called');
+  console.log('🟡 Location data:', location);
+  
+  form.setValue('address', location.address);
+  if (location.unit) {
+    form.setValue('unit', location.unit);
+  }
+  form.setValue('postcode', location.postcode);
+  
+  // Store coordinates for submission (you'll need to add these to your form schema)
+  if (location.latitude && location.longitude) {
+    form.setValue('latitude', location.latitude);
+    form.setValue('longitude', location.longitude);
+  }
+  
+  setShowLocationSearch(false);
+  setShowAddressForm(true);
+};
 
   const onSubmit = async (data: AddressFormValues) => {
     await onSave(data, address?.id);

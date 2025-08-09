@@ -960,6 +960,8 @@ const MultipleAddressSchema = z.object({
   type: z.enum(['home', 'work', 'other']).default('home'),
   label: z.string().optional(),
   isDefault: z.boolean().default(false),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
 });
 
 export async function updateUserAddressAction(data: z.infer<typeof AddressSchema>) {

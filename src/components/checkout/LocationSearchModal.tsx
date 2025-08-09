@@ -11,21 +11,16 @@ interface LocationSearchModalProps {
     address: string;
     unit?: string;
     postcode: string;
+    latitude?: number;
+    longitude?: number;
   }) => void;
-}
-
-interface SelectedPlace {
-  address: string;
-  postcode: string;
-  placeId: string;
-  coordinates: { lat: number; lng: number };
 }
 
 export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: LocationSearchModalProps) {
   const [searchValue, setSearchValue] = useState('');
   const [searchResults, setSearchResults] = useState<google.maps.places.AutocompletePrediction[]>([]);
   const [isGoogleMapsLoaded, setIsGoogleMapsLoaded] = useState(false);
-  const [selectedPlace, setSelectedPlace] = useState<SelectedPlace | null>(null);
+  const [selectedPlace, setSelectedPlace] = useState<any>(null);
   
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<google.maps.Map | null>(null);
@@ -65,15 +60,6 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
     }
   }, [isOpen, isGoogleMapsLoaded]);
 
-  // Reset state when modal closes
-  useEffect(() => {
-    if (!isOpen) {
-      setSearchValue('');
-      setSearchResults([]);
-      setSelectedPlace(null);
-    }
-  }, [isOpen]);
-
   const initializeMap = () => {
     if (!mapRef.current) return;
 
@@ -101,25 +87,30 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
     placesService.current = new google.maps.places.PlacesService(map);
   };
 
-  // Handle search input
-  const handleSearchInput = (value: string) => {
+// Handle search input - IMPROVED VERSION
+const handleSearchInput = (value: string) => {
     setSearchValue(value);
-    setSelectedPlace(null); // Clear selection when typing
     
     if (value.length > 2 && autocompleteService.current) {
       autocompleteService.current.getPlacePredictions(
         {
           input: value,
           componentRestrictions: { country: 'th' },
-          // Removed types restriction for better results
+          // REMOVED types restriction to get all place types
+          // types: ['address'] <- This was limiting results!
+          
+          // Optional: Add location bias for Bangkok area
           locationBias: {
-            radius: 50000,
-            center: { lat: 13.7563, lng: 100.5018 }
-          }
+            radius: 50000, // 50km radius
+            center: { lat: 13.7563, lng: 100.5018 } // Bangkok center
+          },
+          
+          // Add session token for better pricing
+          sessionToken: new google.maps.places.AutocompleteSessionToken()
         },
         (predictions, status) => {
           if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
-            setSearchResults(predictions.slice(0, 6));
+            setSearchResults(predictions.slice(0, 6)); // Show more results
           } else {
             setSearchResults([]);
           }
@@ -197,19 +188,17 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
   };
 
   const handleSubmit = () => {
-    console.log('🔵 LocationSearchModal handleSubmit called');
-    console.log('🔵 selectedPlace:', selectedPlace);
-    console.log('🔵 searchValue:', searchValue);
-    
     if (selectedPlace) {
-      console.log('🔵 Calling onLocationSelect with selectedPlace data');
+      // Call the callback with proper data structure including coordinates
       onLocationSelect({
         address: selectedPlace.address,
-        postcode: selectedPlace.postcode
+        postcode: selectedPlace.postcode,
+        latitude: selectedPlace.coordinates.lat,
+        longitude: selectedPlace.coordinates.lng
       });
       onClose();
     } else if (searchValue) {
-      console.log('🔵 Calling onLocationSelect with searchValue fallback');
+      // Fallback for manual entry (no coordinates available)
       onLocationSelect({
         address: searchValue,
         postcode: '10110'

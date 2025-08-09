@@ -40,6 +40,8 @@ export interface UserAddress {
   type: 'home' | 'work' | 'other';
   isDefault?: boolean;
   label?: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 // Raw product structure from the database based on user-provided schema
