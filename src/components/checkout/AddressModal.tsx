@@ -64,7 +64,7 @@ export function AddressModal({
   
   const autocompleteRef = useRef<HTMLInputElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
-  const autocompleteInstance = useRef<google.maps.places.Autocomplete | null>(null);
+  const autocompleteInstance = useRef<any>(null); // Use any to handle both types
   const mapInstance = useRef<google.maps.Map | null>(null);
   const markerInstance = useRef<google.maps.Marker | null>(null);
 
@@ -119,7 +119,14 @@ export function AddressModal({
     return () => {
       // Cleanup
       if (autocompleteInstance.current) {
-        google.maps.event.clearInstanceListeners(autocompleteInstance.current);
+        // Handle different cleanup methods for different types
+        if (typeof autocompleteInstance.current.remove === 'function') {
+          // PlaceAutocompleteElement cleanup
+          autocompleteInstance.current.remove();
+        } else if (google.maps?.event?.clearInstanceListeners) {
+          // Legacy Autocomplete cleanup
+          google.maps.event.clearInstanceListeners(autocompleteInstance.current);
+        }
       }
     };
   }, [open, isGoogleMapsLoaded, showMapSearch]);
@@ -134,46 +141,134 @@ export function AddressModal({
       mapTypeControl: false,
       streetViewControl: false,
       fullscreenControl: false,
+      styles: [
+        {
+          featureType: "poi",
+          elementType: "labels",
+          stylers: [{ visibility: "off" }]
+        }
+      ]
     });
     mapInstance.current = map;
 
-    // Use the new PlaceAutocompleteElement (recommended by Google)
-    try {
-      // Try new API first
-      const autocompleteElement = new google.maps.places.PlaceAutocompleteElement({
-        componentRestrictions: { country: 'th' },
-      });
-      
-      if (autocompleteRef.current.parentNode) {
-        autocompleteRef.current.style.display = 'none';
-        autocompleteRef.current.parentNode.insertBefore(autocompleteElement, autocompleteRef.current);
+    // Initialize autocomplete with custom results display
+    const autocomplete = new google.maps.places.Autocomplete(autocompleteRef.current, {
+      fields: ['place_id', 'formatted_address', 'address_components', 'geometry', 'name'],
+      componentRestrictions: { country: 'th' },
+      types: ['address']
+    });
+    
+    // Customize the autocomplete dropdown to match the design
+    setTimeout(() => {
+      const pacContainer = document.querySelector('.pac-container') as HTMLElement;
+      if (pacContainer) {
+        pacContainer.style.display = 'none'; // Hide default dropdown
       }
+    }, 100);
 
-      autocompleteElement.addEventListener('gmp-placeselect', (event: any) => {
-        const place = event.place;
-        if (place.geometry && place.geometry.location) {
-          handlePlaceSelect(place);
+    autocomplete.addListener('place_changed', () => {
+      const place = autocomplete.getPlace();
+      if (place.geometry && place.geometry.location) {
+        handlePlaceSelect(place);
+      }
+    });
+
+    // Add custom search results handling
+    autocompleteRef.current.addEventListener('input', (e: Event) => {
+      const target = e.target as HTMLInputElement;
+      const query = target.value;
+      if (query.length > 2) {
+        // Create custom search results that match the design
+        createCustomSearchResults(query);
+      } else {
+        // Clear results if query is too short
+        const resultsContainer = document.getElementById('places-results');
+        if (resultsContainer) {
+          resultsContainer.innerHTML = '';
         }
-      });
+      }
+    });
 
-      autocompleteInstance.current = autocompleteElement;
-    } catch (error) {
-      // Fallback to old API if new one isn't available
-      console.warn('New PlaceAutocompleteElement not available, using legacy Autocomplete');
-      const autocomplete = new google.maps.places.Autocomplete(autocompleteRef.current, {
-        fields: ['place_id', 'formatted_address', 'address_components', 'geometry'],
+    autocompleteInstance.current = autocomplete;
+  };
+
+  const createCustomSearchResults = (query: string) => {
+    const resultsContainer = document.getElementById('places-results');
+    if (!resultsContainer) return;
+
+    // Use Places API to get predictions
+    const service = new google.maps.places.AutocompleteService();
+    service.getPlacePredictions(
+      {
+        input: query,
         componentRestrictions: { country: 'th' },
+        types: ['address']
+      },
+      (predictions, status) => {
+        if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
+          renderCustomResults(predictions.slice(0, 4)); // Show top 4 results
+        }
+      }
+    );
+  };
+
+  const renderCustomResults = (predictions: google.maps.places.AutocompletePrediction[]) => {
+    const resultsContainer = document.getElementById('places-results');
+    if (!resultsContainer) return;
+
+    resultsContainer.innerHTML = '';
+    
+    if (predictions.length > 0) {
+      const didYouMean = document.createElement('div');
+      didYouMean.className = 'text-sm font-medium text-gray-700 mb-2';
+      didYouMean.textContent = 'Did you mean:';
+      resultsContainer.appendChild(didYouMean);
+    }
+
+    predictions.forEach((prediction) => {
+      const resultItem = document.createElement('div');
+      resultItem.className = 'flex items-center p-3 hover:bg-gray-50 cursor-pointer rounded-lg border border-gray-100';
+      
+      resultItem.innerHTML = `
+        <div class="flex items-center flex-1">
+          <svg class="w-5 h-5 text-gray-400 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+          </svg>
+          <div>
+            <div class="font-medium text-gray-900">${prediction.structured_formatting.main_text}</div>
+            <div class="text-sm text-gray-500">${prediction.structured_formatting.secondary_text || ''}</div>
+          </div>
+        </div>
+      `;
+      
+      resultItem.addEventListener('click', () => {
+        selectPrediction(prediction);
       });
       
-      autocomplete.addListener('place_changed', () => {
-        const place = autocomplete.getPlace();
-        if (place.geometry && place.geometry.location) {
-          handlePlaceSelect(place);
-        }
-      });
+      resultsContainer.appendChild(resultItem);
+    });
+  };
 
-      autocompleteInstance.current = autocomplete;
-    }
+  const selectPrediction = (prediction: google.maps.places.AutocompletePrediction) => {
+    const service = new google.maps.places.PlacesService(mapInstance.current!);
+    
+    service.getDetails(
+      {
+        placeId: prediction.place_id,
+        fields: ['formatted_address', 'address_components', 'geometry', 'name']
+      },
+      (place, status) => {
+        if (status === google.maps.places.PlacesServiceStatus.OK && place) {
+          handlePlaceSelect(place);
+          // Clear search results
+          const resultsContainer = document.getElementById('places-results');
+          if (resultsContainer) {
+            resultsContainer.innerHTML = '';
+          }
+        }
+      }
+    );
   };
 
   const handlePlaceSelect = (place: google.maps.places.PlaceResult) => {
@@ -293,31 +388,45 @@ export function AddressModal({
             <div className="flex gap-2">
               <Button
                 type="button"
-                variant={showMapSearch ? "secondary" : "outline"}
+                variant={showMapSearch ? "default" : "outline"}
                 onClick={() => setShowMapSearch(!showMapSearch)}
                 className="flex-1"
                 disabled={!isGoogleMapsLoaded}
               >
-                <Search className="h-4 w-4 mr-2" />
-                {showMapSearch ? 'Hide Map' : 'Search on Map'}
+                <MapPin className="h-4 w-4 mr-2" />
+                {showMapSearch ? 'Hide Location Search' : "What's your exact location?"}
               </Button>
             </div>
 
             {/* Google Maps Search */}
             {showMapSearch && isGoogleMapsLoaded && (
               <div className="space-y-4">
-                <div>
-                  <Label>Search Address</Label>
-                  <Input
-                    ref={autocompleteRef}
-                    placeholder="Search for an address..."
-                    value={searchValue}
-                    onChange={(e) => setSearchValue(e.target.value)}
-                  />
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium">Enter your address</Label>
+                  <div className="relative">
+                    <Input
+                      ref={autocompleteRef}
+                      placeholder="Search for an address..."
+                      value={searchValue}
+                      onChange={(e) => setSearchValue(e.target.value)}
+                      className="pr-10"
+                    />
+                    <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  </div>
+                  
+                  {/* Search Results */}
+                  <div id="places-results" className="space-y-2 max-h-48 overflow-y-auto">
+                    {/* Results will be populated by Google Places */}
+                  </div>
+                  
+                  <div className="text-sm text-gray-600">
+                    <p>Providing your location enables more accurate search and delivery ETA, seamless order tracking and personalised recommendations.</p>
+                  </div>
                 </div>
+                
                 <div 
                   ref={mapRef} 
-                  className="w-full h-64 rounded-lg border"
+                  className="w-full h-64 rounded-lg border border-gray-200"
                 />
               </div>
             )}
