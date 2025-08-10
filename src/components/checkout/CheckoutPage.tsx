@@ -579,8 +579,14 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     );
 
     return (
-        <>
-            <div className="bg-gray-100 min-h-screen">
+      <>
+          {console.log('🟠 Render state:', {
+              hasAddresses: !!(session.addresses && session.addresses.length > 0),
+              hasTempData: !!tempAddressData,
+              editingAddress: !!editingAddress,
+              showSavedAddressesList
+          })}
+          <div className="bg-gray-100 min-h-screen">
                 <TopBar 
                     restaurant={restaurant} 
                     cartItemCount={totalCartItems} 
@@ -624,7 +630,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                           </CardHeader>
 
                           <CardContent className="space-y-4">
-                            {session.addresses && session.addresses.length > 0 ? (
+                          {session.addresses && session.addresses.length > 0 && !tempAddressData ? (
                               <>
                                 {editingAddress ? (
                                   // STATE 4: Edit Address Form - Shows when editing
