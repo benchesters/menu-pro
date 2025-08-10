@@ -211,7 +211,7 @@ const handleSearchInput = (value: string) => {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b">
           <div>
@@ -234,7 +234,7 @@ const handleSearchInput = (value: string) => {
         {/* Content - Single Column Layout */}
         <div className="flex-1 flex flex-col min-h-0">
           {/* Search Section at Top */}
-          <div className="p-6 border-b">
+          <div className="p-6 border-b flex-shrink-0">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Enter your address
             </label>
@@ -249,38 +249,40 @@ const handleSearchInput = (value: string) => {
               <MapPin className="absolute right-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             </div>
 
-            {/* Search Results */}
+            {/* Search Results - Fixed Height Container */}
             {searchResults.length > 0 && (
               <div className="mt-4">
                 <p className="text-sm font-medium text-gray-700 mb-2">Did you mean:</p>
-                <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {searchResults.map((prediction) => (
-                    <div
-                      key={prediction.place_id}
-                      onClick={() => handlePlaceSelect(prediction)}
-                      className="flex items-center p-3 hover:bg-gray-50 cursor-pointer rounded-lg border border-gray-100"
-                    >
-                      <MapPin className="h-5 w-5 text-gray-400 mr-3 flex-shrink-0" />
-                      <div className="flex-1">
-                        <div className="font-medium text-gray-900">
-                          {prediction.structured_formatting.main_text}
-                        </div>
-                        <div className="text-sm text-gray-500">
-                          {prediction.structured_formatting.secondary_text}
+                <div className="h-48 overflow-y-auto border border-gray-200 rounded-lg bg-white">
+                  <div className="space-y-1 p-2">
+                    {searchResults.map((prediction) => (
+                      <div
+                        key={prediction.place_id}
+                        onClick={() => handlePlaceSelect(prediction)}
+                        className="flex items-center p-3 hover:bg-gray-50 cursor-pointer rounded-lg"
+                      >
+                        <MapPin className="h-5 w-5 text-gray-400 mr-3 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium text-gray-900 truncate">
+                            {prediction.structured_formatting.main_text}
+                          </div>
+                          <div className="text-sm text-gray-500 truncate">
+                            {prediction.structured_formatting.secondary_text}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Map Section */}
-          <div className="flex-1 p-6">
+          {/* Map Section - Takes remaining space */}
+          <div className="flex-1 p-6 min-h-0">
             <div 
               ref={mapRef} 
-              className="w-full h-full min-h-[400px] rounded-lg border border-gray-200"
+              className="w-full h-full min-h-[300px] rounded-lg border border-gray-200"
             />
           </div>
         </div>
