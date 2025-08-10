@@ -122,7 +122,6 @@ export default async function RootLayout({
                   zIndex: 9999,
                   fontSize: '12px'
                 }}>
-                  DEBUG: Customer logged in. isAppPage: {isAppPage.toString()}. Should NOT see admin interface!
                 </div>
               )}
               
@@ -138,7 +137,6 @@ export default async function RootLayout({
                     zIndex: 9999,
                     fontSize: '12px'
                   }}>
-                    ERROR: Showing admin interface when isAppPage = {isAppPage.toString()}
                   </div>
                   <SidebarProvider>
                     <AppSidebar role={adminClientRole} />
