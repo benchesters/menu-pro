@@ -29,6 +29,7 @@ import { Skeleton } from '../ui/skeleton';
 // ADD THESE NEW IMPORTS
 import { AddressCard } from './AddressCard';
 import { AddressModal } from './AddressModal';
+import { LocationSearchModal } from './LocationSearchModal';
 import { 
   addUserAddressAction, 
   updateUserAddressAction_Multiple, 
@@ -105,6 +106,9 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     const [editingAddress, setEditingAddress] = useState<UserAddress | undefined>();
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [showSavedAddressesList, setShowSavedAddressesList] = useState(false);
+    const [tempAddressData, setTempAddressData] = useState<any>(null);
+    const [selectedAddressType, setSelectedAddressType] = useState<'home' | 'work' | 'other'>('home');
+    const [isDefaultAddress, setIsDefaultAddress] = useState(true);
     
     const initialUserDetails = {
         firstName: session.firstName || (session.displayName?.split(' ')[0] || ''),
@@ -211,6 +215,55 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     const canPlaceOrder = (selectedAddressId || !!savedAddress) && !!savedUserDetails.firstName;
 
     // ADD NEW HANDLER FUNCTIONS FOR MULTIPLE ADDRESSES
+    const handleLocationSelectFromMap = async (data: any) => {
+        console.log('🟠 Location selected from map:', data);
+        setTempAddressData(data);
+        // Don't open modal, just store the data for the form
+    };
+
+    const handleDirectAddressSubmit = async () => {
+        if (!tempAddressData) return;
+        
+        // Get form values
+        const buildingInput = document.querySelector('input[placeholder="Building/Tower name"]') as HTMLInputElement;
+        const phaseInput = document.querySelector('input[placeholder="Phase (optional)"]') as HTMLInputElement;
+        const floorInput = document.querySelector('input[placeholder="Floor"]') as HTMLInputElement;
+        const companyInput = document.querySelector('input[placeholder="Company"]') as HTMLInputElement;
+        
+        const addressData = {
+            address: tempAddressData.address,
+            unit: phaseInput?.value || '',
+            roomNumber: floorInput?.value || '',
+            postcode: tempAddressData.postcode,
+            type: selectedAddressType,
+            label: companyInput?.value || '',
+            isDefault: isDefaultAddress,
+            latitude: tempAddressData.latitude,
+            longitude: tempAddressData.longitude,
+        };
+        
+        console.log('🟠 Submitting address data:', addressData);
+        
+        setIsAddressLoading(true);
+        try {
+            const result = await addUserAddressAction(addressData);
+            console.log('🟠 addUserAddressAction result:', result);
+            
+            if (result.success) {
+                toast({ title: 'Address added successfully!' });
+                window.location.reload();
+            } else {
+                toast({
+                    title: 'Error',
+                    description: result.error,
+                    variant: 'destructive',
+                });
+            }
+        } finally {
+            setIsAddressLoading(false);
+        }
+    };
+
     const handleAddAddress = async (data: any) => {
         console.log('🟠 CheckoutPage handleAddAddress called');
         console.log('🟠 Address data:', data);
@@ -654,31 +707,38 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                     </div>
                                   </div>
                                   
-                                  {/* Edit button below the map */}
-                                  <div className="flex justify-end">
-                                    <AddressModal
-                                      trigger={
-                                        <Button 
-                                          variant="outline" 
-                                          size="sm"
-                                        >
-                                          Edit
-                                        </Button>
-                                      }
-                                      onSave={handleAddAddress}
-                                      isLoading={isAddressLoading}
-                                    />
+                                  {/* Address display and Edit button on same row */}
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-start">
+                                      <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
+                                      <div>
+                                        <div className="font-medium text-gray-900">
+                                          {tempAddressData?.address || 'Bangkok'}
+                                        </div>
+                                        <div className="text-sm text-gray-500">
+                                          {tempAddressData?.postcode || 'Thailand'}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm"
+                                      onClick={() => setIsEditModalOpen(true)}
+                                    >
+                                      Edit
+                                    </Button>
                                   </div>
                                 </div>
 
-                                {/* Default location display */}
-                                <div className="flex items-start mb-4">
-                                  <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
-                                  <div>
-                                    <div className="font-medium text-gray-900">Bangkok</div>
-                                    <div className="text-sm text-gray-500">Thailand</div>
-                                  </div>
-                                </div>
+                                {/* Location Search Modal for editing */}
+                                <LocationSearchModal
+                                  isOpen={isEditModalOpen}
+                                  onClose={() => setIsEditModalOpen(false)}
+                                  onLocationSelect={(data) => {
+                                    handleLocationSelectFromMap(data);
+                                    setIsEditModalOpen(false);
+                                  }}
+                                />
 
                                 {/* Please enter your full address section */}
                                 <div className="mb-6">
@@ -686,7 +746,10 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                   
                                   <div className="space-y-4">
                                     <div>
-                                      <Input placeholder="Building/Tower name" className="mt-1" />
+                                      <Input 
+                                        placeholder="Building/Tower name" 
+                                        className={`mt-1 ${tempAddressData ? 'border-pink-500 border-2' : ''}`}
+                                      />
                                     </div>
                                     
                                     <div className="grid grid-cols-2 gap-4">
@@ -718,20 +781,31 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                 <div className="mb-6">
                                   <h3 className="font-medium mb-3">Add a Label</h3>
                                   <div className="flex gap-2 flex-wrap">
-                                    <Button variant="outline" size="sm" className="flex items-center gap-1">
+                                    <Button 
+                                      variant={selectedAddressType === 'home' ? 'default' : 'outline'} 
+                                      size="sm" 
+                                      className="flex items-center gap-1"
+                                      onClick={() => setSelectedAddressType('home')}
+                                    >
                                       <Home className="h-4 w-4" />
                                       Home
                                     </Button>
-                                    <Button variant="outline" size="sm" className="flex items-center gap-1">
+                                    <Button 
+                                      variant={selectedAddressType === 'work' ? 'default' : 'outline'} 
+                                      size="sm" 
+                                      className="flex items-center gap-1"
+                                      onClick={() => setSelectedAddressType('work')}
+                                    >
                                       <Briefcase className="h-4 w-4" />
                                       Work
                                     </Button>
-                                    <Button variant="outline" size="sm" className="flex items-center gap-1">
+                                    <Button 
+                                      variant={selectedAddressType === 'other' ? 'default' : 'outline'} 
+                                      size="sm" 
+                                      className="flex items-center gap-1"
+                                      onClick={() => setSelectedAddressType('other')}
+                                    >
                                       <MapPin className="h-4 w-4" />
-                                      Partner
-                                    </Button>
-                                    <Button variant="outline" size="sm" className="flex items-center gap-1">
-                                      <Plus className="h-4 w-4" />
                                       Other
                                     </Button>
                                   </div>
@@ -740,7 +814,8 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                 {/* Submit button */}
                                 <Button 
                                   className="w-full bg-pink-600 hover:bg-pink-700 text-white"
-                                  disabled={isAddressLoading}
+                                  disabled={isAddressLoading || !tempAddressData}
+                                  onClick={handleDirectAddressSubmit}
                                 >
                                   {isAddressLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                   SUBMIT
