@@ -110,34 +110,7 @@ export default async function RootLayout({
         <UndoProvider>
           <LanguageProvider>
             <SessionProvider session={JSON.parse(JSON.stringify(session))}>
-              {/* ADD VISIBLE DEBUG ON PAGE */}
-              {session?.role === 'customer' && (
-                <div style={{
-                  position: 'fixed',
-                  top: 0,
-                  left: 0,
-                  backgroundColor: 'red',
-                  color: 'white',
-                  padding: '10px',
-                  zIndex: 9999,
-                  fontSize: '12px'
-                }}>
-                </div>
-              )}
-              
               {isAppPage ? (
-                <div>
-                  <div style={{
-                    position: 'fixed',
-                    top: '40px',
-                    left: 0,
-                    backgroundColor: 'orange',
-                    color: 'black',
-                    padding: '10px',
-                    zIndex: 9999,
-                    fontSize: '12px'
-                  }}>
-                  </div>
                   <SidebarProvider>
                     <AppSidebar role={adminClientRole} />
                     <SidebarInset>
@@ -151,7 +124,6 @@ export default async function RootLayout({
                       {children}
                     </SidebarInset>
                   </SidebarProvider>
-                </div>
               ) : (
                 <div>
                   <div style={{
