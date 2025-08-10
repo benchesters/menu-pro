@@ -265,68 +265,98 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         // Don't open modal, just store the data for the form
     };
 
-    const handleDirectAddressSubmit = async () => {
-        if (!tempAddressData) return;
-        
-        // Get form values
-        const buildingInput = document.querySelector('input[placeholder="Building/Tower name"]') as HTMLInputElement;
-        const phaseInput = document.querySelector('input[placeholder="Phase (optional)"]') as HTMLInputElement;
-        const floorInput = document.querySelector('input[placeholder="Floor"]') as HTMLInputElement;
-        const companyInput = document.querySelector('input[placeholder="Company"]') as HTMLInputElement;
-        
-        // Create label based on selected type or use company name
-        let labelText = '';
-        if (selectedAddressType === 'home') {
-            labelText = companyInput?.value || 'Home';
-        } else if (selectedAddressType === 'work') {
-            labelText = companyInput?.value || 'Work';
-        } else {
-            labelText = companyInput?.value || 'Other';
-        }
-        
-        const addressData = {
-            address: tempAddressData.address,
-            unit: phaseInput?.value || '',
-            roomNumber: floorInput?.value || '',
-            postcode: tempAddressData.postcode,
-            type: selectedAddressType,
-            label: labelText,
-            isDefault: isDefaultAddress,
-            latitude: tempAddressData.latitude,
-            longitude: tempAddressData.longitude,
-        };
-        
-        console.log('🟠 Submitting address data:', addressData);
-        
-        setIsAddressLoading(true);
-        try {
-            let result;
-            if (editingAddress) {
-                // Update existing address
-                result = await updateUserAddressAction_Multiple(editingAddress.id, addressData);
-            } else {
-                // Create new address
-                result = await addUserAddressAction(addressData);
-            }
-            
-            console.log('🟠 Action result:', result);
-            
-            if (result.success) {
-                toast({ 
-                    title: editingAddress ? 'Address updated successfully!' : 'Address added successfully!' 
-                });
-                window.location.reload();
-            } else {
-                toast({
-                    title: 'Error',
-                    description: result.error,
-                    variant: 'destructive',
-                });
-            }
-        } finally {
-            setIsAddressLoading(false);
-        }
-    };
+// Add this debug version of handleDirectAddressSubmit to your CheckoutPage
+// Replace the existing handleDirectAddressSubmit function with this:
+
+const handleDirectAddressSubmit = async () => {
+  console.log('🟠 Submit clicked');
+  console.log('🟠 tempAddressData:', tempAddressData);
+  console.log('🟠 editingAddress:', editingAddress);
+  
+  if (!tempAddressData) {
+      console.log('🔴 No tempAddressData - cannot submit');
+      toast({
+          title: 'Error',
+          description: 'Please select a location first',
+          variant: 'destructive',
+      });
+      return;
+  }
+  
+  // Get form values
+  const buildingInput = document.querySelector('input[placeholder*="Building"]') as HTMLInputElement;
+  const phaseInput = document.querySelector('input[placeholder*="Phase"]') as HTMLInputElement;
+  const floorInput = document.querySelector('input[placeholder*="Floor"]') as HTMLInputElement;
+  const companyInput = document.querySelector('input[placeholder*="Company"]') as HTMLInputElement;
+  
+  console.log('🟠 Form inputs found:', {
+      building: buildingInput?.value,
+      phase: phaseInput?.value,
+      floor: floorInput?.value,
+      company: companyInput?.value
+  });
+  
+  // Create label based on selected type or use company name
+  let labelText = '';
+  if (selectedAddressType === 'home') {
+      labelText = companyInput?.value || 'Home';
+  } else if (selectedAddressType === 'work') {
+      labelText = companyInput?.value || 'Work';
+  } else {
+      labelText = companyInput?.value || 'Other';
+  }
+  
+  const addressData = {
+      address: tempAddressData.address,
+      unit: buildingInput?.value || phaseInput?.value || '',
+      roomNumber: floorInput?.value || '',
+      postcode: tempAddressData.postcode,
+      type: selectedAddressType,
+      label: labelText,
+      isDefault: isDefaultAddress,
+      latitude: tempAddressData.latitude,
+      longitude: tempAddressData.longitude,
+  };
+  
+  console.log('🟠 Submitting address data:', addressData);
+  
+  setIsAddressLoading(true);
+  try {
+      let result;
+      if (editingAddress) {
+          console.log('🟠 Updating existing address');
+          result = await updateUserAddressAction_Multiple(editingAddress.id, addressData);
+      } else {
+          console.log('🟠 Adding new address');
+          result = await addUserAddressAction(addressData);
+      }
+      
+      console.log('🟠 Action result:', result);
+      
+      if (result?.success) {
+          toast({ 
+              title: editingAddress ? 'Address updated successfully!' : 'Address added successfully!' 
+          });
+          window.location.reload();
+      } else {
+          console.log('🔴 Action failed:', result?.error);
+          toast({
+              title: 'Error',
+              description: result?.error || 'Failed to save address',
+              variant: 'destructive',
+          });
+      }
+  } catch (error) {
+      console.error('🔴 Exception during submit:', error);
+      toast({
+          title: 'Error',
+          description: 'An error occurred while saving',
+          variant: 'destructive',
+      });
+  } finally {
+      setIsAddressLoading(false);
+  }
+};
 
     const handleAddAddress = async (data: any) => {
         console.log('🟠 CheckoutPage handleAddAddress called');
@@ -616,7 +646,6 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                               )}
                             </CardTitle>
                           </CardHeader>
-                          // Replace lines 516-580 in your CheckoutPage.tsx with this:
 
 <CardContent className="space-y-4">
   {session.addresses && session.addresses.length > 0 ? (
