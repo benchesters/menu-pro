@@ -468,6 +468,31 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         }
     };
 
+    const handleSetDefaultAddress = async (addressId: string) => {
+        try {
+            const result = await setDefaultAddressAction(addressId);
+            if (result.success) {
+                toast({ title: 'Default address updated!' });
+                // Update local state immediately for better UX
+                setSelectedAddressId(addressId);
+                // Optionally reload to get fresh data
+                window.location.reload();
+            } else {
+                toast({
+                    title: 'Error',
+                    description: result.error || 'Failed to set default address',
+                    variant: 'destructive',
+                });
+            }
+        } catch (error) {
+            toast({
+                title: 'Error',
+                description: 'Failed to set default address',
+                variant: 'destructive',
+            });
+        }
+    };
+
     async function onDetailsSubmit(values: UserDetailsValues) {
         const result = await updateUserDetailsAction(values);
         if (result?.success) {
