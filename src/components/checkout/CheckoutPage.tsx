@@ -265,98 +265,102 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         // Don't open modal, just store the data for the form
     };
 
-// Add this debug version of handleDirectAddressSubmit to your CheckoutPage
-// Replace the existing handleDirectAddressSubmit function with this:
-
-const handleDirectAddressSubmit = async () => {
-  console.log('🟠 Submit clicked');
-  console.log('🟠 tempAddressData:', tempAddressData);
-  console.log('🟠 editingAddress:', editingAddress);
-  
-  if (!tempAddressData) {
-      console.log('🔴 No tempAddressData - cannot submit');
-      toast({
-          title: 'Error',
-          description: 'Please select a location first',
-          variant: 'destructive',
-      });
-      return;
-  }
-  
-  // Get form values
-  const buildingInput = document.querySelector('input[placeholder*="Building"]') as HTMLInputElement;
-  const phaseInput = document.querySelector('input[placeholder*="Phase"]') as HTMLInputElement;
-  const floorInput = document.querySelector('input[placeholder*="Floor"]') as HTMLInputElement;
-  const companyInput = document.querySelector('input[placeholder*="Company"]') as HTMLInputElement;
-  
-  console.log('🟠 Form inputs found:', {
-      building: buildingInput?.value,
-      phase: phaseInput?.value,
-      floor: floorInput?.value,
-      company: companyInput?.value
-  });
-  
-  // Create label based on selected type or use company name
-  let labelText = '';
-  if (selectedAddressType === 'home') {
-      labelText = companyInput?.value || 'Home';
-  } else if (selectedAddressType === 'work') {
-      labelText = companyInput?.value || 'Work';
-  } else {
-      labelText = companyInput?.value || 'Other';
-  }
-  
-  const addressData = {
-      address: tempAddressData.address,
-      unit: buildingInput?.value || phaseInput?.value || '',
-      roomNumber: floorInput?.value || '',
-      postcode: tempAddressData.postcode,
-      type: selectedAddressType,
-      label: labelText,
-      isDefault: isDefaultAddress,
-      latitude: tempAddressData.latitude,
-      longitude: tempAddressData.longitude,
-  };
-  
-  console.log('🟠 Submitting address data:', addressData);
-  
-  setIsAddressLoading(true);
-  try {
-      let result;
-      if (editingAddress) {
-          console.log('🟠 Updating existing address');
-          result = await updateUserAddressAction_Multiple(editingAddress.id, addressData);
-      } else {
-          console.log('🟠 Adding new address');
-          result = await addUserAddressAction(addressData);
-      }
-      
-      console.log('🟠 Action result:', result);
-      
-      if (result?.success) {
-          toast({ 
-              title: editingAddress ? 'Address updated successfully!' : 'Address added successfully!' 
-          });
-          window.location.reload();
-      } else {
-          console.log('🔴 Action failed:', result?.error);
-          toast({
-              title: 'Error',
-              description: result?.error || 'Failed to save address',
-              variant: 'destructive',
-          });
-      }
-  } catch (error) {
-      console.error('🔴 Exception during submit:', error);
-      toast({
-          title: 'Error',
-          description: 'An error occurred while saving',
-          variant: 'destructive',
-      });
-  } finally {
-      setIsAddressLoading(false);
-  }
-};
+    // FIXED handleDirectAddressSubmit function
+    const handleDirectAddressSubmit = async () => {
+        console.log('🟠 Submit clicked');
+        console.log('🟠 Current state debug:', {
+            hasAddresses: !!(session.addresses && session.addresses.length > 0),
+            editingAddress: !!editingAddress,
+            showSavedAddressesList,
+            tempAddressData: !!tempAddressData
+        });
+        console.log('🟠 tempAddressData:', tempAddressData);
+        console.log('🟠 editingAddress:', editingAddress);
+        
+        if (!tempAddressData) {
+            console.log('🔴 No tempAddressData - cannot submit');
+            toast({
+                title: 'Error',
+                description: 'Please select a location first',
+                variant: 'destructive',
+            });
+            return;
+        }
+        
+        // Get form values
+        const buildingInput = document.querySelector('input[placeholder*="Building"]') as HTMLInputElement;
+        const phaseInput = document.querySelector('input[placeholder*="Phase"]') as HTMLInputElement;
+        const floorInput = document.querySelector('input[placeholder*="Floor"]') as HTMLInputElement;
+        const companyInput = document.querySelector('input[placeholder*="Company"]') as HTMLInputElement;
+        
+        console.log('🟠 Form inputs found:', {
+            building: buildingInput?.value,
+            phase: phaseInput?.value,
+            floor: floorInput?.value,
+            company: companyInput?.value
+        });
+        
+        // Create label based on selected type or use company name
+        let labelText = '';
+        if (selectedAddressType === 'home') {
+            labelText = companyInput?.value || 'Home';
+        } else if (selectedAddressType === 'work') {
+            labelText = companyInput?.value || 'Work';
+        } else {
+            labelText = companyInput?.value || 'Other';
+        }
+        
+        const addressData = {
+            address: tempAddressData.address,
+            unit: buildingInput?.value || phaseInput?.value || '',
+            roomNumber: floorInput?.value || '',
+            postcode: tempAddressData.postcode,
+            type: selectedAddressType,
+            label: labelText,
+            isDefault: isDefaultAddress,
+            latitude: tempAddressData.latitude,
+            longitude: tempAddressData.longitude,
+        };
+        
+        console.log('🟠 Submitting address data:', addressData);
+        
+        setIsAddressLoading(true);
+        try {
+            let result;
+            if (editingAddress) {
+                console.log('🟠 Updating existing address');
+                result = await updateUserAddressAction_Multiple(editingAddress.id, addressData);
+            } else {
+                console.log('🟠 Adding new address');
+                result = await addUserAddressAction(addressData);
+            }
+            
+            console.log('🟠 Action result:', result);
+            
+            if (result?.success) {
+                toast({ 
+                    title: editingAddress ? 'Address updated successfully!' : 'Address added successfully!' 
+                });
+                window.location.reload();
+            } else {
+                console.log('🔴 Action failed:', result?.error);
+                toast({
+                    title: 'Error',
+                    description: result?.error || 'Failed to save address',
+                    variant: 'destructive',
+                });
+            }
+        } catch (error) {
+            console.error('🔴 Exception during submit:', error);
+            toast({
+                title: 'Error',
+                description: 'An error occurred while saving',
+                variant: 'destructive',
+            });
+        } finally {
+            setIsAddressLoading(false);
+        }
+    };
 
     const handleAddAddress = async (data: any) => {
         console.log('🟠 CheckoutPage handleAddAddress called');
@@ -382,7 +386,7 @@ const handleDirectAddressSubmit = async () => {
         } finally {
           setIsAddressLoading(false);
         }
-      };
+    };
 
     const handleEditAddress = (address: UserAddress) => {
         setEditingAddress(address);
@@ -635,7 +639,7 @@ const handleDirectAddressSubmit = async () => {
                           <CardHeader>
                             <CardTitle className="flex items-center justify-between">
                               Delivery address
-                              {session.addresses && session.addresses.length > 0 && !showSavedAddressesList && (
+                              {session.addresses && session.addresses.length > 0 && !showSavedAddressesList && !editingAddress && (
                                 <Button 
                                   variant="outline" 
                                   size="sm" 
@@ -644,431 +648,447 @@ const handleDirectAddressSubmit = async () => {
                                   Change
                                 </Button>
                               )}
+                              {editingAddress && (
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  onClick={() => {
+                                    setEditingAddress(undefined);
+                                    setTempAddressData(null);
+                                    setShowSavedAddressesList(true);
+                                  }}
+                                >
+                                  Cancel
+                                </Button>
+                              )}
                             </CardTitle>
                           </CardHeader>
 
-<CardContent className="space-y-4">
-  {session.addresses && session.addresses.length > 0 ? (
-    <>
-      {editingAddress ? (
-        // STATE 4: Edit Address Form - Shows when editing
-        <>
-          {/* Google Map showing Bangkok with Edit button */}
-          <div className="space-y-4">
-            <div className="relative h-64 rounded-lg overflow-hidden border">
-              <div id="default-map" className="w-full h-full bg-gray-200"></div>
-              <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
-                Map data ©2025 Google
-              </div>
-            </div>
-            
-            {/* Address display and Edit button on same row */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-start">
-                <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
-                <div>
-                  <div className="font-medium text-gray-900">
-                    {editingAddress.address}
-                  </div>
-                  <div className="text-sm text-gray-500">
-                    {editingAddress.postcode}
-                  </div>
-                </div>
-              </div>
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={() => setIsEditModalOpen(true)}
-              >
-                Edit
-              </Button>
-            </div>
-          </div>
+                          <CardContent className="space-y-4">
+                            {session.addresses && session.addresses.length > 0 ? (
+                              <>
+                                {editingAddress ? (
+                                  // STATE 4: Edit Address Form - Shows when editing
+                                  <>
+                                    {/* Google Map showing Bangkok with Edit button */}
+                                    <div className="space-y-4">
+                                      <div className="relative h-64 rounded-lg overflow-hidden border">
+                                        <div id="default-map" className="w-full h-full bg-gray-200"></div>
+                                        <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
+                                          Map data ©2025 Google
+                                        </div>
+                                      </div>
+                                      
+                                      {/* Address display and Edit button on same row */}
+                                      <div className="flex items-center justify-between">
+                                        <div className="flex items-start">
+                                          <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
+                                          <div>
+                                            <div className="font-medium text-gray-900">
+                                              {editingAddress.address}
+                                            </div>
+                                            <div className="text-sm text-gray-500">
+                                              {editingAddress.postcode}
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <Button 
+                                          variant="outline" 
+                                          size="sm"
+                                          onClick={() => setIsEditModalOpen(true)}
+                                        >
+                                          Edit
+                                        </Button>
+                                      </div>
+                                    </div>
 
-          {/* Location Search Modal for editing */}
-          <LocationSearchModal
-            isOpen={isEditModalOpen}
-            onClose={() => setIsEditModalOpen(false)}
-            onLocationSelect={(data) => {
-              handleLocationSelectFromMap(data);
-              setIsEditModalOpen(false);
-            }}
-          />
+                                    {/* Location Search Modal for editing */}
+                                    <LocationSearchModal
+                                      isOpen={isEditModalOpen}
+                                      onClose={() => setIsEditModalOpen(false)}
+                                      onLocationSelect={(data) => {
+                                        handleLocationSelectFromMap(data);
+                                        setIsEditModalOpen(false);
+                                      }}
+                                    />
 
-          {/* Please enter your full address section */}
-          <div className="mb-6">
-            <h3 className="font-medium mb-4">Edit your address details</h3>
-            
-            <div className="space-y-4">
-              <div>
-                <Input 
-                  placeholder="Building/Tower name" 
-                  className={`mt-1 ${tempAddressData ? 'border-pink-500 border-2' : ''}`}
-                  defaultValue={editingAddress?.unit || ''}
-                />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Input 
-                    placeholder="Phase (optional)" 
-                    className="mt-1"
-                    defaultValue={editingAddress?.unit || ''}
-                  />
-                </div>
-                <div>
-                  <Input 
-                    placeholder="Floor" 
-                    className="mt-1"
-                    defaultValue={editingAddress?.roomNumber || ''}
-                  />
-                </div>
-              </div>
+                                    {/* Please enter your full address section */}
+                                    <div className="mb-6">
+                                      <h3 className="font-medium mb-4">Edit your address details</h3>
+                                      
+                                      <div className="space-y-4">
+                                        <div>
+                                          <Input 
+                                            placeholder="Building/Tower name" 
+                                            className={`mt-1 ${tempAddressData ? 'border-pink-500 border-2' : ''}`}
+                                            defaultValue={editingAddress?.unit || ''}
+                                          />
+                                        </div>
+                                        
+                                        <div className="grid grid-cols-2 gap-4">
+                                          <div>
+                                            <Input 
+                                              placeholder="Phase (optional)" 
+                                              className="mt-1"
+                                              defaultValue={editingAddress?.unit || ''}
+                                            />
+                                          </div>
+                                          <div>
+                                            <Input 
+                                              placeholder="Floor" 
+                                              className="mt-1"
+                                              defaultValue={editingAddress?.roomNumber || ''}
+                                            />
+                                          </div>
+                                        </div>
 
-              <div>
-                <Input 
-                  placeholder="Company" 
-                  className="mt-1"
-                  defaultValue={editingAddress?.label || ''}
-                />
-              </div>
-              
-              {/* Note to rider section */}
-              <div>
-                <Input 
-                  placeholder="Note to rider - e.g. call me when you arrived"
-                  value={noteToRider} 
-                  onChange={(e) => setNoteToRider(e.target.value)}
-                  className="mt-1"
-                />
-              </div>
-            </div>
-          </div>
+                                        <div>
+                                          <Input 
+                                            placeholder="Company" 
+                                            className="mt-1"
+                                            defaultValue={editingAddress?.label || ''}
+                                          />
+                                        </div>
+                                        
+                                        {/* Note to rider section */}
+                                        <div>
+                                          <Input 
+                                            placeholder="Note to rider - e.g. call me when you arrived"
+                                            value={noteToRider} 
+                                            onChange={(e) => setNoteToRider(e.target.value)}
+                                            className="mt-1"
+                                          />
+                                        </div>
+                                      </div>
+                                    </div>
 
-          {/* Add a Label section */}
-          <div className="mb-6">
-            <h3 className="font-medium mb-3">Add a Label</h3>
-            <div className="flex gap-2 flex-wrap">
-              <Button 
-                variant={selectedAddressType === 'home' ? 'default' : 'outline'} 
-                size="sm" 
-                className="flex items-center gap-1"
-                onClick={() => setSelectedAddressType('home')}
-              >
-                <Home className="h-4 w-4" />
-                Home
-              </Button>
-              <Button 
-                variant={selectedAddressType === 'work' ? 'default' : 'outline'} 
-                size="sm" 
-                className="flex items-center gap-1"
-                onClick={() => setSelectedAddressType('work')}
-              >
-                <Briefcase className="h-4 w-4" />
-                Work
-              </Button>
-              <Button 
-                variant={selectedAddressType === 'other' ? 'default' : 'outline'} 
-                size="sm" 
-                className="flex items-center gap-1"
-                onClick={() => setSelectedAddressType('other')}
-              >
-                <MapPin className="h-4 w-4" />
-                Other
-              </Button>
-            </div>
-          </div>
+                                    {/* Add a Label section */}
+                                    <div className="mb-6">
+                                      <h3 className="font-medium mb-3">Add a Label</h3>
+                                      <div className="flex gap-2 flex-wrap">
+                                        <Button 
+                                          variant={selectedAddressType === 'home' ? 'default' : 'outline'} 
+                                          size="sm" 
+                                          className="flex items-center gap-1"
+                                          onClick={() => setSelectedAddressType('home')}
+                                        >
+                                          <Home className="h-4 w-4" />
+                                          Home
+                                        </Button>
+                                        <Button 
+                                          variant={selectedAddressType === 'work' ? 'default' : 'outline'} 
+                                          size="sm" 
+                                          className="flex items-center gap-1"
+                                          onClick={() => setSelectedAddressType('work')}
+                                        >
+                                          <Briefcase className="h-4 w-4" />
+                                          Work
+                                        </Button>
+                                        <Button 
+                                          variant={selectedAddressType === 'other' ? 'default' : 'outline'} 
+                                          size="sm" 
+                                          className="flex items-center gap-1"
+                                          onClick={() => setSelectedAddressType('other')}
+                                        >
+                                          <MapPin className="h-4 w-4" />
+                                          Other
+                                        </Button>
+                                      </div>
+                                    </div>
 
-          {/* Submit/Update button */}
-          <Button 
-            className="w-full bg-pink-600 hover:bg-pink-700 text-white"
-            disabled={isAddressLoading}
-            onClick={handleDirectAddressSubmit}
-          >
-            {isAddressLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            UPDATE ADDRESS
-          </Button>
+                                    {/* Submit/Update button */}
+                                    <Button 
+                                      className="w-full bg-pink-600 hover:bg-pink-700 text-white"
+                                      disabled={isAddressLoading}
+                                      onClick={() => {
+                                        console.log('🟠 STATE 4 Submit button clicked');
+                                        handleDirectAddressSubmit();
+                                      }}
+                                    >
+                                      {isAddressLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                      UPDATE ADDRESS
+                                    </Button>
 
-          {/* Cancel button when editing */}
-          <Button 
-            variant="outline"
-            className="w-full mt-2"
-            onClick={() => {
-              setEditingAddress(undefined);
-              setTempAddressData(null);
-              setShowSavedAddressesList(true);
-            }}
-          >
-            Cancel
-          </Button>
-        </>
-      ) : !showSavedAddressesList ? (
-        // STATE 2: Clean Address Display (Image 3)
-        <>
-          {/* Selected Address Display */}
-          <div className="flex items-start">
-            <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
-            <div>
-              <div className="font-medium text-gray-900">
-                {session.addresses.find(addr => addr.id === selectedAddressId)?.address || session.addresses[0]?.address}
-              </div>
-              <div className="text-sm text-gray-500">
-                {session.addresses.find(addr => addr.id === selectedAddressId)?.postcode || session.addresses[0]?.postcode}
-              </div>
-              {(session.addresses.find(addr => addr.id === selectedAddressId)?.roomNumber || session.addresses[0]?.roomNumber) && (
-                <div className="text-sm text-gray-500">
-                  Floor: {session.addresses.find(addr => addr.id === selectedAddressId)?.roomNumber || session.addresses[0]?.roomNumber}
-                </div>
-              )}
-            </div>
-          </div>
+                                    {/* Cancel button when editing */}
+                                    <Button 
+                                      variant="outline"
+                                      className="w-full mt-2"
+                                      onClick={() => {
+                                        setEditingAddress(undefined);
+                                        setTempAddressData(null);
+                                        setShowSavedAddressesList(true);
+                                      }}
+                                    >
+                                      Cancel
+                                    </Button>
+                                  </>
+                                ) : !showSavedAddressesList ? (
+                                  // STATE 2: Clean Address Display (Image 3)
+                                  <>
+                                    {/* Selected Address Display */}
+                                    <div className="flex items-start">
+                                      <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
+                                      <div>
+                                        <div className="font-medium text-gray-900">
+                                          {session.addresses.find(addr => addr.id === selectedAddressId)?.address || session.addresses[0]?.address}
+                                        </div>
+                                        <div className="text-sm text-gray-500">
+                                          {session.addresses.find(addr => addr.id === selectedAddressId)?.postcode || session.addresses[0]?.postcode}
+                                        </div>
+                                        {(session.addresses.find(addr => addr.id === selectedAddressId)?.roomNumber || session.addresses[0]?.roomNumber) && (
+                                          <div className="text-sm text-gray-500">
+                                            Floor: {session.addresses.find(addr => addr.id === selectedAddressId)?.roomNumber || session.addresses[0]?.roomNumber}
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
 
-          {/* Note to rider section */}
-          <div>
-            <Label htmlFor="noteToRider" className="text-sm text-gray-600">Note to rider - e.g. call me when you arrived</Label>
-            <Input 
-              id="noteToRider"
-              placeholder="Note to rider" 
-              value={noteToRider} 
-              onChange={(e) => setNoteToRider(e.target.value)}
-              className="mt-1"
-            />
-          </div>
-        </>
-      ) : (
-        // STATE 3: Saved Addresses List (Image 4) - Simple list only
-        <>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-medium">Saved Addresses</h3>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => setShowSavedAddressesList(false)}
-            >
-              Cancel
-            </Button>
-          </div>
+                                    {/* Note to rider section */}
+                                    <div>
+                                      <Label htmlFor="noteToRider" className="text-sm text-gray-600">Note to rider - e.g. call me when you arrived</Label>
+                                      <Input 
+                                        id="noteToRider"
+                                        placeholder="Note to rider" 
+                                        value={noteToRider} 
+                                        onChange={(e) => setNoteToRider(e.target.value)}
+                                        className="mt-1"
+                                      />
+                                    </div>
+                                  </>
+                                ) : (
+                                  // STATE 3: Saved Addresses List (Image 4) - Simple list only
+                                  <>
+                                    <div className="flex items-center justify-between mb-4">
+                                      <h3 className="font-medium">Saved Addresses</h3>
+                                      <Button 
+                                        variant="outline" 
+                                        size="sm" 
+                                        onClick={() => setShowSavedAddressesList(false)}
+                                      >
+                                        Cancel
+                                      </Button>
+                                    </div>
 
-          {/* Address Selection with Radio Buttons - Simple Cards Only */}
-          <div className="space-y-2 mb-4">
-            <RadioGroup
-              value={selectedAddressId}
-              onValueChange={setSelectedAddressId}
-              className="space-y-2"
-            >
-              {session.addresses.map((addr) => (
-                <AddressCard
-                  key={addr.id}
-                  address={addr}
-                  isSelected={selectedAddressId === addr.id}
-                  onEdit={handleEditAddress}
-                  onDelete={handleDeleteAddress}
-                  showSelection={true}
-                />
-              ))}
-            </RadioGroup>
-          </div>
+                                    {/* Address Selection with Radio Buttons - Simple Cards Only */}
+                                    <div className="space-y-2 mb-4">
+                                      <RadioGroup
+                                        value={selectedAddressId}
+                                        onValueChange={setSelectedAddressId}
+                                        className="space-y-2"
+                                      >
+                                        {session.addresses.map((addr) => (
+                                          <AddressCard
+                                            key={addr.id}
+                                            address={addr}
+                                            isSelected={selectedAddressId === addr.id}
+                                            onEdit={handleEditAddress}
+                                            onDelete={handleDeleteAddress}
+                                            showSelection={true}
+                                          />
+                                        ))}
+                                      </RadioGroup>
+                                    </div>
 
-          {/* Add Address Button */}
-          <div className="border-t pt-4">
-            <Button 
-              variant="ghost" 
-              className="w-full justify-start text-left h-auto p-4 border border-dashed border-gray-300 hover:border-gray-400"
-              onClick={() => {
-                // Don't change the view, just open the modal directly
-                setEditingAddress(undefined);
-                setTempAddressData(null);
-                // Keep showSavedAddressesList as true so we stay on this screen
-                setIsEditModalOpen(true); // Open Google Maps modal for new address
-              }}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Add address
-            </Button>
-          </div>
+                                    {/* Add Address Button */}
+                                    <div className="border-t pt-4">
+                                      <Button 
+                                        variant="ghost" 
+                                        className="w-full justify-start text-left h-auto p-4 border border-dashed border-gray-300 hover:border-gray-400"
+                                        onClick={() => {
+                                          // Don't change the view, just open the modal directly
+                                          setEditingAddress(undefined);
+                                          setTempAddressData(null);
+                                          // Keep showSavedAddressesList as true so we stay on this screen
+                                          setIsEditModalOpen(true); // Open Google Maps modal for new address
+                                        }}
+                                      >
+                                        <Plus className="h-4 w-4 mr-2" />
+                                        Add address
+                                      </Button>
+                                    </div>
 
-          {/* Contactless delivery toggle */}
-          <div className="flex items-center justify-between mt-6 pt-4 border-t">
-            <span className="text-sm">Contactless delivery</span>
-            <Switch />
-          </div>
+                                    {/* Contactless delivery toggle */}
+                                    <div className="flex items-center justify-between mt-6 pt-4 border-t">
+                                      <span className="text-sm">Contactless delivery</span>
+                                      <Switch />
+                                    </div>
 
-          {/* Location Search Modal for adding new address */}
-          <LocationSearchModal
-            isOpen={isEditModalOpen}
-            onClose={() => setIsEditModalOpen(false)}
-            onLocationSelect={(data) => {
-              handleLocationSelectFromMap(data);
-              setIsEditModalOpen(false);
-              // After selecting location for new address, go to form view
-              setShowSavedAddressesList(false);
-            }}
-          />
-        </>
-      )}
-    </>
-  ) : (
-    // STATE 1: No addresses - show add address prompt
-    <>
-      {/* Google Map showing Bangkok with Edit button */}
-      <div className="space-y-4">
-        <div className="relative h-64 rounded-lg overflow-hidden border">
-          <div id="default-map" className="w-full h-full bg-gray-200"></div>
-          <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
-            Map data ©2025 Google
-          </div>
-        </div>
-        
-        {/* Address display and Edit button on same row */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-start">
-            <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
-            <div>
-              <div className="font-medium text-gray-900">
-                {tempAddressData?.address || 'Bangkok'}
-              </div>
-              <div className="text-sm text-gray-500">
-                {tempAddressData?.postcode || 'Thailand'}
-              </div>
-            </div>
-          </div>
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={() => setIsEditModalOpen(true)}
-          >
-            Edit
-          </Button>
-        </div>
-      </div>
+                                    {/* Location Search Modal for adding new address */}
+                                    <LocationSearchModal
+                                      isOpen={isEditModalOpen}
+                                      onClose={() => setIsEditModalOpen(false)}
+                                      onLocationSelect={(data) => {
+                                        handleLocationSelectFromMap(data);
+                                        setIsEditModalOpen(false);
+                                        // After selecting location for new address, go to form view
+                                        setShowSavedAddressesList(false);
+                                      }}
+                                    />
+                                  </>
+                                )}
+                              </>
+                            ) : (
+                              // STATE 1: No addresses - show add address prompt
+                              <>
+                                {/* Google Map showing Bangkok with Edit button */}
+                                <div className="space-y-4">
+                                  <div className="relative h-64 rounded-lg overflow-hidden border">
+                                    <div id="default-map" className="w-full h-full bg-gray-200"></div>
+                                    <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
+                                      Map data ©2025 Google
+                                    </div>
+                                  </div>
+                                  
+                                  {/* Address display and Edit button on same row */}
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-start">
+                                      <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
+                                      <div>
+                                        <div className="font-medium text-gray-900">
+                                          {tempAddressData?.address || 'Bangkok'}
+                                        </div>
+                                        <div className="text-sm text-gray-500">
+                                          {tempAddressData?.postcode || 'Thailand'}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm"
+                                      onClick={() => setIsEditModalOpen(true)}
+                                    >
+                                      Edit
+                                    </Button>
+                                  </div>
+                                </div>
 
-      {/* Location Search Modal for editing */}
-      <LocationSearchModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
-        onLocationSelect={(data) => {
-          handleLocationSelectFromMap(data);
-          setIsEditModalOpen(false);
-        }}
-      />
+                                {/* Location Search Modal for editing */}
+                                <LocationSearchModal
+                                  isOpen={isEditModalOpen}
+                                  onClose={() => setIsEditModalOpen(false)}
+                                  onLocationSelect={(data) => {
+                                    handleLocationSelectFromMap(data);
+                                    setIsEditModalOpen(false);
+                                  }}
+                                />
 
-      {/* Please enter your full address section */}
-      <div className="mb-6">
-        <h3 className="font-medium mb-4">
-          {editingAddress ? 'Edit your address details' : 'Please enter your full address (mandatory)'}
-        </h3>
-        
-        <div className="space-y-4">
-          <div>
-            <Input 
-              placeholder="Building/Tower name" 
-              className={`mt-1 ${tempAddressData ? 'border-pink-500 border-2' : ''}`}
-              defaultValue={editingAddress?.address || ''}
-            />
-          </div>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Input 
-                placeholder="Phase (optional)" 
-                className="mt-1"
-                defaultValue={editingAddress?.unit || ''}
-              />
-            </div>
-            <div>
-              <Input 
-                placeholder="Floor" 
-                className="mt-1"
-                defaultValue={editingAddress?.roomNumber || ''}
-              />
-            </div>
-          </div>
+                                {/* Please enter your full address section */}
+                                <div className="mb-6">
+                                  <h3 className="font-medium mb-4">
+                                    {editingAddress ? 'Edit your address details' : 'Please enter your full address (mandatory)'}
+                                  </h3>
+                                  
+                                  <div className="space-y-4">
+                                    <div>
+                                      <Input 
+                                        placeholder="Building/Tower name" 
+                                        className={`mt-1 ${tempAddressData ? 'border-pink-500 border-2' : ''}`}
+                                        defaultValue={editingAddress?.address || ''}
+                                      />
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-2 gap-4">
+                                      <div>
+                                        <Input 
+                                          placeholder="Phase (optional)" 
+                                          className="mt-1"
+                                          defaultValue={editingAddress?.unit || ''}
+                                        />
+                                      </div>
+                                      <div>
+                                        <Input 
+                                          placeholder="Floor" 
+                                          className="mt-1"
+                                          defaultValue={editingAddress?.roomNumber || ''}
+                                        />
+                                      </div>
+                                    </div>
 
-          <div>
-            <Input 
-              placeholder="Company" 
-              className="mt-1"
-              defaultValue={editingAddress?.label || ''}
-            />
-          </div>
-          
-          {/* Note to rider section */}
-          <div>
-            <Input 
-              placeholder="Note to rider - e.g. call me when you arrived"
-              value={noteToRider} 
-              onChange={(e) => setNoteToRider(e.target.value)}
-              className="mt-1"
-            />
-          </div>
-        </div>
-      </div>
+                                    <div>
+                                      <Input 
+                                        placeholder="Company" 
+                                        className="mt-1"
+                                        defaultValue={editingAddress?.label || ''}
+                                      />
+                                    </div>
+                                    
+                                    {/* Note to rider section */}
+                                    <div>
+                                      <Input 
+                                        placeholder="Note to rider - e.g. call me when you arrived"
+                                        value={noteToRider} 
+                                        onChange={(e) => setNoteToRider(e.target.value)}
+                                        className="mt-1"
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
 
-      {/* Add a Label section */}
-      <div className="mb-6">
-        <h3 className="font-medium mb-3">Add a Label</h3>
-        <div className="flex gap-2 flex-wrap">
-          <Button 
-            variant={selectedAddressType === 'home' ? 'default' : 'outline'} 
-            size="sm" 
-            className="flex items-center gap-1"
-            onClick={() => setSelectedAddressType('home')}
-          >
-            <Home className="h-4 w-4" />
-            Home
-          </Button>
-          <Button 
-            variant={selectedAddressType === 'work' ? 'default' : 'outline'} 
-            size="sm" 
-            className="flex items-center gap-1"
-            onClick={() => setSelectedAddressType('work')}
-          >
-            <Briefcase className="h-4 w-4" />
-            Work
-          </Button>
-          <Button 
-            variant={selectedAddressType === 'other' ? 'default' : 'outline'} 
-            size="sm" 
-            className="flex items-center gap-1"
-            onClick={() => setSelectedAddressType('other')}
-          >
-            <MapPin className="h-4 w-4" />
-            Other
-          </Button>
-        </div>
-      </div>
+                                {/* Add a Label section */}
+                                <div className="mb-6">
+                                  <h3 className="font-medium mb-3">Add a Label</h3>
+                                  <div className="flex gap-2 flex-wrap">
+                                    <Button 
+                                      variant={selectedAddressType === 'home' ? 'default' : 'outline'} 
+                                      size="sm" 
+                                      className="flex items-center gap-1"
+                                      onClick={() => setSelectedAddressType('home')}
+                                    >
+                                      <Home className="h-4 w-4" />
+                                      Home
+                                    </Button>
+                                    <Button 
+                                      variant={selectedAddressType === 'work' ? 'default' : 'outline'} 
+                                      size="sm" 
+                                      className="flex items-center gap-1"
+                                      onClick={() => setSelectedAddressType('work')}
+                                    >
+                                      <Briefcase className="h-4 w-4" />
+                                      Work
+                                    </Button>
+                                    <Button 
+                                      variant={selectedAddressType === 'other' ? 'default' : 'outline'} 
+                                      size="sm" 
+                                      className="flex items-center gap-1"
+                                      onClick={() => setSelectedAddressType('other')}
+                                    >
+                                      <MapPin className="h-4 w-4" />
+                                      Other
+                                    </Button>
+                                  </div>
+                                </div>
 
-      {/* Submit/Update button */}
-      <Button 
-        className="w-full bg-pink-600 hover:bg-pink-700 text-white"
-        disabled={isAddressLoading || !tempAddressData}
-        onClick={handleDirectAddressSubmit}
-      >
-        {isAddressLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        {editingAddress ? 'UPDATE ADDRESS' : 'SUBMIT'}
-      </Button>
+                                {/* Submit/Update button */}
+                                <Button 
+                                  className="w-full bg-pink-600 hover:bg-pink-700 text-white"
+                                  disabled={isAddressLoading || !tempAddressData}
+                                  onClick={() => {
+                                    console.log('🟠 STATE 1 Submit button clicked');
+                                    handleDirectAddressSubmit();
+                                  }}
+                                >
+                                  {isAddressLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                  {editingAddress ? 'UPDATE ADDRESS' : 'SUBMIT'}
+                                </Button>
 
-      {/* Cancel button when editing */}
-      {editingAddress && (
-        <Button 
-          variant="outline"
-          className="w-full mt-2"
-          onClick={() => {
-            setEditingAddress(undefined);
-            setTempAddressData(null);
-            setShowSavedAddressesList(true);
-          }}
-        >
-          Cancel
-        </Button>
-      )}
-    </>
-  )}
-</CardContent>
+                                {/* Cancel button when editing */}
+                                {editingAddress && (
+                                  <Button 
+                                    variant="outline"
+                                    className="w-full mt-2"
+                                    onClick={() => {
+                                      setEditingAddress(undefined);
+                                      setTempAddressData(null);
+                                      setShowSavedAddressesList(true);
+                                    }}
+                                  >
+                                    Cancel
+                                  </Button>
+                                )}
+                              </>
+                            )}
+                          </CardContent>
                         </Card>
-
-                        {/* Edit Address Modal - conditionally rendered */}
-                        {/* REMOVED: No longer needed since edit goes directly to form */}
 
                         {/* Keep the old address editing form for backward compatibility */}
                         {isEditingAddress && savedAddress && !session.addresses?.length && (
