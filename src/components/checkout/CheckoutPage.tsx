@@ -846,9 +846,10 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
               variant="ghost" 
               className="w-full justify-start text-left h-auto p-4 border border-dashed border-gray-300 hover:border-gray-400"
               onClick={() => {
+                // Don't change the view, just open the modal directly
                 setEditingAddress(undefined);
                 setTempAddressData(null);
-                setShowSavedAddressesList(false);
+                // Keep showSavedAddressesList as true so we stay on this screen
                 setIsEditModalOpen(true); // Open Google Maps modal for new address
               }}
             >
@@ -870,6 +871,8 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
             onLocationSelect={(data) => {
               handleLocationSelectFromMap(data);
               setIsEditModalOpen(false);
+              // After selecting location for new address, go to form view
+              setShowSavedAddressesList(false);
             }}
           />
         </>
