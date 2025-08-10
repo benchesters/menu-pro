@@ -356,8 +356,8 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
 
     const handleEditAddress = (address: UserAddress) => {
         setEditingAddress(address);
-        // Go back to the form view instead of opening a modal
-        setShowSavedAddressesList(false);
+        // Stay in form view, don't go back to saved addresses list
+        // setShowSavedAddressesList(false); // REMOVED: This was causing the issue
         setTempAddressData({
             address: address.address,
             postcode: address.postcode,
@@ -708,7 +708,159 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                       <Switch />
                                     </div>
                                   </>
-                                )}
+                                ) : editingAddress ? (
+                                  // STATE 4: Edit Address Form
+                                  <>
+                                    {/* Google Map showing selected address location */}
+                                    <div className="space-y-4">
+                                      <div className="relative h-64 rounded-lg overflow-hidden border">
+                                        <div id="edit-address-map" className="w-full h-full bg-gray-200"></div>
+                                        <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
+                                          Map data ©2025 Google
+                                        </div>
+                                      </div>
+                                      
+                                      {/* Address display and Edit button on same row */}
+                                      <div className="flex items-center justify-between">
+                                        <div className="flex items-start">
+                                          <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
+                                          <div>
+                                            <div className="font-medium text-gray-900">
+                                              {editingAddress?.address || ''}
+                                            </div>
+                                            <div className="text-sm text-gray-500">
+                                              {editingAddress?.postcode || ''}
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <Button 
+                                          variant="outline" 
+                                          size="sm"
+                                          onClick={() => setIsEditModalOpen(true)}
+                                        >
+                                          Edit
+                                        </Button>
+                                      </div>
+                                    </div>
+
+                                    {/* Location Search Modal for editing */}
+                                    <LocationSearchModal
+                                      isOpen={isEditModalOpen}
+                                      onClose={() => setIsEditModalOpen(false)}
+                                      onLocationSelect={(data) => {
+                                        handleLocationSelectFromMap(data);
+                                        setIsEditModalOpen(false);
+                                      }}
+                                    />
+
+                                    {/* Edit address form */}
+                                    <div className="mb-6">
+                                      <h3 className="font-medium mb-4">Edit your address details</h3>
+                                      
+                                      <div className="space-y-4">
+                                        <div>
+                                          <Input 
+                                            placeholder="Building/Tower name" 
+                                            className="mt-1 border-pink-500 border-2"
+                                            defaultValue={editingAddress?.address || ''}
+                                          />
+                                        </div>
+                                        
+                                        <div className="grid grid-cols-2 gap-4">
+                                          <div>
+                                            <Input 
+                                              placeholder="Phase (optional)" 
+                                              className="mt-1"
+                                              defaultValue={editingAddress?.unit || ''}
+                                            />
+                                          </div>
+                                          <div>
+                                            <Input 
+                                              placeholder="Floor" 
+                                              className="mt-1"
+                                              defaultValue={editingAddress?.roomNumber || ''}
+                                            />
+                                          </div>
+                                        </div>
+
+                                        <div>
+                                          <Input 
+                                            placeholder="Company" 
+                                            className="mt-1"
+                                            defaultValue={editingAddress?.label || ''}
+                                          />
+                                        </div>
+                                        
+                                        {/* Note to rider section */}
+                                        <div>
+                                          <Input 
+                                            placeholder="Note to rider - e.g. call me when you arrived"
+                                            value={noteToRider} 
+                                            onChange={(e) => setNoteToRider(e.target.value)}
+                                            className="mt-1"
+                                          />
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* Add a Label section */}
+                                    <div className="mb-6">
+                                      <h3 className="font-medium mb-3">Add a Label</h3>
+                                      <div className="flex gap-2 flex-wrap">
+                                        <Button 
+                                          variant={selectedAddressType === 'home' ? 'default' : 'outline'} 
+                                          size="sm" 
+                                          className="flex items-center gap-1"
+                                          onClick={() => setSelectedAddressType('home')}
+                                        >
+                                          <Home className="h-4 w-4" />
+                                          Home
+                                        </Button>
+                                        <Button 
+                                          variant={selectedAddressType === 'work' ? 'default' : 'outline'} 
+                                          size="sm" 
+                                          className="flex items-center gap-1"
+                                          onClick={() => setSelectedAddressType('work')}
+                                        >
+                                          <Briefcase className="h-4 w-4" />
+                                          Work
+                                        </Button>
+                                        <Button 
+                                          variant={selectedAddressType === 'other' ? 'default' : 'outline'} 
+                                          size="sm" 
+                                          className="flex items-center gap-1"
+                                          onClick={() => setSelectedAddressType('other')}
+                                        >
+                                          <MapPin className="h-4 w-4" />
+                                          Other
+                                        </Button>
+                                      </div>
+                                    </div>
+
+                                    {/* Update button */}
+                                    <Button 
+                                      className="w-full bg-pink-600 hover:bg-pink-700 text-white mb-2"
+                                      disabled={isAddressLoading}
+                                      onClick={handleDirectAddressSubmit}
+                                    >
+                                      {isAddressLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                      UPDATE ADDRESS
+                                    </Button>
+
+                                    {/* Cancel button */}
+                                    <Button 
+                                      variant="outline"
+                                      className="w-full"
+                                      onClick={() => {
+                                        setEditingAddress(undefined);
+                                        setTempAddressData(null);
+                                        setShowSavedAddressesList(true);
+                                      }}
+                                    >
+                                      Cancel
+                                    </Button>
+                                  </>
+                                ) : null}
                               </>
                             ) : (
                               // STATE 1: No addresses - show add address prompt
@@ -868,7 +1020,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                               </>
                             )}
                           </CardContent>
-                        </Card>
+                        </Card>>
 
                         {/* Edit Address Modal - conditionally rendered */}
                         {/* REMOVED: No longer needed since edit goes directly to form */}
