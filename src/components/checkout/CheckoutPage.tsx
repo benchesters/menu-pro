@@ -669,7 +669,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                           </CardHeader>
 
                           <CardContent className="space-y-4">
-                            {session.addresses && session.addresses.length > 0 ? (
+                          {session.addresses && session.addresses.length > 0 && !tempAddressData ? (
                               <>
                                 {editingAddress ? (
                                   // STATE 4: Edit Address Form - Shows when editing
