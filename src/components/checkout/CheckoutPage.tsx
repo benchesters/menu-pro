@@ -653,7 +653,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                     </div>
                                   </>
                                 ) : (
-                                  // STATE 3: Saved Addresses List (Image 4)
+                                  // STATE 3: Saved Addresses List (Image 4) - Simple list only
                                   <>
                                     <div className="flex items-center justify-between mb-4">
                                       <h3 className="font-medium">Saved Addresses</h3>
@@ -666,44 +666,8 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                       </Button>
                                     </div>
 
-                                    {/* Map View with Real Google Map */}
-                                    <div className="relative h-64 rounded-lg overflow-hidden border">
-                                      <div id="saved-addresses-map" className="w-full h-full bg-gray-200"></div>
-                                      <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
-                                        Map data ©2025 Google
-                                      </div>
-                                    </div>
-
-                                    {/* Selected Address Display */}
-                                    <div className="flex items-center justify-between p-4 border rounded-lg bg-gray-50">
-                                      <div className="flex items-center">
-                                        <MapPin className="h-5 w-5 text-gray-600 mr-3" />
-                                        <div>
-                                          <div className="font-medium text-gray-900">
-                                            {session.addresses.find(addr => addr.id === selectedAddressId)?.address || session.addresses[0]?.address}
-                                          </div>
-                                          <div className="text-sm text-gray-500">
-                                            {session.addresses.find(addr => addr.id === selectedAddressId)?.postcode || session.addresses[0]?.postcode}
-                                          </div>
-                                        </div>
-                                      </div>
-                                      <Button 
-                                        variant="outline" 
-                                        size="sm"
-                                        onClick={() => {
-                                          const currentAddress = session.addresses?.find(addr => addr.id === selectedAddressId) || session.addresses?.[0];
-                                          if (currentAddress) {
-                                            handleEditAddress(currentAddress);
-                                          }
-                                        }}
-                                      >
-                                        Edit
-                                      </Button>
-                                    </div>
-
-                                    {/* Address Selection with Radio Buttons */}
-                                    <div className="space-y-2">
-                                      <Label className="text-sm font-medium">Select address:</Label>
+                                    {/* Address Selection with Radio Buttons - Simple Cards Only */}
+                                    <div className="space-y-2 mb-4">
                                       <RadioGroup
                                         value={selectedAddressId}
                                         onValueChange={setSelectedAddressId}
@@ -723,59 +687,25 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                     </div>
 
                                     {/* Add Address Button */}
-                                    <AddressModal
-                                      trigger={
-                                        <Button variant="outline" className="w-full">
-                                          <Plus className="h-4 w-4 mr-2" />
-                                          Add address
-                                        </Button>
-                                      }
-                                      onSave={handleAddAddress}
-                                      isLoading={isAddressLoading}
-                                    />
-
-                                    {/* Additional Address Fields like Image 2 */}
-                                    <div className="grid grid-cols-2 gap-4">
-                                      <div>
-                                        <Label className="text-sm text-gray-600">Phase (optional)</Label>
-                                        <Input 
-                                          placeholder="Phase" 
-                                          className="mt-1"
-                                          value={session.addresses.find(addr => addr.id === selectedAddressId)?.unit || ''}
-                                          readOnly
-                                        />
-                                      </div>
-                                      <div>
-                                        <Label className="text-sm text-gray-600">Floor</Label>
-                                        <Input 
-                                          placeholder="Floor" 
-                                          className="mt-1"
-                                          value={session.addresses.find(addr => addr.id === selectedAddressId)?.roomNumber || ''}
-                                          readOnly
-                                        />
-                                      </div>
+                                    <div className="border-t pt-4">
+                                      <Button 
+                                        variant="ghost" 
+                                        className="w-full justify-start text-left h-auto p-4 border border-dashed border-gray-300 hover:border-gray-400"
+                                        onClick={() => {
+                                          setEditingAddress(undefined);
+                                          setTempAddressData(null);
+                                          setShowSavedAddressesList(false);
+                                        }}
+                                      >
+                                        <Plus className="h-4 w-4 mr-2" />
+                                        Add address
+                                      </Button>
                                     </div>
 
-                                    <div>
-                                      <Label className="text-sm text-gray-600">Company</Label>
-                                      <Input 
-                                        placeholder="Company" 
-                                        className="mt-1"
-                                        value={session.addresses.find(addr => addr.id === selectedAddressId)?.label || ''}
-                                        readOnly
-                                      />
-                                    </div>
-                                    
-                                    {/* Note to rider section */}
-                                    <div>
-                                      <Label htmlFor="noteToRider" className="text-sm text-gray-600">Note to rider - e.g. call me when you arrived</Label>
-                                      <Input 
-                                        id="noteToRider"
-                                        placeholder="Note to rider" 
-                                        value={noteToRider} 
-                                        onChange={(e) => setNoteToRider(e.target.value)}
-                                        className="mt-1"
-                                      />
+                                    {/* Contactless delivery toggle */}
+                                    <div className="flex items-center justify-between mt-6 pt-4 border-t">
+                                      <span className="text-sm">Contactless delivery</span>
+                                      <Switch />
                                     </div>
                                   </>
                                 )}
@@ -938,7 +868,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                               </>
                             )}
                           </CardContent>
-                        </Card>>
+                        </Card>
 
                         {/* Edit Address Modal - conditionally rendered */}
                         {/* REMOVED: No longer needed since edit goes directly to form */}
