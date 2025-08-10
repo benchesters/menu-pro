@@ -186,6 +186,38 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
             }
         };
 
+        const initializeEditingAddressMap = () => {
+            const mapElement = document.getElementById('default-map');
+            if (mapElement && typeof google !== 'undefined' && google.maps && editingAddress) {
+                const map = new google.maps.Map(mapElement, {
+                    center: editingAddress.latitude && editingAddress.longitude 
+                        ? { lat: editingAddress.latitude, lng: editingAddress.longitude }
+                        : { lat: 13.7563, lng: 100.5018 },
+                    zoom: 16,
+                    mapTypeControl: false,
+                    streetViewControl: false,
+                    fullscreenControl: false,
+                    zoomControl: true,
+                    styles: [
+                        {
+                            featureType: "poi",
+                            elementType: "labels",
+                            stylers: [{ visibility: "off" }]
+                        }
+                    ]
+                });
+
+                // Add marker for editing address
+                if (editingAddress.latitude && editingAddress.longitude) {
+                    new google.maps.Marker({
+                        position: { lat: editingAddress.latitude, lng: editingAddress.longitude },
+                        map: map,
+                        title: editingAddress.address,
+                    });
+                }
+            }
+        };
+
         // Initialize appropriate map based on state
         if (!session.addresses || session.addresses.length === 0) {
             // No addresses - initialize default map
@@ -213,8 +245,21 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                 }, 100);
                 setTimeout(() => clearInterval(checkGoogleMaps), 10000);
             }
+        } else if (editingAddress) {
+            // Editing address view - initialize map with editing address location
+            if (typeof google !== 'undefined') {
+                setTimeout(initializeEditingAddressMap, 100);
+            } else {
+                const checkGoogleMaps = setInterval(() => {
+                    if (typeof google !== 'undefined') {
+                        clearInterval(checkGoogleMaps);
+                        initializeEditingAddressMap();
+                    }
+                }, 100);
+                setTimeout(() => clearInterval(checkGoogleMaps), 10000);
+            }
         }
-    }, [session.addresses, showSavedAddressesList, selectedAddressId]);
+    }, [session.addresses, showSavedAddressesList, selectedAddressId, editingAddress]);
 
     useEffect(() => {
       setIsClient(true);
@@ -579,14 +624,8 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     );
 
     return (
-      <>
-          {console.log('🟠 Render state:', {
-              hasAddresses: !!(session.addresses && session.addresses.length > 0),
-              hasTempData: !!tempAddressData,
-              editingAddress: !!editingAddress,
-              showSavedAddressesList
-          })}
-          <div className="bg-gray-100 min-h-screen">
+        <>
+            <div className="bg-gray-100 min-h-screen">
                 <TopBar 
                     restaurant={restaurant} 
                     cartItemCount={totalCartItems} 
@@ -630,7 +669,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                           </CardHeader>
 
                           <CardContent className="space-y-4">
-                          {session.addresses && session.addresses.length > 0 && !tempAddressData ? (
+                            {session.addresses && session.addresses.length > 0 ? (
                               <>
                                 {editingAddress ? (
                                   // STATE 4: Edit Address Form - Shows when editing
