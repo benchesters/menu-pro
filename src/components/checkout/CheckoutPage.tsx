@@ -230,13 +230,23 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         const floorInput = document.querySelector('input[placeholder="Floor"]') as HTMLInputElement;
         const companyInput = document.querySelector('input[placeholder="Company"]') as HTMLInputElement;
         
+        // Create label based on selected type or use company name
+        let labelText = '';
+        if (selectedAddressType === 'home') {
+            labelText = companyInput?.value || 'Home';
+        } else if (selectedAddressType === 'work') {
+            labelText = companyInput?.value || 'Work';
+        } else {
+            labelText = companyInput?.value || 'Other';
+        }
+        
         const addressData = {
             address: tempAddressData.address,
             unit: phaseInput?.value || '',
             roomNumber: floorInput?.value || '',
             postcode: tempAddressData.postcode,
             type: selectedAddressType,
-            label: companyInput?.value || '',
+            label: labelText, // Fixed: Use the label we created
             isDefault: isDefaultAddress,
             latitude: tempAddressData.latitude,
             longitude: tempAddressData.longitude,
