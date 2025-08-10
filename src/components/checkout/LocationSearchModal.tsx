@@ -231,14 +231,14 @@ const handleSearchInput = (value: string) => {
           </button>
         </div>
 
-        {/* Content - Two Column Layout */}
-        <div className="flex-1 flex min-h-0">
-          {/* Left Side - Search */}
-          <div className="w-96 p-6 border-r">
+        {/* Content - Single Column Layout */}
+        <div className="flex-1 flex flex-col min-h-0">
+          {/* Search Section at Top */}
+          <div className="p-6 border-b">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Enter your address
             </label>
-            <div className="relative mb-4">
+            <div className="relative">
               <input
                 type="text"
                 value={searchValue}
@@ -251,9 +251,9 @@ const handleSearchInput = (value: string) => {
 
             {/* Search Results */}
             {searchResults.length > 0 && (
-              <div>
+              <div className="mt-4">
                 <p className="text-sm font-medium text-gray-700 mb-2">Did you mean:</p>
-                <div className="space-y-2 max-h-64 overflow-y-auto">
+                <div className="space-y-2 max-h-48 overflow-y-auto">
                   {searchResults.map((prediction) => (
                     <div
                       key={prediction.place_id}
@@ -276,7 +276,7 @@ const handleSearchInput = (value: string) => {
             )}
           </div>
 
-          {/* Right Side - Map */}
+          {/* Map Section */}
           <div className="flex-1 p-6">
             <div 
               ref={mapRef} 
