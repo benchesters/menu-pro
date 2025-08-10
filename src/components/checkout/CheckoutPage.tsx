@@ -125,6 +125,49 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         }
     }, [session.addresses]);
 
+    // ADD useEffect to initialize default map for no-address state
+    useEffect(() => {
+        const initializeDefaultMap = () => {
+            const mapElement = document.getElementById('default-map');
+            if (mapElement && typeof google !== 'undefined' && google.maps) {
+                new google.maps.Map(mapElement, {
+                    center: { lat: 13.7563, lng: 100.5018 }, // Bangkok center
+                    zoom: 12,
+                    mapTypeControl: false,
+                    streetViewControl: false,
+                    fullscreenControl: false,
+                    zoomControl: true,
+                    styles: [
+                        {
+                            featureType: "poi",
+                            elementType: "labels",
+                            stylers: [{ visibility: "off" }]
+                        }
+                    ]
+                });
+            }
+        };
+
+        // Initialize map after component mounts and when there are no addresses
+        if (!session.addresses || session.addresses.length === 0) {
+            // Check if Google Maps is already loaded
+            if (typeof google !== 'undefined') {
+                setTimeout(initializeDefaultMap, 100);
+            } else {
+                // Wait for Google Maps to load
+                const checkGoogleMaps = setInterval(() => {
+                    if (typeof google !== 'undefined') {
+                        clearInterval(checkGoogleMaps);
+                        initializeDefaultMap();
+                    }
+                }, 100);
+                
+                // Clear interval after 10 seconds to prevent infinite checking
+                setTimeout(() => clearInterval(checkGoogleMaps), 10000);
+            }
+        }
+    }, [session.addresses]);
+
     useEffect(() => {
       setIsClient(true);
       const fetchRestaurant = async () => {
@@ -602,8 +645,12 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                             ) : (
                               // STATE 1: No addresses - show add address prompt
                               <>
-                                <div className="relative h-48 rounded-md overflow-hidden mb-4">
-                                  <Image src="https://placehold.co/800x400.png" fill style={{objectFit: 'cover'}} alt="Map" data-ai-hint="map location"/>
+                                {/* Google Map showing Bangkok */}
+                                <div className="relative h-64 rounded-lg overflow-hidden border">
+                                  <div id="default-map" className="w-full h-full bg-gray-200"></div>
+                                  <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
+                                    Map data ©2025 Google
+                                  </div>
                                 </div>
                                 
                                 {/* We're missing your street section */}
