@@ -616,6 +616,8 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                               )}
                             </CardTitle>
                           </CardHeader>
+                          // Replace lines 516-580 in your CheckoutPage.tsx with this:
+
 <CardContent className="space-y-4">
   {session.addresses && session.addresses.length > 0 ? (
     <>
@@ -847,6 +849,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                 setEditingAddress(undefined);
                 setTempAddressData(null);
                 setShowSavedAddressesList(false);
+                setIsEditModalOpen(true); // Open Google Maps modal for new address
               }}
             >
               <Plus className="h-4 w-4 mr-2" />
@@ -859,6 +862,16 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
             <span className="text-sm">Contactless delivery</span>
             <Switch />
           </div>
+
+          {/* Location Search Modal for adding new address */}
+          <LocationSearchModal
+            isOpen={isEditModalOpen}
+            onClose={() => setIsEditModalOpen(false)}
+            onLocationSelect={(data) => {
+              handleLocationSelectFromMap(data);
+              setIsEditModalOpen(false);
+            }}
+          />
         </>
       )}
     </>
