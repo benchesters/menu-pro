@@ -232,9 +232,9 @@ const handleSearchInput = (value: string) => {
         </div>
 
         {/* Content - Single Column Layout */}
-        <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex-1 flex flex-col min-h-0 relative">
           {/* Search Section at Top */}
-          <div className="p-6 border-b flex-shrink-0">
+          <div className="p-6 border-b flex-shrink-0 relative z-10">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Enter your address
             </label>
@@ -249,11 +249,11 @@ const handleSearchInput = (value: string) => {
               <MapPin className="absolute right-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             </div>
 
-            {/* Search Results - Fixed Height Container */}
+            {/* Search Results - Overlay positioned */}
             {searchResults.length > 0 && (
-              <div className="mt-4">
+              <div className="absolute left-6 right-6 mt-4 z-20">
                 <p className="text-sm font-medium text-gray-700 mb-2">Did you mean:</p>
-                <div className="h-48 overflow-y-auto border border-gray-200 rounded-lg bg-white">
+                <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-lg bg-white shadow-lg">
                   <div className="space-y-1 p-2">
                     {searchResults.map((prediction) => (
                       <div

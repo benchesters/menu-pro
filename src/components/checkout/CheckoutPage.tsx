@@ -646,25 +646,29 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                               // STATE 1: No addresses - show add address prompt
                               <>
                                 {/* Google Map showing Bangkok with Edit button */}
-                                <div className="relative h-64 rounded-lg overflow-hidden border">
-                                  <div id="default-map" className="w-full h-full bg-gray-200"></div>
-                                  <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
-                                    Map data ©2025 Google
+                                <div className="space-y-4">
+                                  <div className="relative h-64 rounded-lg overflow-hidden border">
+                                    <div id="default-map" className="w-full h-full bg-gray-200"></div>
+                                    <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
+                                      Map data ©2025 Google
+                                    </div>
                                   </div>
-                                  {/* Edit button */}
-                                  <AddressModal
-                                    trigger={
-                                      <Button 
-                                        variant="outline" 
-                                        size="sm"
-                                        className="absolute bottom-4 right-4 bg-white hover:bg-gray-50"
-                                      >
-                                        Edit
-                                      </Button>
-                                    }
-                                    onSave={handleAddAddress}
-                                    isLoading={isAddressLoading}
-                                  />
+                                  
+                                  {/* Edit button below the map */}
+                                  <div className="flex justify-end">
+                                    <AddressModal
+                                      trigger={
+                                        <Button 
+                                          variant="outline" 
+                                          size="sm"
+                                        >
+                                          Edit
+                                        </Button>
+                                      }
+                                      onSave={handleAddAddress}
+                                      isLoading={isAddressLoading}
+                                    />
+                                  </div>
                                 </div>
 
                                 {/* Default location display */}
@@ -744,7 +748,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                               </>
                             )}
                           </CardContent>
-                        </Card>>
+                        </Card>
 
                         {/* Edit Address Modal - conditionally rendered */}
                         {editingAddress && (
