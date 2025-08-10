@@ -1063,6 +1063,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                   className="w-full bg-pink-600 hover:bg-pink-700 text-white"
                                   disabled={isAddressLoading || !tempAddressData}
                                   onClick={() => {
+                                    alert('BUTTON CLICKED!'); // Add this line
                                     console.log('🟠 STATE 1 Submit button clicked');
                                     handleDirectAddressSubmit();
                                   }}
