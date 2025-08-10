@@ -645,69 +645,106 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                             ) : (
                               // STATE 1: No addresses - show add address prompt
                               <>
-                                {/* Google Map showing Bangkok */}
+                                {/* Google Map showing Bangkok with Edit button */}
                                 <div className="relative h-64 rounded-lg overflow-hidden border">
                                   <div id="default-map" className="w-full h-full bg-gray-200"></div>
                                   <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
                                     Map data ©2025 Google
                                   </div>
+                                  {/* Edit button */}
+                                  <AddressModal
+                                    trigger={
+                                      <Button 
+                                        variant="outline" 
+                                        size="sm"
+                                        className="absolute bottom-4 right-4 bg-white hover:bg-gray-50"
+                                      >
+                                        Edit
+                                      </Button>
+                                    }
+                                    onSave={handleAddAddress}
+                                    isLoading={isAddressLoading}
+                                  />
                                 </div>
-                                
-                                {/* We're missing your street section */}
-                                <div>
-                                  <h3 className="font-medium mb-4">We're missing your street</h3>
+
+                                {/* Default location display */}
+                                <div className="flex items-start mb-4">
+                                  <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
+                                  <div>
+                                    <div className="font-medium text-gray-900">Bangkok</div>
+                                    <div className="text-sm text-gray-500">Thailand</div>
+                                  </div>
+                                </div>
+
+                                {/* Please enter your full address section */}
+                                <div className="mb-6">
+                                  <h3 className="font-medium mb-4">Please enter your full address (mandatory)</h3>
                                   
                                   <div className="space-y-4">
                                     <div>
-                                      <Label className="text-sm text-gray-600">Street name</Label>
-                                      <Input placeholder="Street name" className="mt-1" />
+                                      <Input placeholder="Building/Tower name" className="mt-1" />
                                     </div>
                                     
                                     <div className="grid grid-cols-2 gap-4">
                                       <div>
-                                        <Label className="text-sm text-gray-600">Phase (optional)</Label>
                                         <Input placeholder="Phase (optional)" className="mt-1" />
                                       </div>
                                       <div>
-                                        <Label className="text-sm text-gray-600">Floor</Label>
                                         <Input placeholder="Floor" className="mt-1" />
                                       </div>
                                     </div>
 
                                     <div>
-                                      <Label className="text-sm text-gray-600">Company</Label>
                                       <Input placeholder="Company" className="mt-1" />
                                     </div>
                                     
                                     {/* Note to rider section */}
                                     <div>
-                                      <Label htmlFor="noteToRider" className="text-sm text-gray-600">Note to rider - e.g. call me when you arrived</Label>
                                       <Input 
-                                        id="noteToRider"
-                                        placeholder="Note to rider" 
+                                        placeholder="Note to rider - e.g. call me when you arrived"
                                         value={noteToRider} 
                                         onChange={(e) => setNoteToRider(e.target.value)}
                                         className="mt-1"
                                       />
                                     </div>
-
-                                    {/* Add address button */}
-                                    <AddressModal
-                                      trigger={
-                                        <Button className="w-full">
-                                          <Plus className="h-4 w-4 mr-2" />
-                                          Add Address
-                                        </Button>
-                                      }
-                                      onSave={handleAddAddress}
-                                      isLoading={isAddressLoading}
-                                    />
                                   </div>
                                 </div>
+
+                                {/* Add a Label section */}
+                                <div className="mb-6">
+                                  <h3 className="font-medium mb-3">Add a Label</h3>
+                                  <div className="flex gap-2 flex-wrap">
+                                    <Button variant="outline" size="sm" className="flex items-center gap-1">
+                                      <Home className="h-4 w-4" />
+                                      Home
+                                    </Button>
+                                    <Button variant="outline" size="sm" className="flex items-center gap-1">
+                                      <Briefcase className="h-4 w-4" />
+                                      Work
+                                    </Button>
+                                    <Button variant="outline" size="sm" className="flex items-center gap-1">
+                                      <MapPin className="h-4 w-4" />
+                                      Partner
+                                    </Button>
+                                    <Button variant="outline" size="sm" className="flex items-center gap-1">
+                                      <Plus className="h-4 w-4" />
+                                      Other
+                                    </Button>
+                                  </div>
+                                </div>
+
+                                {/* Submit button */}
+                                <Button 
+                                  className="w-full bg-pink-600 hover:bg-pink-700 text-white"
+                                  disabled={isAddressLoading}
+                                >
+                                  {isAddressLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                  SUBMIT
+                                </Button>
                               </>
                             )}
                           </CardContent>
-                        </Card>
+                        </Card>>
 
                         {/* Edit Address Modal - conditionally rendered */}
                         {editingAddress && (
