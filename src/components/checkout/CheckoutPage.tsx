@@ -268,96 +268,54 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     // FIXED handleDirectAddressSubmit function
     const handleDirectAddressSubmit = async () => {
         console.log('🟠 Submit clicked');
-        console.log('🟠 Current state debug:', {
-            hasAddresses: !!(session.addresses && session.addresses.length > 0),
-            editingAddress: !!editingAddress,
-            showSavedAddressesList,
-            tempAddressData: !!tempAddressData
-        });
         console.log('🟠 tempAddressData:', tempAddressData);
-        console.log('🟠 editingAddress:', editingAddress);
         
         if (!tempAddressData) {
-            console.log('🔴 No tempAddressData - cannot submit');
-            toast({
-                title: 'Error',
-                description: 'Please select a location first',
-                variant: 'destructive',
-            });
+            console.log('🔴 No tempAddressData');
             return;
         }
         
-        // Get form values
-// NEW - more flexible
-const buildingInput = document.querySelector('input[placeholder*="Building"], input[placeholder*="Tower"]') as HTMLInputElement;
-const phaseInput = document.querySelector('input[placeholder*="Phase"]') as HTMLInputElement;
-const floorInput = document.querySelector('input[placeholder*="Floor"]') as HTMLInputElement;  
-const companyInput = document.querySelector('input[placeholder*="Company"]') as HTMLInputElement;
+        // More robust form field selection
+        const allInputs = document.querySelectorAll('input[type="text"], input[placeholder*="Building"], input[placeholder*="Phase"], input[placeholder*="Floor"], input[placeholder*="Company"]');
+        console.log('🟠 All inputs found:', allInputs.length);
         
-        console.log('🟠 Form inputs found:', {
-            building: buildingInput?.value,
-            phase: phaseInput?.value,
-            floor: floorInput?.value,
-            company: companyInput?.value
-        });
+        // Get values by position/index instead of placeholder text
+        const inputs = Array.from(allInputs) as HTMLInputElement[];
+        const buildingValue = inputs.find(input => input.placeholder.includes('Building') || input.placeholder.includes('Tower'))?.value || '';
+        const phaseValue = inputs.find(input => input.placeholder.includes('Phase'))?.value || '';
+        const floorValue = inputs.find(input => input.placeholder.includes('Floor'))?.value || '';
+        const companyValue = inputs.find(input => input.placeholder.includes('Company'))?.value || '';
         
-        // Create label based on selected type or use company name
-        let labelText = '';
-        if (selectedAddressType === 'home') {
-            labelText = companyInput?.value || 'Home';
-        } else if (selectedAddressType === 'work') {
-            labelText = companyInput?.value || 'Work';
-        } else {
-            labelText = companyInput?.value || 'Other';
-        }
+        console.log('🟠 Form values:', { buildingValue, phaseValue, floorValue, companyValue });
         
         const addressData = {
             address: tempAddressData.address,
-            unit: buildingInput?.value || phaseInput?.value || '',
-            roomNumber: floorInput?.value || '',
+            unit: buildingValue || phaseValue || '',
+            roomNumber: floorValue || '',
             postcode: tempAddressData.postcode,
             type: selectedAddressType,
-            label: labelText,
+            label: companyValue || selectedAddressType,
             isDefault: isDefaultAddress,
             latitude: tempAddressData.latitude,
             longitude: tempAddressData.longitude,
         };
         
-        console.log('🟠 Submitting address data:', addressData);
+        console.log('🟠 Submitting:', addressData);
         
         setIsAddressLoading(true);
         try {
-            let result;
-            if (editingAddress) {
-                console.log('🟠 Updating existing address');
-                result = await updateUserAddressAction_Multiple(editingAddress.id, addressData);
-            } else {
-                console.log('🟠 Adding new address');
-                result = await addUserAddressAction(addressData);
-            }
-            
-            console.log('🟠 Action result:', result);
+            const result = await addUserAddressAction(addressData);
+            console.log('🟠 Result:', result);
             
             if (result?.success) {
-                toast({ 
-                    title: editingAddress ? 'Address updated successfully!' : 'Address added successfully!' 
-                });
+                toast({ title: 'Address added successfully!' });
                 window.location.reload();
             } else {
-                console.log('🔴 Action failed:', result?.error);
-                toast({
-                    title: 'Error',
-                    description: result?.error || 'Failed to save address',
-                    variant: 'destructive',
-                });
+                toast({ title: 'Error', description: result?.error || 'Failed to save' });
             }
         } catch (error) {
-            console.error('🔴 Exception during submit:', error);
-            toast({
-                title: 'Error',
-                description: 'An error occurred while saving',
-                variant: 'destructive',
-            });
+            console.error('🔴 Error:', error);
+            toast({ title: 'Error', description: 'Failed to save address' });
         } finally {
             setIsAddressLoading(false);
         }
@@ -1064,7 +1022,6 @@ const companyInput = document.querySelector('input[placeholder*="Company"]') as 
                                   className="w-full bg-pink-600 hover:bg-pink-700 text-white"
                                   disabled={isAddressLoading || !tempAddressData}
                                   onClick={() => {
-                                    alert('BUTTON CLICKED!'); // Add this line
                                     console.log('🟠 STATE 1 Submit button clicked');
                                     handleDirectAddressSubmit();
                                   }}
