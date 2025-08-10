@@ -152,25 +152,69 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
             }
         };
 
-        // Initialize map after component mounts and when there are no addresses
+        const initializeSavedAddressesMap = () => {
+            const mapElement = document.getElementById('saved-addresses-map');
+            if (mapElement && typeof google !== 'undefined' && google.maps && session.addresses && session.addresses.length > 0) {
+                const selectedAddress = session.addresses.find(addr => addr.id === selectedAddressId) || session.addresses[0];
+                
+                const map = new google.maps.Map(mapElement, {
+                    center: selectedAddress.latitude && selectedAddress.longitude 
+                        ? { lat: selectedAddress.latitude, lng: selectedAddress.longitude }
+                        : { lat: 13.7563, lng: 100.5018 },
+                    zoom: 16,
+                    mapTypeControl: false,
+                    streetViewControl: false,
+                    fullscreenControl: false,
+                    zoomControl: true,
+                    styles: [
+                        {
+                            featureType: "poi",
+                            elementType: "labels",
+                            stylers: [{ visibility: "off" }]
+                        }
+                    ]
+                });
+
+                // Add marker for selected address
+                if (selectedAddress.latitude && selectedAddress.longitude) {
+                    new google.maps.Marker({
+                        position: { lat: selectedAddress.latitude, lng: selectedAddress.longitude },
+                        map: map,
+                        title: selectedAddress.address,
+                    });
+                }
+            }
+        };
+
+        // Initialize appropriate map based on state
         if (!session.addresses || session.addresses.length === 0) {
-            // Check if Google Maps is already loaded
+            // No addresses - initialize default map
             if (typeof google !== 'undefined') {
                 setTimeout(initializeDefaultMap, 100);
             } else {
-                // Wait for Google Maps to load
                 const checkGoogleMaps = setInterval(() => {
                     if (typeof google !== 'undefined') {
                         clearInterval(checkGoogleMaps);
                         initializeDefaultMap();
                     }
                 }, 100);
-                
-                // Clear interval after 10 seconds to prevent infinite checking
+                setTimeout(() => clearInterval(checkGoogleMaps), 10000);
+            }
+        } else if (showSavedAddressesList) {
+            // Saved addresses view - initialize map with selected address
+            if (typeof google !== 'undefined') {
+                setTimeout(initializeSavedAddressesMap, 100);
+            } else {
+                const checkGoogleMaps = setInterval(() => {
+                    if (typeof google !== 'undefined') {
+                        clearInterval(checkGoogleMaps);
+                        initializeSavedAddressesMap();
+                    }
+                }, 100);
                 setTimeout(() => clearInterval(checkGoogleMaps), 10000);
             }
         }
-    }, [session.addresses]);
+    }, [session.addresses, showSavedAddressesList, selectedAddressId]);
 
     useEffect(() => {
       setIsClient(true);
@@ -246,7 +290,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
             roomNumber: floorInput?.value || '',
             postcode: tempAddressData.postcode,
             type: selectedAddressType,
-            label: labelText, // Fixed: Use the label we created
+            label: labelText,
             isDefault: isDefaultAddress,
             latitude: tempAddressData.latitude,
             longitude: tempAddressData.longitude,
@@ -256,11 +300,21 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         
         setIsAddressLoading(true);
         try {
-            const result = await addUserAddressAction(addressData);
-            console.log('🟠 addUserAddressAction result:', result);
+            let result;
+            if (editingAddress) {
+                // Update existing address
+                result = await updateUserAddressAction_Multiple(editingAddress.id, addressData);
+            } else {
+                // Create new address
+                result = await addUserAddressAction(addressData);
+            }
+            
+            console.log('🟠 Action result:', result);
             
             if (result.success) {
-                toast({ title: 'Address added successfully!' });
+                toast({ 
+                    title: editingAddress ? 'Address updated successfully!' : 'Address added successfully!' 
+                });
                 window.location.reload();
             } else {
                 toast({
@@ -302,7 +356,28 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
 
     const handleEditAddress = (address: UserAddress) => {
         setEditingAddress(address);
-        setIsEditModalOpen(true);
+        // Go back to the form view instead of opening a modal
+        setShowSavedAddressesList(false);
+        setTempAddressData({
+            address: address.address,
+            postcode: address.postcode,
+            latitude: address.latitude,
+            longitude: address.longitude
+        });
+        setSelectedAddressType(address.type);
+        
+        // Pre-fill form fields
+        setTimeout(() => {
+            const buildingInput = document.querySelector('input[placeholder="Building/Tower name"]') as HTMLInputElement;
+            const phaseInput = document.querySelector('input[placeholder="Phase (optional)"]') as HTMLInputElement;
+            const floorInput = document.querySelector('input[placeholder="Floor"]') as HTMLInputElement;
+            const companyInput = document.querySelector('input[placeholder="Company"]') as HTMLInputElement;
+            
+            if (buildingInput) buildingInput.value = address.address;
+            if (phaseInput) phaseInput.value = address.unit || '';
+            if (floorInput) floorInput.value = address.roomNumber || '';
+            if (companyInput) companyInput.value = address.label || '';
+        }, 100);
     };
 
     const handleUpdateAddress = async (data: any, addressId?: string) => {
@@ -591,9 +666,9 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                       </Button>
                                     </div>
 
-                                    {/* Map View */}
+                                    {/* Map View with Real Google Map */}
                                     <div className="relative h-64 rounded-lg overflow-hidden border">
-                                      <Image src="https://placehold.co/800x400.png" fill style={{objectFit: 'cover'}} alt="Map" data-ai-hint="map location"/>
+                                      <div id="saved-addresses-map" className="w-full h-full bg-gray-200"></div>
                                       <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
                                         Map data ©2025 Google
                                       </div>
@@ -752,27 +827,42 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
 
                                 {/* Please enter your full address section */}
                                 <div className="mb-6">
-                                  <h3 className="font-medium mb-4">Please enter your full address (mandatory)</h3>
+                                  <h3 className="font-medium mb-4">
+                                    {editingAddress ? 'Edit your address details' : 'Please enter your full address (mandatory)'}
+                                  </h3>
                                   
                                   <div className="space-y-4">
                                     <div>
                                       <Input 
                                         placeholder="Building/Tower name" 
                                         className={`mt-1 ${tempAddressData ? 'border-pink-500 border-2' : ''}`}
+                                        defaultValue={editingAddress?.address || ''}
                                       />
                                     </div>
                                     
                                     <div className="grid grid-cols-2 gap-4">
                                       <div>
-                                        <Input placeholder="Phase (optional)" className="mt-1" />
+                                        <Input 
+                                          placeholder="Phase (optional)" 
+                                          className="mt-1"
+                                          defaultValue={editingAddress?.unit || ''}
+                                        />
                                       </div>
                                       <div>
-                                        <Input placeholder="Floor" className="mt-1" />
+                                        <Input 
+                                          placeholder="Floor" 
+                                          className="mt-1"
+                                          defaultValue={editingAddress?.roomNumber || ''}
+                                        />
                                       </div>
                                     </div>
 
                                     <div>
-                                      <Input placeholder="Company" className="mt-1" />
+                                      <Input 
+                                        placeholder="Company" 
+                                        className="mt-1"
+                                        defaultValue={editingAddress?.label || ''}
+                                      />
                                     </div>
                                     
                                     {/* Note to rider section */}
@@ -821,37 +911,37 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                   </div>
                                 </div>
 
-                                {/* Submit button */}
+                                {/* Submit/Update button */}
                                 <Button 
                                   className="w-full bg-pink-600 hover:bg-pink-700 text-white"
                                   disabled={isAddressLoading || !tempAddressData}
                                   onClick={handleDirectAddressSubmit}
                                 >
                                   {isAddressLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                  SUBMIT
+                                  {editingAddress ? 'UPDATE ADDRESS' : 'SUBMIT'}
                                 </Button>
+
+                                {/* Cancel button when editing */}
+                                {editingAddress && (
+                                  <Button 
+                                    variant="outline"
+                                    className="w-full mt-2"
+                                    onClick={() => {
+                                      setEditingAddress(undefined);
+                                      setTempAddressData(null);
+                                      setShowSavedAddressesList(true);
+                                    }}
+                                  >
+                                    Cancel
+                                  </Button>
+                                )}
                               </>
                             )}
                           </CardContent>
-                        </Card>
+                        </Card>>
 
                         {/* Edit Address Modal - conditionally rendered */}
-                        {editingAddress && (
-                            <AddressModal
-                                key={editingAddress.id} // Force re-render when editing different addresses
-                                trigger={<div style={{ display: 'none' }}>Hidden Trigger</div>}
-                                address={editingAddress}
-                                open={isEditModalOpen}
-                                onOpenChange={(open) => {
-                                    setIsEditModalOpen(open);
-                                    if (!open) {
-                                        setEditingAddress(undefined);
-                                    }
-                                }}
-                                onSave={handleUpdateAddress}
-                                isLoading={isAddressLoading}
-                            />
-                        )}
+                        {/* REMOVED: No longer needed since edit goes directly to form */}
 
                         {/* Keep the old address editing form for backward compatibility */}
                         {isEditingAddress && savedAddress && !session.addresses?.length && (
