@@ -288,10 +288,11 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         }
         
         // Get form values
-        const buildingInput = document.querySelector('input[placeholder*="Building"]') as HTMLInputElement;
-        const phaseInput = document.querySelector('input[placeholder*="Phase"]') as HTMLInputElement;
-        const floorInput = document.querySelector('input[placeholder*="Floor"]') as HTMLInputElement;
-        const companyInput = document.querySelector('input[placeholder*="Company"]') as HTMLInputElement;
+// NEW - more flexible
+const buildingInput = document.querySelector('input[placeholder*="Building"], input[placeholder*="Tower"]') as HTMLInputElement;
+const phaseInput = document.querySelector('input[placeholder*="Phase"]') as HTMLInputElement;
+const floorInput = document.querySelector('input[placeholder*="Floor"]') as HTMLInputElement;  
+const companyInput = document.querySelector('input[placeholder*="Company"]') as HTMLInputElement;
         
         console.log('🟠 Form inputs found:', {
             building: buildingInput?.value,
