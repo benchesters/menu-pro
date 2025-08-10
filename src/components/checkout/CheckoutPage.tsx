@@ -616,8 +616,6 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                               )}
                             </CardTitle>
                           </CardHeader>
-                          // Replace lines 516-580 in your CheckoutPage.tsx with this:
-
 <CardContent className="space-y-4">
   {session.addresses && session.addresses.length > 0 ? (
     <>
