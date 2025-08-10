@@ -669,7 +669,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                           </CardHeader>
 
                           <CardContent className="space-y-4">
-                          {session.addresses && session.addresses.length > 0 && !tempAddressData ? (
+                            {session.addresses && session.addresses.length > 0 ? (
                               <>
                                 {editingAddress ? (
                                   // STATE 4: Edit Address Form - Shows when editing
@@ -887,6 +887,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                             isSelected={selectedAddressId === addr.id}
                                             onEdit={handleEditAddress}
                                             onDelete={handleDeleteAddress}
+                                            onSetDefault={handleSetDefaultAddress}
                                             showSelection={true}
                                           />
                                         ))}

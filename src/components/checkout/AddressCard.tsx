@@ -2,7 +2,6 @@
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { RadioGroupItem } from '@/components/ui/radio-group';
 import { Home, Briefcase, MapPin, Edit, Trash2 } from 'lucide-react';
 import type { UserAddress } from '@/lib/types';
@@ -12,6 +11,7 @@ interface AddressCardProps {
   isSelected?: boolean;
   onEdit: (address: UserAddress) => void;
   onDelete: (addressId: string) => void;
+  onSetDefault?: (addressId: string) => void; // New prop for setting default
   showSelection?: boolean;
 }
 
@@ -20,16 +20,17 @@ export function AddressCard({
   isSelected, 
   onEdit, 
   onDelete, 
+  onSetDefault,
   showSelection = true 
 }: AddressCardProps) {
   const getAddressIcon = (type: string) => {
     switch (type) {
       case 'home':
-        return <Home className="h-4 w-4" />;
+        return <Home className="h-5 w-5" />;
       case 'work':
-        return <Briefcase className="h-4 w-4" />;
+        return <Briefcase className="h-5 w-5" />;
       default:
-        return <MapPin className="h-4 w-4" />;
+        return <MapPin className="h-5 w-5" />;
     }
   };
 
@@ -45,58 +46,81 @@ export function AddressCard({
     }
   };
 
+  const handleRadioChange = () => {
+    if (onSetDefault && !address.isDefault) {
+      onSetDefault(address.id);
+    }
+  };
+
   return (
-    <Card className={`relative ${isSelected ? 'ring-2 ring-orange-500' : ''}`}>
+    <Card className={`${isSelected ? 'border-orange-500 border-2' : 'border-gray-200'} hover:border-gray-300 transition-colors`}>
       <CardContent className="p-4">
-        <div className="flex items-start justify-between">
-          <div className="flex items-start gap-3 flex-1">
-            {showSelection && (
+        <div className="flex items-start gap-4">
+          {/* Radio Button */}
+          {showSelection && (
+            <div className="mt-1">
               <RadioGroupItem 
                 value={address.id} 
                 id={address.id}
-                className="mt-1"
+                checked={isSelected}
+                onClick={handleRadioChange}
+                className="cursor-pointer"
               />
-            )}
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                {getAddressIcon(address.type)}
-                <span className="font-medium text-sm">
-                  {getAddressLabel(address.type, address.label)}
-                </span>
-                {address.isDefault && (
-                  <Badge variant="secondary" className="text-xs">
-                    Default
-                  </Badge>
-                )}
-              </div>
-              <div className="text-sm text-gray-600 space-y-1">
-                <p>{address.address}</p>
-                {address.unit && (
-                  <p>Unit: {address.unit}</p>
-                )}
-                {address.roomNumber && (
-                  <p>Room: {address.roomNumber}</p>
-                )}
-                <p>Postcode: {address.postcode}</p>
+            </div>
+          )}
+
+          {/* Address Icon */}
+          <div className="flex-shrink-0 mt-1">
+            {getAddressIcon(address.type)}
+          </div>
+
+          {/* Address Content */}
+          <div className="flex-1 min-w-0">
+            {/* Address Type/Label */}
+            <div className="font-semibold text-gray-900 mb-1">
+              {getAddressLabel(address.type, address.label)}
+            </div>
+            
+            {/* Full Address */}
+            <div className="text-gray-700 mb-1">
+              {address.address}
+            </div>
+            
+            {/* Additional Details */}
+            <div className="space-y-1">
+              {address.unit && (
+                <div className="text-sm text-gray-600">
+                  {address.unit}
+                </div>
+              )}
+              {address.roomNumber && (
+                <div className="text-sm text-gray-600">
+                  Floor: {address.roomNumber}
+                </div>
+              )}
+              <div className="text-sm text-gray-600">
+                Note to rider: {address.label || 'none'}
               </div>
             </div>
           </div>
-          <div className="flex gap-1 ml-2">
+
+          {/* Action Buttons */}
+          <div className="flex gap-2 flex-shrink-0">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => onEdit(address)}
-              className="h-8 w-8 p-0"
+              className="h-9 w-9 p-0 hover:bg-gray-100"
             >
-              <Edit className="h-3 w-3" />
+              <Edit className="h-4 w-4 text-gray-600" />
             </Button>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => onDelete(address.id)}
-              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+              className="h-9 w-9 p-0 hover:bg-red-50 hover:text-red-600"
             >
-              <Trash2 className="h-3 w-3" />
+              <Trash2 className="h-4 w-4 text-gray-600" />
             </Button>
           </div>
         </div>
