@@ -233,7 +233,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                 }, 100);
                 setTimeout(() => clearInterval(checkGoogleMaps), 10000);
             }
-          } else if (showSavedAddressesList || editingAddress) {
+        } else if (showSavedAddressesList) {
             // Saved addresses view - initialize map with selected address
             if (typeof google !== 'undefined') {
                 setTimeout(initializeSavedAddressesMap, 100);
@@ -714,7 +714,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                           </CardHeader>
 
                           <CardContent className="space-y-4">
-                          {session.addresses && session.addresses.length > 0 && !tempAddressData ? (
+                            {session.addresses && session.addresses.length > 0 && !tempAddressData ? (
                               <>
                                 {editingAddress ? (
                                   // STATE 4: Edit Address Form - Shows when editing
