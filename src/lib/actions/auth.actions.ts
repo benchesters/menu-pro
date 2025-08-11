@@ -619,6 +619,13 @@ export async function customerLoginAction(data: z.infer<typeof CustomerLoginSche
   if (user.addresses && Array.isArray(user.addresses)) {
       session.addresses = user.addresses;
   }
+
+  console.log('🔍 Login - Loading addresses into session:', {
+    userEmail: user.email,
+    addressCount: user.addresses?.length || 0,
+    addresses: user.addresses,
+    sessionAddresses: session.addresses
+  });
   
   // Legacy address support
   if (user.address) {
