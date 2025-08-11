@@ -109,6 +109,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
     const [tempAddressData, setTempAddressData] = useState<any>(null);
     const [selectedAddressType, setSelectedAddressType] = useState<'home' | 'work' | 'other'>('home');
     const [isDefaultAddress, setIsDefaultAddress] = useState(true);
+    const [addressJustChanged, setAddressJustChanged] = useState(false);
     
     const initialUserDetails = {
         firstName: session.firstName || (session.displayName?.split(' ')[0] || ''),
@@ -468,16 +469,31 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
         }
     };
 
+    // UPDATED handleSetDefaultAddress function
     const handleSetDefaultAddress = async (addressId: string) => {
+        // Update local state immediately for better UX
+        setSelectedAddressId(addressId);
+        setAddressJustChanged(true);
+        
+        // Show visual feedback that address was changed
+        toast({ 
+            title: 'Address updated!', 
+            description: 'Selected address has been changed.',
+            duration: 2000 
+        });
+        
+        // Reset the "just changed" state after a moment
+        setTimeout(() => {
+            setAddressJustChanged(false);
+        }, 1500);
+        
         try {
             const result = await setDefaultAddressAction(addressId);
-            if (result.success) {
-                toast({ title: 'Default address updated!' });
-                // Update local state immediately for better UX
-                setSelectedAddressId(addressId);
-                // Optionally reload to get fresh data
-                window.location.reload();
-            } else {
+            if (!result.success) {
+                // If backend fails, revert the local state
+                const defaultAddress = session.addresses?.find(addr => addr.isDefault);
+                setSelectedAddressId(defaultAddress?.id || session.addresses?.[0]?.id || '');
+                
                 toast({
                     title: 'Error',
                     description: result.error || 'Failed to set default address',
@@ -485,6 +501,10 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                 });
             }
         } catch (error) {
+            // If backend fails, revert the local state
+            const defaultAddress = session.addresses?.find(addr => addr.isDefault);
+            setSelectedAddressId(defaultAddress?.id || session.addresses?.[0]?.id || '');
+            
             toast({
                 title: 'Error',
                 description: 'Failed to set default address',
@@ -889,21 +909,30 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                   <>
                                     <div className="flex items-center justify-between mb-4">
                                       <h3 className="font-medium">Saved Addresses</h3>
-                                      <Button 
-                                        variant="outline" 
-                                        size="sm" 
-                                        onClick={() => setShowSavedAddressesList(false)}
-                                      >
-                                        Cancel
-                                      </Button>
                                     </div>
 
                                     {/* Address Selection with Radio Buttons - Simple Cards Only */}
-                                    <div className="space-y-2 mb-4">
+                                    <div className="space-y-3 mb-4">
                                       <RadioGroup
                                         value={selectedAddressId}
-                                        onValueChange={setSelectedAddressId}
-                                        className="space-y-2"
+                                        onValueChange={(value) => {
+                                          setSelectedAddressId(value);
+                                          setAddressJustChanged(true);
+                                          
+                                          // Show immediate feedback
+                                          toast({ 
+                                            title: 'Address selected!', 
+                                            description: 'Your delivery address has been updated.',
+                                            duration: 2000 
+                                          });
+                                          
+                                          // Don't go back to clean view immediately
+                                          // Let user see the selection for a moment
+                                          setTimeout(() => {
+                                            setAddressJustChanged(false);
+                                          }, 1500);
+                                        }}
+                                        className="space-y-3"
                                       >
                                         {session.addresses.map((addr) => (
                                           <AddressCard
@@ -934,6 +963,31 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                       >
                                         <Plus className="h-4 w-4 mr-2" />
                                         Add address
+                                      </Button>
+                                    </div>
+
+                                    {/* Confirm Selection Button */}
+                                    <div className="flex gap-3 mt-6 pt-4 border-t">
+                                      <Button 
+                                        variant="outline"
+                                        onClick={() => setShowSavedAddressesList(false)}
+                                        className="flex-1"
+                                      >
+                                        Cancel
+                                      </Button>
+                                      <Button 
+                                        onClick={() => {
+                                          setShowSavedAddressesList(false);
+                                          toast({ 
+                                            title: 'Address confirmed!', 
+                                            description: 'Your delivery address is ready.',
+                                            duration: 2000 
+                                          });
+                                        }}
+                                        className="flex-1 bg-black text-white hover:bg-gray-800"
+                                        disabled={!selectedAddressId}
+                                      >
+                                        Confirm Address
                                       </Button>
                                     </div>
 

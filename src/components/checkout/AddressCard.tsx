@@ -11,7 +11,7 @@ interface AddressCardProps {
   isSelected?: boolean;
   onEdit: (address: UserAddress) => void;
   onDelete: (addressId: string) => void;
-  onSetDefault?: (addressId: string) => void; // New prop for setting default
+  onSetDefault?: (addressId: string) => void;
   showSelection?: boolean;
 }
 
@@ -35,7 +35,7 @@ export function AddressCard({
   };
 
   const getAddressLabel = (type: string, label?: string) => {
-    if (label) return label;
+    if (label && label !== type) return label;
     switch (type) {
       case 'home':
         return 'Home';
@@ -46,15 +46,22 @@ export function AddressCard({
     }
   };
 
-  const handleRadioChange = () => {
-    if (onSetDefault && !address.isDefault) {
+  const handleCardClick = () => {
+    if (onSetDefault && !isSelected) {
       onSetDefault(address.id);
     }
   };
 
   return (
-    <Card className={`${isSelected ? 'border-orange-500 border-2' : 'border-gray-200'} hover:border-gray-300 transition-colors`}>
-      <CardContent className="p-4">
+    <Card 
+      className={`${
+        isSelected 
+          ? 'border-black border-2' 
+          : 'border-gray-200'
+      } hover:border-gray-300 transition-colors cursor-pointer`}
+      onClick={handleCardClick}
+    >
+      <CardContent className="p-6">
         <div className="flex items-start gap-4">
           {/* Radio Button */}
           {showSelection && (
@@ -63,7 +70,6 @@ export function AddressCard({
                 value={address.id} 
                 id={address.id}
                 checked={isSelected}
-                onClick={handleRadioChange}
                 className="cursor-pointer"
               />
             </div>
@@ -71,36 +77,37 @@ export function AddressCard({
 
           {/* Address Icon */}
           <div className="flex-shrink-0 mt-1">
-            {getAddressIcon(address.type)}
+            <div className={`p-2 rounded-full ${
+              address.type === 'work' 
+                ? 'bg-blue-100' 
+                : 'bg-gray-100'
+            }`}>
+              {getAddressIcon(address.type)}
+            </div>
           </div>
 
           {/* Address Content */}
           <div className="flex-1 min-w-0">
-            {/* Address Type/Label */}
-            <div className="font-semibold text-gray-900 mb-1">
+            {/* Address Type/Label with larger font */}
+            <div className="font-semibold text-lg text-gray-900 mb-2">
               {getAddressLabel(address.type, address.label)}
             </div>
             
             {/* Full Address */}
-            <div className="text-gray-700 mb-1">
+            <div className="text-gray-700 text-base mb-2">
               {address.address}
             </div>
             
-            {/* Additional Details */}
-            <div className="space-y-1">
-              {address.unit && (
-                <div className="text-sm text-gray-600">
-                  {address.unit}
-                </div>
-              )}
-              {address.roomNumber && (
-                <div className="text-sm text-gray-600">
-                  Floor: {address.roomNumber}
-                </div>
-              )}
-              <div className="text-sm text-gray-600">
-                Note to rider: {address.label || 'none'}
+            {/* Floor Information */}
+            {address.roomNumber && (
+              <div className="text-gray-600 text-base mb-2">
+                Floor: {address.roomNumber}
               </div>
+            )}
+            
+            {/* Note to rider */}
+            <div className="text-gray-600 text-base">
+              Note to rider: none
             </div>
           </div>
 
@@ -109,18 +116,24 @@ export function AddressCard({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => onEdit(address)}
-              className="h-9 w-9 p-0 hover:bg-gray-100"
+              onClick={(e) => {
+                e.stopPropagation(); // Prevent card click
+                onEdit(address);
+              }}
+              className="h-10 w-10 p-0 hover:bg-gray-100 rounded-full"
             >
-              <Edit className="h-4 w-4 text-gray-600" />
+              <Edit className="h-5 w-5 text-gray-600" />
             </Button>
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => onDelete(address.id)}
-              className="h-9 w-9 p-0 hover:bg-red-50 hover:text-red-600"
+              onClick={(e) => {
+                e.stopPropagation(); // Prevent card click
+                onDelete(address.id);
+              }}
+              className="h-10 w-10 p-0 hover:bg-red-50 hover:text-red-600 rounded-full"
             >
-              <Trash2 className="h-4 w-4 text-gray-600" />
+              <Trash2 className="h-5 w-5 text-gray-600 hover:text-red-600" />
             </Button>
           </div>
         </div>
