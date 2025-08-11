@@ -34,13 +34,21 @@ export function AddressCard({
     }
   };
 
+  // FIXED: Consistent capitalization and proper label handling
   const getAddressLabel = (type: string, label?: string) => {
-    if (label && label !== type) return label;
+    // If there's a custom label that's different from the type, use it
+    if (label && label !== type && label.toLowerCase() !== type) {
+      return label;
+    }
+    
+    // Otherwise, use the capitalized type name
     switch (type) {
       case 'home':
         return 'Home';
       case 'work':
         return 'Work';
+      case 'other':
+        return 'Other';
       default:
         return 'Other';
     }
@@ -80,6 +88,8 @@ export function AddressCard({
             <div className={`p-2 rounded-full ${
               address.type === 'work' 
                 ? 'bg-blue-100' 
+                : address.type === 'home'
+                ? 'bg-green-100'
                 : 'bg-gray-100'
             }`}>
               {getAddressIcon(address.type)}
@@ -88,7 +98,7 @@ export function AddressCard({
 
           {/* Address Content */}
           <div className="flex-1 min-w-0">
-            {/* Address Type/Label with larger font */}
+            {/* Address Type/Label with consistent capitalization */}
             <div className="font-semibold text-lg text-gray-900 mb-2">
               {getAddressLabel(address.type, address.label)}
             </div>

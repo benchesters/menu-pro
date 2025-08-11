@@ -221,7 +221,7 @@ export function AddressManagementComponent({
       roomNumber: floorValue || '',
       postcode: tempAddressData.postcode,
       type: selectedAddressType,
-      label: companyValue || selectedAddressType,
+      label: companyValue || selectedAddressType, // Use company name as label, fallback to type
       isDefault: isDefaultAddress,
       latitude: tempAddressData.latitude,
       longitude: tempAddressData.longitude,
@@ -262,17 +262,24 @@ export function AddressManagementComponent({
     });
     setSelectedAddressType(address.type);
     
-    // Pre-fill form fields
+    // Pre-fill form fields with better logic
     setTimeout(() => {
       const buildingInput = document.querySelector('input[placeholder="Building/Tower name"]') as HTMLInputElement;
       const phaseInput = document.querySelector('input[placeholder="Phase (optional)"]') as HTMLInputElement;
       const floorInput = document.querySelector('input[placeholder="Floor"]') as HTMLInputElement;
       const companyInput = document.querySelector('input[placeholder="Company"]') as HTMLInputElement;
       
-      if (buildingInput) buildingInput.value = address.address;
-      if (phaseInput) phaseInput.value = address.unit || '';
+      if (buildingInput) buildingInput.value = address.unit || '';
+      if (phaseInput) phaseInput.value = ''; // Phase is usually empty, stored in unit
       if (floorInput) floorInput.value = address.roomNumber || '';
-      if (companyInput) companyInput.value = address.label || '';
+      
+      // Handle company/label field - show custom label if it's different from type
+      if (companyInput) {
+        const customLabel = address.label && address.label !== address.type && address.label.toLowerCase() !== address.type 
+          ? address.label 
+          : '';
+        companyInput.value = customLabel;
+      }
     }, 100);
   };
 
