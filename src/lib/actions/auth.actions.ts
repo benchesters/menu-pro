@@ -578,64 +578,71 @@ const CustomerLoginSchema = z.object({
     email: z.string().email(),
     password: z.string().min(1, 'Password is required.'),
 });
-
-export async function customerLoginAction(data: z.infer<typeof CustomerLoginSchema>) {
-  noStore();
-  const validatedFields = CustomerLoginSchema.safeParse(data);
-  if (!validatedFields.success) {
-      return { success: false, error: 'Invalid login data.' };
-  }
-
-  const { email, password } = validatedFields.data;
-  const mongo = await clientPromise;
-  const db = mongo.db('Deegwa');
-  const usersCollection = db.collection('users');
-
-  const user = await usersCollection.findOne({ email, role: 'customer' });
-
-  if (!user) {
-      return { success: false, error: 'Invalid credentials.' };
-  }
-
-  if (!user.password) {
-      return { success: false, error: 'Account was created without a password. Please sign up again.' };
-  }
-
-  if (!(await bcrypt.compare(password, user.password))) {
-      return { success: false, error: 'Invalid credentials.' };
-  }
   
-  const cookieStore = await cookies();
-  const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
-  session.isLoggedIn = true;
-  session.username = user.email; // Use email for consistency with address lookup
-  session.role = 'customer';
-  session.displayName = user.name;
-  session.firstName = user.firstName;
-  session.lastName = user.lastName;
-  session.phoneNumber = user.phoneNumber;
+  export async function customerLoginAction(data: z.infer<typeof CustomerLoginSchema>) {
+    noStore();
+    console.log('🟠 customerLoginAction called with:', data);
+    
+    const validatedFields = CustomerLoginSchema.safeParse(data);
+    if (!validatedFields.success) {
+        console.log('🔴 Validation failed:', validatedFields.error);
+        return { success: false, error: 'Invalid login data.' };
+    }
   
-  // LOAD ADDRESSES INTO SESSION
-  if (user.addresses && Array.isArray(user.addresses)) {
-      session.addresses = user.addresses;
+    const { email, password } = validatedFields.data;
+    console.log('🟠 Looking up user:', email);
+    
+    const mongo = await clientPromise;
+    const db = mongo.db('Deegwa');
+    const usersCollection = db.collection('users');
+  
+    const user = await usersCollection.findOne({ email, role: 'customer' });
+    console.log('🟠 Found user:', user ? 'YES' : 'NO');
+    
+    if (!user) {
+        return { success: false, error: 'Invalid credentials.' };
+    }
+  
+    console.log('🟠 User addresses:', user.addresses?.length || 0);
+    alert(`DEBUG: Found user with ${user.addresses?.length || 0} addresses`);
+  
+    if (!user.password) {
+        return { success: false, error: 'Account was created without a password. Please sign up again.' };
+    }
+  
+    if (!(await bcrypt.compare(password, user.password))) {
+        return { success: false, error: 'Invalid credentials.' };
+    }
+    
+    const cookieStore = await cookies();
+    const session = await getIronSession<SessionData>(cookieStore, sessionOptions);
+    session.isLoggedIn = true;
+    session.username = user.email; // Use email for consistency with address lookup
+    session.role = 'customer';
+    session.displayName = user.name;
+    session.firstName = user.firstName;
+    session.lastName = user.lastName;
+    session.phoneNumber = user.phoneNumber;
+    
+    // LOAD ADDRESSES INTO SESSION
+    if (user.addresses && Array.isArray(user.addresses)) {
+        session.addresses = user.addresses;
+        console.log('🟠 Loaded addresses into session:', session.addresses.length);
+        alert(`SUCCESS: Loaded ${session.addresses.length} addresses into session`);
+    } else {
+        console.log('🔴 No addresses found to load');
+        alert('WARNING: No addresses found in database');
+    }
+    
+    // Legacy address support
+    if (user.address) {
+        session.address = user.address;
+    }
+    
+    await session.save();
+  
+    return { success: true };
   }
-
-  console.log('🔍 Login - Loading addresses into session:', {
-    userEmail: user.email,
-    addressCount: user.addresses?.length || 0,
-    addresses: user.addresses,
-    sessionAddresses: session.addresses
-  });
-  
-  // Legacy address support
-  if (user.address) {
-      session.address = user.address;
-  }
-  
-  await session.save();
-
-  return { success: true };
-}
 
 const UserDetailsSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
