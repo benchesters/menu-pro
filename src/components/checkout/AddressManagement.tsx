@@ -418,7 +418,6 @@ export function AddressManagementComponent({
                     handleLocationSelectFromMap(data);
                     setIsEditModalOpen(false);
                   }}
-                  isMobile={true}
                 />
 
                 <div className="mb-6">
@@ -646,7 +645,6 @@ export function AddressManagementComponent({
                     setIsEditModalOpen(false);
                     setShowSavedAddressesList(false);
                   }}
-                  isMobile={true}
                 />
               </>
             )}
@@ -654,54 +652,35 @@ export function AddressManagementComponent({
         ) : (
           // STATE 1: No addresses - show add address prompt
           <>
-            {/* Only show map if we have location data selected */}
-            {tempAddressData && (
-              <div className="space-y-4">
-                <div className="relative h-64 rounded-lg overflow-hidden border">
-                  <div id="default-map" className="w-full h-full bg-gray-200"></div>
-                  <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
-                    Map data ©2025 Google
-                  </div>
+            <div className="space-y-4">
+              <div className="relative h-64 rounded-lg overflow-hidden border">
+                <div id="default-map" className="w-full h-full bg-gray-200"></div>
+                <div className="absolute bottom-2 left-2 text-xs text-gray-600 bg-white px-2 py-1 rounded">
+                  Map data ©2025 Google
                 </div>
-                
-                <div className="flex items-center justify-between">
-                  <div className="flex items-start">
-                    <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
-                    <div>
-                      <div className="font-medium text-gray-900">
-                        {tempAddressData?.address || 'Bangkok'}
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        {tempAddressData?.postcode || 'Thailand'}
-                      </div>
+              </div>
+              
+              <div className="flex items-center justify-between">
+                <div className="flex items-start">
+                  <MapPin className="h-5 w-5 text-gray-600 mr-3 mt-1" />
+                  <div>
+                    <div className="font-medium text-gray-900">
+                      {tempAddressData?.address || 'Bangkok'}
+                    </div>
+                    <div className="text-sm text-gray-500">
+                      {tempAddressData?.postcode || 'Thailand'}
                     </div>
                   </div>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => setIsEditModalOpen(true)}
-                  >
-                    Edit
-                  </Button>
                 </div>
-              </div>
-            )}
-
-            {/* If no location selected, show simple button to select location */}
-            {!tempAddressData && (
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
-                <MapPin className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">Select your location</h3>
-                <p className="text-gray-500 mb-4">Choose your delivery address to get started</p>
                 <Button 
+                  variant="outline" 
+                  size="sm"
                   onClick={() => setIsEditModalOpen(true)}
-                  className="bg-pink-600 hover:bg-pink-700 text-white"
                 >
-                  <MapPin className="h-4 w-4 mr-2" />
-                  Choose Location
+                  Edit
                 </Button>
               </div>
-            )}
+            </div>
 
             <LocationSearchModal
               isOpen={isEditModalOpen}
@@ -710,7 +689,6 @@ export function AddressManagementComponent({
                 handleLocationSelectFromMap(data);
                 setIsEditModalOpen(false);
               }}
-              isMobile={true}
             />
 
             <div className="mb-6">
