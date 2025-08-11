@@ -647,6 +647,7 @@ console.log('Got email from token:', emailResult.email);
     });
 
     const handleSubmit = async (data: z.infer<typeof LoginSchema>) => {
+      alert(`About to call customerLoginAction with email: ${email}`);
       setIsPending(true);
       setError('');
       
