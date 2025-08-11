@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Loader } from '@googlemaps/js-api-loader';
-import { X, MapPin } from 'lucide-react';
+import { X, MapPin, ArrowLeft } from 'lucide-react';
 
 interface LocationSearchModalProps {
   isOpen: boolean;
@@ -14,9 +14,10 @@ interface LocationSearchModalProps {
     latitude?: number;
     longitude?: number;
   }) => void;
+  isMobile?: boolean;
 }
 
-export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: LocationSearchModalProps) {
+export function LocationSearchModal({ isOpen, onClose, onLocationSelect, isMobile = false }: LocationSearchModalProps) {
   const [searchValue, setSearchValue] = useState('');
   const [searchResults, setSearchResults] = useState<google.maps.places.AutocompletePrediction[]>([]);
   const [isGoogleMapsLoaded, setIsGoogleMapsLoaded] = useState(false);
@@ -87,8 +88,8 @@ export function LocationSearchModal({ isOpen, onClose, onLocationSelect }: Locat
     placesService.current = new google.maps.places.PlacesService(map);
   };
 
-// Handle search input - IMPROVED VERSION
-const handleSearchInput = (value: string) => {
+  // Handle search input
+  const handleSearchInput = (value: string) => {
     setSearchValue(value);
     
     if (value.length > 2 && autocompleteService.current) {
@@ -96,21 +97,15 @@ const handleSearchInput = (value: string) => {
         {
           input: value,
           componentRestrictions: { country: 'th' },
-          // REMOVED types restriction to get all place types
-          // types: ['address'] <- This was limiting results!
-          
-          // Optional: Add location bias for Bangkok area
           locationBias: {
             radius: 50000, // 50km radius
             center: { lat: 13.7563, lng: 100.5018 } // Bangkok center
           },
-          
-          // Add session token for better pricing
           sessionToken: new google.maps.places.AutocompleteSessionToken()
         },
         (predictions, status) => {
           if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
-            setSearchResults(predictions.slice(0, 6)); // Show more results
+            setSearchResults(predictions.slice(0, 6));
           } else {
             setSearchResults([]);
           }
@@ -162,10 +157,9 @@ const handleSearchInput = (value: string) => {
 
           const postalCode = getComponent('postal_code') || '10110';
 
-          // Use place name if available (like "Regent Home 19")
+          // Use place name if available
           let displayAddress = place.name || place.formatted_address || '';
           
-          // If both name and formatted_address exist and are different, combine them
           if (place.name && place.formatted_address && 
               place.name !== place.formatted_address &&
               !place.formatted_address.includes(place.name)) {
@@ -189,7 +183,6 @@ const handleSearchInput = (value: string) => {
 
   const handleSubmit = () => {
     if (selectedPlace) {
-      // Call the callback with proper data structure including coordinates
       onLocationSelect({
         address: selectedPlace.address,
         postcode: selectedPlace.postcode,
@@ -198,7 +191,6 @@ const handleSearchInput = (value: string) => {
       });
       onClose();
     } else if (searchValue) {
-      // Fallback for manual entry (no coordinates available)
       onLocationSelect({
         address: searchValue,
         postcode: '10110'
@@ -209,6 +201,86 @@ const handleSearchInput = (value: string) => {
 
   if (!isOpen) return null;
 
+  // Mobile full-screen layout
+  if (isMobile) {
+    return (
+      <div className="fixed inset-0 bg-white z-50 flex flex-col">
+        {/* Mobile Header */}
+        <div className="flex items-center justify-between p-4 border-b bg-white">
+          <button 
+            onClick={onClose}
+            className="p-2 hover:bg-gray-100 rounded-full"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <h2 className="text-lg font-semibold">Select Location</h2>
+          <div className="w-9" /> {/* Spacer for centering */}
+        </div>
+
+        {/* Mobile Search Section */}
+        <div className="p-4 border-b bg-white relative z-10">
+          <div className="relative">
+            <input
+              type="text"
+              value={searchValue}
+              onChange={(e) => handleSearchInput(e.target.value)}
+              placeholder="Search for an address..."
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none pr-10"
+              autoFocus
+            />
+            <MapPin className="absolute right-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+          </div>
+
+          {/* Mobile Search Results - Full width overlay */}
+          {searchResults.length > 0 && (
+            <div className="absolute left-0 right-0 top-full bg-white border-b border-gray-200 z-20 max-h-64 overflow-y-auto">
+              <div className="p-2">
+                <p className="text-sm font-medium text-gray-700 mb-2 px-2">Suggestions:</p>
+                {searchResults.map((prediction) => (
+                  <div
+                    key={prediction.place_id}
+                    onClick={() => handlePlaceSelect(prediction)}
+                    className="flex items-center p-3 hover:bg-gray-50 cursor-pointer rounded-lg"
+                  >
+                    <MapPin className="h-5 w-5 text-gray-400 mr-3 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-gray-900 truncate">
+                        {prediction.structured_formatting.main_text}
+                      </div>
+                      <div className="text-sm text-gray-500 truncate">
+                        {prediction.structured_formatting.secondary_text}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Map Section - Takes all remaining space */}
+        <div className="flex-1 relative">
+          <div 
+            ref={mapRef} 
+            className="w-full h-full"
+          />
+        </div>
+
+        {/* Mobile Footer - Fixed at bottom */}
+        <div className="p-4 bg-white border-t">
+          <button
+            onClick={handleSubmit}
+            disabled={!searchValue}
+            className="w-full py-3 bg-pink-600 hover:bg-pink-700 disabled:bg-gray-300 text-white font-medium rounded-lg transition-colors"
+          >
+            CONFIRM LOCATION
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Desktop modal layout (unchanged)
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">

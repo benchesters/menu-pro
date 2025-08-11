@@ -316,6 +316,17 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                     <div className="lg:col-span-2 space-y-6">
                         <h1 className="text-3xl font-bold">Review and place your order</h1>
                         
+                        {(() => {
+  console.log('🔍 DEBUG - Session data:', {
+    isLoggedIn: session.isLoggedIn,
+    username: session.username,
+    addresses: session.addresses,
+    addressCount: session.addresses?.length || 0,
+    userAgent: typeof window !== 'undefined' ? navigator.userAgent : 'server'
+  });
+  return null;
+})()}
+
                         {/* NEW: Use AddressManagement component */}
                         <AddressManagementComponent
                             session={session}
