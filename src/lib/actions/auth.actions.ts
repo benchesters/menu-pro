@@ -1,3 +1,5 @@
+alert('AUTH ACTIONS FILE LOADED ON PAGE');
+
 'use server';
 
 import { z } from 'zod';
