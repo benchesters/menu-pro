@@ -52,9 +52,14 @@ export function AddressManagementComponent({
     const initializeDefaultMap = () => {
       const mapElement = document.getElementById('default-map');
       if (mapElement && typeof google !== 'undefined' && google.maps) {
-        new google.maps.Map(mapElement, {
-          center: { lat: 13.7563, lng: 100.5018 }, // Bangkok center
-          zoom: 12,
+        // Clear any existing map
+        mapElement.innerHTML = '';
+        
+        const map = new google.maps.Map(mapElement, {
+          center: tempAddressData?.latitude && tempAddressData?.longitude 
+            ? { lat: tempAddressData.latitude, lng: tempAddressData.longitude }
+            : { lat: 13.7563, lng: 100.5018 },
+          zoom: tempAddressData?.latitude && tempAddressData?.longitude ? 16 : 12,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
@@ -67,6 +72,15 @@ export function AddressManagementComponent({
             }
           ]
         });
+
+        // Add marker if we have coordinates
+        if (tempAddressData?.latitude && tempAddressData?.longitude) {
+          new google.maps.Marker({
+            position: { lat: tempAddressData.latitude, lng: tempAddressData.longitude },
+            map: map,
+            title: tempAddressData.address,
+          });
+        }
       }
     };
 
@@ -135,7 +149,8 @@ export function AddressManagementComponent({
     };
 
     // Initialize appropriate map based on state
-    if (!session.addresses || session.addresses.length === 0) {
+    if ((!session.addresses || session.addresses.length === 0) || (tempAddressData && !showSavedAddressesList && !editingAddress)) {
+      // No addresses OR new address form with location data
       if (typeof google !== 'undefined') {
         setTimeout(initializeDefaultMap, 100);
       } else {
@@ -172,7 +187,7 @@ export function AddressManagementComponent({
         setTimeout(() => clearInterval(checkGoogleMaps), 10000);
       }
     }
-  }, [session.addresses, showSavedAddressesList, selectedAddressId, editingAddress]);
+  }, [session.addresses, showSavedAddressesList, selectedAddressId, editingAddress, tempAddressData]);
 
   // Handler functions
   const handleLocationSelectFromMap = async (data: any) => {
