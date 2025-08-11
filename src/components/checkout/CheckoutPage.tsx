@@ -714,7 +714,7 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                           </CardHeader>
 
                           <CardContent className="space-y-4">
-                          {session.addresses && session.addresses.length > 0 && !tempAddressData ? (
+                            {session.addresses && session.addresses.length > 0 && !tempAddressData ? (
                               <>
                                 {editingAddress ? (
                                   // STATE 4: Edit Address Form - Shows when editing
@@ -1002,10 +1002,25 @@ export function CheckoutPage({ session, placeholderRestaurant, address }: Checko
                                       isOpen={isEditModalOpen}
                                       onClose={() => setIsEditModalOpen(false)}
                                       onLocationSelect={(data) => {
-                                        handleLocationSelectFromMap(data);
+                                        console.log('🟠 New address location selected:', data);
+                                        
+                                        // For new addresses, create a minimal address object and save directly
+                                        const newAddressData = {
+                                          address: data.address,
+                                          unit: '', // Empty for now, user can edit later
+                                          roomNumber: '',
+                                          postcode: data.postcode,
+                                          type: 'home', // Default to home
+                                          label: 'Home',
+                                          isDefault: false, // Don't make it default automatically
+                                          latitude: data.latitude,
+                                          longitude: data.longitude,
+                                        };
+                                        
                                         setIsEditModalOpen(false);
-                                        // After selecting location for new address, go to form view
-                                        setShowSavedAddressesList(false);
+                                        
+                                        // Save the new address directly
+                                        handleAddAddress(newAddressData);
                                       }}
                                     />
                                   </>
