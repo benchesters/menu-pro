@@ -15,6 +15,7 @@ import { ArrowLeft, Loader2, Mail, Lock, User, X, CheckCircle, ExternalLink, Che
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { signIn } from 'next-auth/react';
 import { checkUserExistsAction, registerUserAction, customerLoginAction, sendVerificationEmailAction, verifyEmailAction, sendPasswordlessLoginAction } from '@/lib/actions/auth.actions';
+import { signIn } from "next-auth/react";
 
 const EmailCheckSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
@@ -166,30 +167,29 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
       defaultValues: { email: '' },
     });
 
-    const handleSubmit = async (data: z.infer<typeof EmailCheckSchema>) => {
+    const handleSubmit = async (data: z.infer<typeof LoginSchema>) => {
       setIsPending(true);
       setError('');
-      setEmail(data.email);
       
       try {
-        const result = await checkUserExistsAction(data.email);
-        if (result.error) {
-          setError(result.error);
-        } else {
-          if (result.exists) {
-            // Check if user has a password or is passwordless
-            if (result.hasPassword) {
-              setView('login');
-            } else {
-              setView('passwordless_login');
-            }
-          } else {
-            setView('verify_prompt');
-          }
+        // Use NextAuth signIn
+        const result = await signIn("credentials", {
+          email: email,
+          password: data.password,
+          redirect: false,
+        });
+        
+        if (result?.error) {
+          setError(result.error || 'Invalid credentials');
+        } else if (result?.ok) {
+          // Login successful
+          onOpenChange(false);
+          window.location.reload();
         }
       } catch (err) {
         setError('An error occurred. Please try again.');
       }
+      
       setIsPending(false);
     };
 
