@@ -9,6 +9,10 @@ declare module "next-auth" {
       role?: string
       restaurantId?: number
       defaultRestaurantId?: number
+      firstName?: string
+      lastName?: string
+      phoneNumber?: string
+      addresses?: any[]
     } & DefaultSession["user"]
   }
 
@@ -16,6 +20,10 @@ declare module "next-auth" {
     role?: string
     restaurantId?: number
     defaultRestaurantId?: number
+    firstName?: string
+    lastName?: string
+    phoneNumber?: string
+    addresses?: any[]
   }
 }
 
@@ -24,5 +32,9 @@ declare module "next-auth/jwt" {
     role?: string
     restaurantId?: number
     defaultRestaurantId?: number
+    firstName?: string
+    lastName?: string
+    phoneNumber?: string
+    addresses?: any[]
   }
 }

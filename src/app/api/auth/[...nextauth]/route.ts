@@ -1,5 +1,3 @@
-// Create this file: src/app/api/auth/[...nextauth]/route.ts
-
 import NextAuth from "next-auth"
 import GoogleProvider from "next-auth/providers/google"
 import FacebookProvider from "next-auth/providers/facebook"
@@ -64,6 +62,10 @@ const handler = NextAuth({
             role: user.role,
             restaurantId: user.restaurantId,
             defaultRestaurantId: user.defaultRestaurantId,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            phoneNumber: user.phoneNumber,
+            addresses: user.addresses || [],
           }
         } catch (error) {
           console.error('Auth error:', error)
@@ -77,11 +79,8 @@ const handler = NextAuth({
   },
   callbacks: {
     async signIn({ user, account, profile }) {
-      // Handle social login restaurant association
       if (account?.provider === 'google' || account?.provider === 'facebook') {
-        // Get restaurant ID from the URL state parameter
-        // This will be handled differently - we'll pass it through the signIn call
-        const restaurantId = 1 // Default for now, will be updated via signIn params
+        const restaurantId = 1
         
         try {
           const db = (await clientPromise).db('Deegwa')
@@ -109,26 +108,30 @@ const handler = NextAuth({
       return true
     },
     async jwt({ token, user }) {
-      // Add role and restaurant info to JWT
       if (user) {
         token.role = user.role
         token.restaurantId = user.restaurantId
         token.defaultRestaurantId = user.defaultRestaurantId
+        token.firstName = user.firstName
+        token.lastName = user.lastName
+        token.phoneNumber = user.phoneNumber
+        token.addresses = user.addresses
       }
-      
       return token
     },
     async session({ session, token }) {
-      // Add role and restaurant info to session
       if (token) {
         session.user.role = token.role as string
         session.user.restaurantId = token.restaurantId as number
         session.user.defaultRestaurantId = token.defaultRestaurantId as number
+        session.user.firstName = token.firstName as string
+        session.user.lastName = token.lastName as string
+        session.user.phoneNumber = token.phoneNumber as string
+        session.user.addresses = token.addresses as any[]
       }
       return session
     },
     async redirect({ url, baseUrl }) {
-      // Handle post-login redirects
       const urlObj = new URL(url, baseUrl)
       const restaurantId = urlObj.searchParams.get('restaurantId')
       
