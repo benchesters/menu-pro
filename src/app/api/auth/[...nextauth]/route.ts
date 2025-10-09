@@ -25,25 +25,34 @@ const handler = NextAuth({
         restaurantId: { label: "Restaurant ID", type: "text" }
       },
       async authorize(credentials) {
+        console.log('🟠 NextAuth authorize called with email:', credentials?.email);
+
         if (!credentials?.email || !credentials?.password) {
+          console.log('🔴 Missing credentials');
           return null
         }
 
         try {
+          console.log('🟠 Connecting to database...');
           const db = (await clientPromise).db('Deegwa')
           const usersCollection = db.collection('users')
-          
+
+          console.log('🟠 Looking for user:', credentials.email);
           const user = await usersCollection.findOne({ 
             email: credentials.email,
             role: { $in: ['customer', 'admin', 'client'] }
           })
 
+          console.log('🟠 User found:', user ? 'YES' : 'NO');
           if (!user || !user.password) {
+            console.log('🔴 No user or no password');
             return null
           }
-
+          console.log('🟠 Comparing passwords...');
           const isPasswordValid = await bcrypt.compare(credentials.password, user.password)
+          console.log('🟠 Password valid:', isPasswordValid);
           if (!isPasswordValid) {
+            console.log('🔴 Invalid password');
             return null
           }
 
