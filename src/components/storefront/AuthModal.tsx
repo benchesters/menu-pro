@@ -171,21 +171,27 @@ export function AuthModal({ isOpen, onOpenChange, restaurantId, initialView = 'w
       setError('');
       
       try {
-        // Use NextAuth signIn
+        console.log('🟠 Attempting login with:', email);
+        
+        // Use NextAuth signIn with credentials
         const result = await signIn("credentials", {
-          email: email,
+          email: email,  // This should be the email from state
           password: data.password,
           redirect: false,
         });
         
+        console.log('🟠 SignIn result:', result);
+        
         if (result?.error) {
+          console.log('🔴 Login error:', result.error);
           setError(result.error || 'Invalid credentials');
         } else if (result?.ok) {
-          // Login successful
+          console.log('✅ Login successful');
           onOpenChange(false);
           window.location.reload();
         }
       } catch (err) {
+        console.error('🔴 Login exception:', err);
         setError('An error occurred. Please try again.');
       }
       
