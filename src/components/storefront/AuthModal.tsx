@@ -15,7 +15,6 @@ import { ArrowLeft, Loader2, Mail, Lock, User, X, CheckCircle, ExternalLink, Che
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { signIn } from 'next-auth/react';
 import { checkUserExistsAction, registerUserAction, customerLoginAction, sendVerificationEmailAction, verifyEmailAction, sendPasswordlessLoginAction } from '@/lib/actions/auth.actions';
-import { signIn } from "next-auth/react";
 
 const EmailCheckSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
